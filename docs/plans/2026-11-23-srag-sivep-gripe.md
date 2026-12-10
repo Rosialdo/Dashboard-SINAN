@@ -1,5 +1,7 @@
 # SRAG (SIVEP-Gripe) no modo local: plano de implementação
 
+**Situação:** concluído (PR #61).
+
 > **Para quem for executar:** use superpowers:subagent-driven-development ou superpowers:executing-plans,
 > tarefa por tarefa. Os passos usam caixas (`- [ ]`) para acompanhar.
 
