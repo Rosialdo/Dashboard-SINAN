@@ -172,6 +172,14 @@ def test_listar_ftp_nao_apaga_situacao_com_valor_desconhecido(dados_com_srag, mo
     assert processar.ler_inventario()["SRAG_2026"]["situacao"] == "preliminar"
 
 
+def test_erro_ao_gravar_inventario_nao_vira_opendatasus_fora_do_ar(dados_com_srag, monkeypatch):
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "final"}})
+    monkeypatch.setattr(processar, "sincronizar_situacao", lambda *a: (_ for _ in ()).throw(PermissionError("em uso")))
+    with pytest.raises(PermissionError):  # o erro de disco aparece como é, sem culpar a fonte
+        download.listar_ftp()
+
+
 def test_listar_ftp_falha_so_com_as_duas_fontes_fora(dados_srag, monkeypatch):
     monkeypatch.setattr(download, "_listar_sinan", _falha)
     monkeypatch.setattr(download.srag, "listar", _falha)

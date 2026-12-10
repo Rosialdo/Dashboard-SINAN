@@ -70,7 +70,8 @@ def listar_ftp() -> dict:
 
     Retorna {"atualizado_em": ..., "arquivos": {"DENG": {"2024": {...}}, "SRAG": {...}}, "falhas": [...]}.
     As duas fontes são consultadas separadamente: a que falhar fica com a última lista salva
-    e entra em "falhas". Só levanta erro quando as duas falham.
+    e entra em "falhas". Só levanta erro quando as duas falham. Com o OpenDataSUS no ar, também grava no
+    inventário a situação (preliminar/final) dos anos da SRAG já baixados.
     """
     salva = (listagem_salva() or {}).get("arquivos", {})
     falhas: list[str] = []
@@ -83,9 +84,6 @@ def listar_ftp() -> dict:
         erros.append(str(e))
     try:
         arquivos["SRAG"] = srag.listar()
-        # o arquivo de um ano pode virar "final" sem mudar de data: sem isto, ele ficaria "preliminar" para sempre.
-        # shortcut: a situação vem dos dois anos mais recentes da página; se ela listar poucos anos, um ano antigo volta a "preliminar"
-        processar.sincronizar_situacao("SRAG", arquivos["SRAG"])
     except Exception as e:
         if "SRAG" in salva:
             arquivos["SRAG"] = salva["SRAG"]
@@ -93,6 +91,10 @@ def listar_ftp() -> dict:
         erros.append(str(e))
     if len(falhas) == 2:
         raise ConnectionError("; ".join(erros))
+    if FALHA_SRAG not in falhas:  # fora do try: um erro de disco não pode parecer a fonte fora do ar
+        # o arquivo de um ano pode virar "final" sem mudar de data: sem isto, ele ficaria "preliminar" para sempre.
+        # shortcut: a situação vem dos dois anos mais recentes da página; se ela listar poucos anos, um ano antigo volta a "preliminar"
+        processar.sincronizar_situacao("SRAG", arquivos["SRAG"])
     listagem = {"atualizado_em": datetime.now().isoformat(timespec="seconds"), "arquivos": arquivos,
                 "falhas": falhas}
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
