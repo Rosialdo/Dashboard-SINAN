@@ -267,8 +267,8 @@ function desenharLateral(d) {
 // ---------------------------------------------------------------- tabela
 function tabelaMunicipios(d) {
   const el = $("#tab-mun");
-  let ordem = { col: "casos", desc: true }, busca = "";
   const sem = d.semana_alerta;
+  let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
                 ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
