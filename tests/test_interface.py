@@ -204,3 +204,9 @@ def test_tabela_comeca_pelo_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
     assert 'col: sem ? "alerta" : "casos"' in t
     assert "casos_semana" not in t.split(".sort(")[1].split("});")[0]  # D7: a ordem não revela a contagem da semana
+
+
+def test_consultar_recarrega_os_avisos():
+    t = (WEB / "js/paginas/atualizar.js").read_text(encoding="utf-8")
+    trecho = t.split('$("#consultar").onclick')[1].split("};")[0]
+    assert trecho.index('postJSON("/api/dados/listar")') < trecho.index("await recarregarMeta()") < trecho.index("desenhar()")

@@ -40,7 +40,7 @@ export async function montar(raiz) {
     $("#consultar").onclick = async (e) => {
       const botao = e.currentTarget;
       botao.disabled = true; botao.lastChild.textContent = "Consultando...";
-      try { d = await postJSON("/api/dados/listar"); desenhar(); }
+      try { d = await postJSON("/api/dados/listar"); await recarregarMeta(); desenhar(); } // a consulta pode mudar a situação (preliminar/final)
       catch (err) { $("#job").innerHTML = erroHtml(err); botao.disabled = false; botao.lastChild.textContent = "Consultar DATASUS"; }
     };
     $("#iniciar").onclick = async () => {
