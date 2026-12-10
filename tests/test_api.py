@@ -350,9 +350,11 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
     from sinan.api import cache, servicos
     monkeypatch.setattr(servicos, "alerta_municipios", lambda f, area: (None, servicos.pd.DataFrame(
         columns=["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"])))
-    for data, motivo in [(None, "sem_data"), (datetime.date(2006, 11, 12), "sem_historico"),
-                         (datetime.date(2010, 11, 12), "fora_do_periodo")]:
+    for data, motivo, ano in [(None, "sem_data", None), (datetime.date(2006, 11, 12), "sem_historico", None),
+                              (datetime.date(2010, 11, 12), "fora_do_periodo", 2010),
+                              (datetime.date(2006, 1, 7), "fora_do_periodo", 2005)]:  # virada: semana 52 de 2005
         cache.limpar()
         monkeypatch.setattr(servicos, "data_referencia", lambda ag, d=data: d)
         d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
         assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == motivo
+        assert d["alerta_ano_referencia"] == ano

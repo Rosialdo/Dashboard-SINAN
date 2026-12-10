@@ -197,3 +197,4 @@ def test_esperado_ate_com_uma_casa_e_motivos_do_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert "fmt(r.esperado_ate, 1)" in t and "fmt(r.esperado_ate)" not in t
     assert "Semana ainda não baixada para esta UF" in t and "Alerta da semana indisponível" in t
+    assert "alerta_ano_referencia" in t and "Inclua o ano mais recente" not in t

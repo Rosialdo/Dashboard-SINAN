@@ -17,7 +17,7 @@ const PESO = { acima: 3, dentro: 2, abaixo: 1 }; // sem histórico (null) pesa 0
 const MOTIVOS = { sem_historico: "Sem histórico suficiente", semana_nao_baixada: "Semana ainda não baixada para esta UF" };
 const MOTIVOS_GERAIS = {
   sem_data: "não há data de atualização dos dados deste agravo.",
-  fora_do_periodo: "a última semana considerada está fora do período escolhido. Inclua o ano mais recente.",
+  fora_do_periodo: (d) => `a última semana considerada é de ${d.alerta_ano_referencia}, fora do período escolhido. Inclua o ano de ${d.alerta_ano_referencia}.`,
   sem_historico: "nenhum município tem anos anteriores suficientes para comparar.",
 };
 
@@ -73,7 +73,10 @@ export async function montar(raiz, pedido) {
   $('[data-medida="alerta"]').hidden = !d.semana_alerta;
   const indisp = $("#alerta-indisponivel");
   indisp.hidden = !!d.semana_alerta;
-  if (!d.semana_alerta) indisp.textContent = `Alerta da semana indisponível: ${MOTIVOS_GERAIS[d.alerta_motivo_geral] || MOTIVOS_GERAIS.sem_historico}`;
+  if (!d.semana_alerta) {
+    const motivo = MOTIVOS_GERAIS[d.alerta_motivo_geral] || MOTIVOS_GERAIS.sem_historico;
+    indisp.textContent = `Alerta da semana indisponível: ${typeof motivo === "function" ? motivo(d) : motivo}`;
+  }
   if (!d.semana_alerta && estado.medida === "alerta") estado.medida = d.incidencia ? "incidencia" : "casos";
   marcarMedida();
   $$("[data-medida]").forEach((b) => b.onclick = () => {
