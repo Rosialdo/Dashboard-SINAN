@@ -336,6 +336,20 @@ def registrar_inventario(agravo: str, ano: int, total: int, ufs: list[str], info
     _salvar_inventario(inv)
 
 
+def sincronizar_situacao(agravo: str, anos: dict[str, dict]) -> None:
+    """Copia a situação (preliminar/final) da listagem para os anos já baixados, sem reprocessar."""
+    inv = ler_inventario()
+    mudou = False
+    for ano, info in anos.items():
+        atual = inv.get(f"{agravo}_{ano}")
+        nova = info.get("situacao")
+        if atual and nova in ("preliminar", "final") and atual.get("situacao") != nova:
+            atual["situacao"] = nova
+            mudou = True
+    if mudou:
+        _salvar_inventario(inv)
+
+
 # ------------------------------------------------------------- principal
 def processar_dbc(
     caminho_dbc: Path,

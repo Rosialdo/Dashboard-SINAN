@@ -152,6 +152,26 @@ def test_listar_ftp_atualiza_srag_quando_o_ftp_falha(dados_srag, monkeypatch):
     assert lista["falhas"] == [download.FALHA_SINAN]
 
 
+def test_listar_ftp_corrige_ano_que_virou_final(dados_com_srag, monkeypatch):
+    antes = processar.ler_inventario()["SRAG_2026"]
+    assert antes["situacao"] == "preliminar"
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "final"},
+                                                          "2019": {**INFO_2026, "situacao": "final"}})
+    download.listar_ftp()
+    inv = processar.ler_inventario()
+    assert inv["SRAG_2026"]["situacao"] == "final"
+    assert inv["SRAG_2026"]["processado_em"] == antes["processado_em"]  # não reprocessou
+    assert "SRAG_2019" not in inv  # ano nunca baixado não ganha entrada
+
+
+def test_listar_ftp_nao_apaga_situacao_com_valor_desconhecido(dados_com_srag, monkeypatch):
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "?"}})
+    download.listar_ftp()
+    assert processar.ler_inventario()["SRAG_2026"]["situacao"] == "preliminar"
+
+
 def test_listar_ftp_falha_so_com_as_duas_fontes_fora(dados_srag, monkeypatch):
     monkeypatch.setattr(download, "_listar_sinan", _falha)
     monkeypatch.setattr(download.srag, "listar", _falha)

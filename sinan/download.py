@@ -10,7 +10,7 @@ from datetime import datetime
 from ftplib import FTP, all_errors
 from pathlib import Path
 
-from . import srag
+from . import processar, srag
 from .config import ARQ_LISTAGEM_FTP, FTP_HOST, FTP_PASTAS, PASTA_BRUTOS, PASTA_DADOS
 
 PADRAO = re.compile(r"^([A-Z]+?)BR(\d{2})\.DBC$", re.I)
@@ -83,6 +83,9 @@ def listar_ftp() -> dict:
         erros.append(str(e))
     try:
         arquivos["SRAG"] = srag.listar()
+        # o arquivo de um ano pode virar "final" sem mudar de data: sem isto, ele ficaria "preliminar" para sempre.
+        # shortcut: a situação vem dos dois anos mais recentes da página; se ela listar poucos anos, um ano antigo volta a "preliminar"
+        processar.sincronizar_situacao("SRAG", arquivos["SRAG"])
     except Exception as e:
         if "SRAG" in salva:
             arquivos["SRAG"] = salva["SRAG"]
