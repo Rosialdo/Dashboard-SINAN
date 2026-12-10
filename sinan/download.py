@@ -33,6 +33,10 @@ FALHA_SINAN = "DATASUS"
 FALHA_SRAG = "OpenDataSUS (síndrome respiratória)"
 
 
+class ErroGravacao(OSError):
+    """A consulta deu certo, mas não deu para gravar o resultado na pasta de dados."""
+
+
 def _listar_sinan() -> dict[str, dict[str, dict]]:
     """Arquivos do SINAN no FTP. Se um ano existir em FINAIS e em PRELIM, vale o FINAIS."""
     ftp = _conectar()
@@ -91,14 +95,18 @@ def listar_ftp() -> dict:
         erros.append(str(e))
     if len(falhas) == 2:
         raise ConnectionError("; ".join(erros))
-    if FALHA_SRAG not in falhas:  # fora do try: um erro de disco não pode parecer a fonte fora do ar
-        # o arquivo de um ano pode virar "final" sem mudar de data: sem isto, ele ficaria "preliminar" para sempre.
-        # shortcut: a situação vem dos dois anos mais recentes da página; se ela listar poucos anos, um ano antigo volta a "preliminar"
-        processar.sincronizar_situacao("SRAG", arquivos["SRAG"])
     listagem = {"atualizado_em": datetime.now().isoformat(timespec="seconds"), "arquivos": arquivos,
                 "falhas": falhas}
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    ARQ_LISTAGEM_FTP.write_text(json.dumps(listagem, indent=1), encoding="utf-8")
+    try:  # fora dos try das fontes: um erro de disco não pode parecer a fonte fora do ar
+        if FALHA_SRAG not in falhas:
+            # o arquivo de um ano pode virar "final" sem mudar de data: sem isto, ele ficaria "preliminar" para sempre.
+            # shortcut: a situação vem dos dois anos mais recentes da página; com poucos anos nela, um antigo volta a "preliminar"
+            processar.sincronizar_situacao("SRAG", arquivos["SRAG"])
+        PASTA_DADOS.mkdir(parents=True, exist_ok=True)
+        ARQ_LISTAGEM_FTP.write_text(json.dumps(listagem, indent=1), encoding="utf-8")
+    except OSError as e:
+        raise ErroGravacao(f"Não foi possível gravar na pasta de dados ({e}). Feche outros programas que estejam "
+                           "usando a pasta de dados e tente de novo.") from e
     return listagem
 
 

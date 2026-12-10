@@ -16,6 +16,7 @@ import sys
 
 from sinan import agravos as cat
 from sinan.config import carregar_config, salvar_config
+from sinan.download import ErroGravacao
 from sinan.pipeline import atualizar
 
 
@@ -65,7 +66,7 @@ def main() -> int:
 
     try:
         res = atualizar(agravos, anos, ufs, a.manter_brutos or cfg.get("manter_brutos", False), a.forcar, aviso)
-    except ConnectionError as e:
+    except (ConnectionError, ErroGravacao) as e:
         print(f"\nERRO: {e}")
         return 1
     print("\n")
