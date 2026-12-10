@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -150,6 +151,76 @@ def test_listar_ftp_atualiza_srag_quando_o_ftp_falha(dados_srag, monkeypatch):
     lista = download.listar_ftp()
     assert lista["arquivos"]["SRAG"]["2026"]["data_ftp"] == "23-11-2026" and "DENG" in lista["arquivos"]
     assert lista["falhas"] == [download.FALHA_SINAN]
+
+
+def test_listar_ftp_corrige_ano_que_virou_final(dados_com_srag, monkeypatch):
+    antes = processar.ler_inventario()["SRAG_2026"]
+    assert antes["situacao"] == "preliminar"
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "final"},
+                                                          "2019": {**INFO_2026, "situacao": "final"}})
+    download.listar_ftp()
+    inv = processar.ler_inventario()
+    assert inv["SRAG_2026"]["situacao"] == "final"
+    assert inv["SRAG_2026"]["processado_em"] == antes["processado_em"]  # não reprocessou
+    assert "SRAG_2019" not in inv  # ano nunca baixado não ganha entrada
+
+
+def test_listar_ftp_nao_apaga_situacao_com_valor_desconhecido(dados_com_srag, monkeypatch):
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "?"}})
+    download.listar_ftp()
+    assert processar.ler_inventario()["SRAG_2026"]["situacao"] == "preliminar"
+
+
+def _disco_em_uso(*a, **k):
+    raise PermissionError("em uso")
+
+
+def test_erro_ao_gravar_inventario_nao_vira_opendatasus_fora_do_ar(dados_com_srag, monkeypatch):
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": {**INFO_2026, "situacao": "final"}})
+    monkeypatch.setattr(processar, "sincronizar_situacao", _disco_em_uso)
+    with pytest.raises(download.ErroGravacao, match="pasta de dados"):
+        download.listar_ftp()
+
+
+def test_erro_ao_gravar_a_listagem_tambem_e_erro_de_disco(dados_com_srag, monkeypatch):
+    monkeypatch.setattr(download, "_listar_sinan", lambda: {})
+    monkeypatch.setattr(download.srag, "listar", lambda: {"2026": INFO_2026})
+    monkeypatch.setattr(download.Path, "write_text", _disco_em_uso)
+    with pytest.raises(download.ErroGravacao, match="pasta de dados"):
+        download.listar_ftp()
+
+
+def test_atualizar_nao_usa_lista_antiga_quando_o_disco_falha(dados_com_srag, monkeypatch):
+    def falha():
+        raise download.ErroGravacao("disco")
+    monkeypatch.setattr(pipeline, "listar_ftp", falha)
+    _salvar_listagem({"SRAG": {"2026": INFO_2026}})  # há lista antiga: antes ela era usada em silêncio
+    with pytest.raises(download.ErroGravacao):
+        pipeline.atualizar(["SRAG"], [2026], ["RR"])
+
+
+def test_rota_listar_informa_erro_de_disco(cliente_local_com_srag, monkeypatch):
+    from sinan.api.rotas import dados as dados_rota
+
+    def falha():
+        raise download.ErroGravacao("Não foi possível gravar na pasta de dados (em uso).")
+    monkeypatch.setattr(dados_rota, "listar_ftp", falha)
+    r = cliente_local_com_srag.post("/api/dados/listar", json={})
+    assert r.status_code == 500 and "pasta de dados" in r.json()["erro"] and "conexão" not in r.json()["erro"]
+
+
+def test_baixar_dados_mostra_erro_de_disco_sem_rastro(monkeypatch, capsys):
+    import baixar_dados
+
+    def falha(*a, **k):
+        raise download.ErroGravacao("Não foi possível gravar na pasta de dados (em uso).")
+    monkeypatch.setattr(baixar_dados, "atualizar", falha)
+    monkeypatch.setattr(sys, "argv", ["baixar_dados.py", "--agravos", "SRAG", "--anos", "2026", "--ufs", "RR"])
+    assert baixar_dados.main() == 1
+    assert "ERRO: Não foi possível gravar na pasta de dados" in capsys.readouterr().out
 
 
 def test_listar_ftp_falha_so_com_as_duas_fontes_fora(dados_srag, monkeypatch):

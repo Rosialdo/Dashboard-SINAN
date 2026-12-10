@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from . import agravos as cat
 from . import srag
-from .download import FALHA_SINAN, FALHA_SRAG, baixar_arquivo, listagem_salva, listar_ftp
+from .download import FALHA_SINAN, FALHA_SRAG, ErroGravacao, baixar_arquivo, listagem_salva, listar_ftp
 from .processar import ler_inventario, processar_dbc
 
 
@@ -54,6 +54,8 @@ def atualizar(
     avisar("Consultando o DATASUS", 0, "listando arquivos do FTP")
     try:
         listagem = listar_ftp()
+    except ErroGravacao:  # a consulta deu certo; usar a lista antiga esconderia a falha de disco
+        raise
     except Exception as e:  # sem internet: usa a última listagem, se houver
         listagem = listagem_salva()
         if not listagem:

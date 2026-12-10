@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from ... import agravos as cat
 from ... import config
 from ... import consultas as cq
-from ...download import listagem_salva, listar_ftp
+from ...download import ErroGravacao, listagem_salva, listar_ftp
 from ...pipeline import arquivo_mudou
 from ...processar import ler_inventario, remover
 from .. import cache, tarefa
@@ -103,6 +103,8 @@ def api_dados():
 def api_listar_ftp():
     try:
         listar_ftp()
+    except ErroGravacao as e:
+        return erro(str(e), 500)
     except Exception as e:
         return erro(f"Sem conexão com o DATASUS: {e}", 502)
     return json_resp(_situacao_dados())

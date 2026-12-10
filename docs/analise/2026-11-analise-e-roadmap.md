@@ -1160,4 +1160,10 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 35 | Tirar "Outras variáveis" do caminho principal | mudança de navegação |
 | 36 | Território adscrito (e-SUS APS) e outras bases (malária, SIVEP), só no modo local | novas fontes de dados |
 
+**Conferências pendentes** (o código está pronto; falta ver com dados reais)
+
+| # | Conferência | Origem |
+|---|---|---|
+| 37 | SRAG: os anos de 2019 a 2023 e o Brasil inteiro | PR #61 |
+
 Ficam de fora: N02, N04 completo e N07 (§7.5); N14 e N28 (descartadas); N06, N25, N27 e N29 (fora do horizonte).
