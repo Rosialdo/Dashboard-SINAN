@@ -7,7 +7,7 @@ from starlette.testclient import TestClient
 
 from sinan import config
 from sinan.api import criar_app
-from tests.test_api import _alerta_falso
+from tests.test_api import _alerta_falso, cache_limpo  # noqa: F401
 
 DOMINIO = "painel.exemplo.br"
 
@@ -252,3 +252,56 @@ def test_mapa_publico_nao_mostra_contagem_semanal(cliente_publico, monkeypatch):
     assert all(m["casos_semana"] is None and m["esperado_ate"] is None and m.get("q1") is None
                for m in d["municipios"])
     assert any(m["alerta"] == "acima" for m in d["municipios"])
+
+
+# ---------------------------------------------------------------- exige atenção
+CHAVES_ITEM = {"agravo", "nome", "semana", "estado", "motivo_historico", "casos", "esperado_ate", "faixa_zero",
+               "municipios_acima", "em_aberto_60"}
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_com_municipio_sem_sensiveis(cliente_publico, municipio):
+    import json
+    r = cliente_publico.get(f"/api/atencao?agravo=ACBI&mun={municipio}")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert "obito" not in json.dumps(d).lower()
+    assert d["itens"] and all(set(i) == CHAVES_ITEM for i in d["itens"])
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_sem_srag(cliente_publico, monkeypatch):
+    from sinan import consultas as cq
+    monkeypatch.setattr(cq, "agravos_disponiveis", lambda: ["ACBI", "SRAG"])
+    r = cliente_publico.get("/api/atencao?agravo=ACBI")
+    assert r.status_code == 200, r.text
+    assert [i["agravo"] for i in r.json()["itens"]] == ["ACBI"]
+
+
+def _dois_acima(monkeypatch):
+    from tests.test_atencao import simular
+    muns = [("140010", 9, 1.0, "acima"), ("140002", 2, 1.0, "acima")]
+    simular(monkeypatch, {"DENG": {"casos": 6, "muns": muns}, "HANS": {"casos": 50, "muns": muns}})
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_ordem_nao_entrega_numeros(cliente_publico, municipio, monkeypatch):
+    _dois_acima(monkeypatch)
+    d = cliente_publico.get(f"/api/atencao?agravo=ACBI&mun={municipio}").json()
+    assert [(i["agravo"], i["estado"]) for i in d["itens"]] == [("DENG", "acima"), ("HANS", "acima")]
+    assert all([m["cod6"] for m in i["municipios_acima"]] == ["140002", "140010"] for i in d["itens"])
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_oculta_contagens_municipais(cliente_publico, municipio, monkeypatch):
+    _dois_acima(monkeypatch)
+    d = cliente_publico.get("/api/atencao?agravo=ACBI").json()
+    assert d["contagens_ocultas"] is True
+    i = next(i for i in d["itens"] if i["agravo"] == "HANS")
+    assert i["casos"] == 50 and i["esperado_ate"] == 5.0 and i["em_aberto_60"] == 2  # sem município: o total fica
+    assert all(m["casos_semana"] is None and m["esperado_ate"] is None and m["faixa_zero"] is False
+               for m in i["municipios_acima"])
+    d = cliente_publico.get(f"/api/atencao?agravo=ACBI&mun={municipio}").json()
+    for i in d["itens"]:
+        assert i["casos"] is None and i["esperado_ate"] is None and i["em_aberto_60"] is None
+        assert i["estado"] == "acima" and i["faixa_zero"] is False
