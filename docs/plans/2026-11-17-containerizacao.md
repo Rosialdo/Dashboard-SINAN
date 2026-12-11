@@ -505,11 +505,9 @@ Branch: `feature/docs-docker`, da `develop` depois do merge da Tarefa 3.
   espaço em disco para os `.dbc` nacionais (apagados depois do processamento) e para os Parquet.
 - **Fuso do cron:** `timedatectl` na VPS; "segunda às 3h" é no relógio do host. Os logs do container já saem
   na hora de Boa Vista.
-- **Licenças do sistema base:** as imagens `python:slim` (Debian) e `caddy` (Alpine) trazem programas do
-  sistema com GPL/LGPL (ex.: `bash`, `glibc`, `busybox`, `util-linux`). Eles não são dependências do código e
-  só rodam lado a lado com ele, mas a regra do `CLAUDE.md` não trata desse caso: confirmar com o grupo que
-  está aceito. O mesmo vale para o `shellcheck` (GPL-3.0), que só é usado para conferir os scripts e não vai
-  para a imagem; se não for aceito, o passo do `shellcheck` sai do plano.
+- **Licenças do sistema base:** resolvido em 11/12/2026. O grupo aceitou os programas GPL/LGPL do sistema
+  base das imagens (`bash`, `glibc`, `busybox`, `util-linux`) e o `shellcheck`; a exceção está na regra de
+  licenças do `CLAUDE.md` §6. O passo do `shellcheck` continua no plano.
 
 ## Fora deste plano
 
