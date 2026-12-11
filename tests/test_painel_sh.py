@@ -21,6 +21,8 @@ case "$*" in
   "version -f"*) echo "$FALSO_DOCKER_VER" ;;
   "compose version --short") echo "$FALSO_COMPOSE_VER" ;;
   "info -f"*) echo /var/lib/docker ;;
+  "ps -q --filter publish="*) [ -n "$FALSO_PAINEL_NO_AR" ] && echo abc123 ;;
+  "compose run --rm --no-deps -T --entrypoint python atualizar"*) [ -e "$FALSO_FTP_FALHA" ] && exit 1 ;;
   *State.Health.Status*) echo "$FALSO_SAUDE" ;;
   *State.Status*) echo running ;;
   "compose ps -q"*) echo abc123 ;;
@@ -56,7 +58,7 @@ SISTEMA = ("uname", "systemctl", "readlink", "free", "df", "getent", "hostname",
 VPS_BOA = {"FALSO_ARQ": "x86_64", "FALSO_SYSTEMCTL": "enabled", "FALSO_FUSO": "/usr/share/zoneinfo/America/Boa_Vista",
            "FALSO_MEM_MB": "8000", "FALSO_DISCO_GB": "50", "FALSO_GRUPO": "docker:x:999:rock", "FALSO_IP_DNS": "200.1.2.3",
            "FALSO_IPS_LOCAIS": "200.1.2.3 10.0.0.5", "FALSO_PORTA_USADA": "", "FALSO_DOCKER_VER": "27.3.1",
-           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": ""}
+           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": "", "FALSO_PAINEL_NO_AR": ""}
 
 
 class Projeto:
@@ -66,6 +68,7 @@ class Projeto:
         self.sem_imagem = raiz / "sem_imagem"
         self.up_falha = raiz / "up_falha"
         self.run_falha = raiz / "run_falha"
+        self.ftp_falha = raiz / "ftp_falha"
         (raiz / "scripts").mkdir()
         shutil.copy(SCRIPT, raiz / "scripts" / "painel.sh")
         bin_ = raiz / "bin"
@@ -78,7 +81,7 @@ class Projeto:
             (bin_ / nome).chmod(0o755)
         self.ambiente = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "FALSO_LOG": str(self.log),
                          "FALSO_SAUDE": "healthy", "FALSO_SEM_IMAGEM": str(self.sem_imagem), "FALSO_UP_FALHA": str(self.up_falha),
-                         "FALSO_RUN_FALHA": str(self.run_falha), **VPS_BOA}
+                         "FALSO_RUN_FALHA": str(self.run_falha), "FALSO_FTP_FALHA": str(self.ftp_falha), **VPS_BOA}
 
     def env(self, texto: str = "SINAN_HOSTS=painel.exemplo.br\n") -> None:
         (self.raiz / ".env").write_bytes(texto.encode())
@@ -273,3 +276,79 @@ def test_conferir_nao_mexe_em_nada(projeto):
     projeto.rodar("conferir")
     proibidos = ("compose up", "compose down", "compose build", "tag ", "prune", "pull")
     assert not [c for c in projeto.chamadas() if any(p in c for p in proibidos)]
+
+
+def test_conferir_dns_nao_resolve(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_IP_DNS="")
+    assert r.returncode == 1
+    assert _linha(r, "painel.exemplo.br").startswith("FALHA")
+
+
+def test_conferir_dns_outro_ip_e_aviso(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_IP_DNS="200.9.9.9")
+    assert r.returncode == 0, _saida(r)
+    linha = _linha(r, "200.9.9.9")
+    assert linha.startswith("AVISO") and "200.1.2.3" in linha
+
+
+def test_conferir_dns_do_etc_hosts(projeto):
+    # Debian e cloud-init põem o nome da máquina no /etc/hosts como 127.0.1.1: não é o DNS público
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_IP_DNS="127.0.1.1", FALSO_IPS_LOCAIS="127.0.1.1 200.1.2.3")
+    assert r.returncode == 1
+    assert _linha(r, "/etc/hosts").startswith("FALHA")
+
+
+def test_conferir_sem_env_falha_no_dns(projeto):
+    r = projeto.rodar("conferir")
+    assert r.returncode == 1
+    assert _linha(r, "cp .env.exemplo .env").startswith("FALHA")
+
+
+def test_conferir_porta_do_proprio_painel_e_aviso(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_PORTA_USADA="1", FALSO_PAINEL_NO_AR="1")
+    assert r.returncode == 0, _saida(r)
+    assert _linha(r, "Porta 80").startswith("AVISO")
+    assert "normal se o painel já estiver no ar" in _linha(r, "Porta 443")
+
+
+def test_conferir_porta_de_outro_programa_e_falha(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_PORTA_USADA="1")
+    assert r.returncode == 1
+    assert _linha(r, "Porta 80").startswith("FALHA")
+
+
+def test_conferir_sem_ss(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_SEM_SS="1")
+    assert "não deu para conferir" in _linha(r, "Porta 80")  # ss ausente não pode virar "livre"
+
+
+def test_conferir_sem_docker_nao_culpa_a_imagem(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_DOCKER_FALHA="1")
+    assert "o Docker não respondeu" in _linha(r, "FTP")
+    assert "iniciar" not in _linha(r, "FTP")
+
+
+def test_conferir_ftp_pelo_container_de_atualizacao(projeto):
+    projeto.env()
+    assert projeto.rodar("conferir").returncode == 0
+    assert any("--entrypoint python atualizar" in c and "FTP_PASTAS" in c for c in projeto.chamadas())
+    projeto.ftp_falha.touch()
+    r = projeto.rodar("conferir")
+    assert r.returncode == 1
+    assert "porta 21" in _linha(r, "FTP")
+
+
+def test_conferir_ftp_sem_imagem_e_aviso(projeto):
+    projeto.env()
+    projeto.sem_imagem.touch()
+    r = projeto.rodar("conferir")
+    assert r.returncode == 0, _saida(r)
+    assert "scripts/painel.sh iniciar" in _linha(r, "FTP")
+    assert not [c for c in projeto.chamadas() if c.startswith("compose run")]

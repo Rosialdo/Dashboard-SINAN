@@ -225,9 +225,74 @@ conferir_maquina() {
   marcar OK "Grupo docker: quem está nele tem poder de root na máquina: ${v:-ninguém}"
 }
 
+conferir_dominio() {
+  local dominio="" ips locais ip
+  [[ -f .env ]] && dominio=$(ler_env SINAN_HOSTS)
+  if [[ -z "$dominio" ]]; then
+    marcar FALHA "Domínio: o .env não tem SINAN_HOSTS. Crie com: cp .env.exemplo .env e preencha o domínio."
+    return
+  fi
+  ips=$(getent ahosts "$dominio" 2> /dev/null | awk '{print $1}' | sort -u | tr '\n' ' ') || true
+  ips=${ips% }
+  locais=$(hostname -I 2> /dev/null || true)
+  if [[ -z "$ips" ]]; then
+    marcar FALHA "Domínio: $dominio não foi encontrado. Crie o registro A/AAAA apontando para esta VPS antes do primeiro iniciar."
+    return
+  fi
+  for ip in $ips; do
+    if [[ "$ip" == 127.* || "$ip" == ::1 ]]; then
+      marcar FALHA "Domínio: $dominio aponta para $ip, que veio do /etc/hosts, não do DNS. Crie o registro A/AAAA no DNS."
+      return
+    fi
+  done
+  for ip in $ips; do
+    if [[ " $locais " == *" $ip "* ]]; then
+      marcar OK "Domínio: $dominio aponta para esta máquina ($ip)"
+      return
+    fi
+  done
+  marcar AVISO "Domínio: $dominio aponta para $ips; esta máquina tem ${locais:-nenhum IP encontrado}. Normal atrás de NAT; confira se é o IP público desta VPS."
+}
+
+conferir_portas() {
+  local p v
+  for p in 80 443; do
+    if ! v=$(ss -Hltn "sport = :$p" 2> /dev/null); then
+      marcar AVISO "Porta $p: não deu para conferir"
+    elif [[ -z "$v" ]]; then
+      marcar OK "Porta $p: livre"
+    elif [[ $docker_ok -eq 1 && -n "$(docker ps -q --filter "publish=$p" 2> /dev/null || true)" ]]; then
+      marcar AVISO "Porta $p: em uso pelo Docker; normal se o painel já estiver no ar."
+    else
+      marcar FALHA "Porta $p: outro programa usa a porta $p. Desligue-o antes do iniciar."
+    fi
+  done
+}
+
+conferir_ftp() {
+  if [[ $docker_ok -eq 0 ]]; then
+    marcar AVISO "FTP do DATASUS: não deu para conferir: o Docker não respondeu."
+  elif [[ ! -f .env ]]; then
+    marcar AVISO "FTP do DATASUS: não deu para conferir sem o .env."
+  elif ! docker image inspect "$IMAGEM" > /dev/null 2>&1; then
+    marcar AVISO "FTP do DATASUS: a imagem do painel ainda não existe. Rode de novo depois do scripts/painel.sh iniciar."
+  elif docker compose run --rm --no-deps -T --entrypoint python atualizar -c \
+    "import ftplib; from sinan.config import FTP_HOST, FTP_PASTAS; f = ftplib.FTP(FTP_HOST, timeout=20); f.login(); f.nlst(FTP_PASTAS['final']); f.quit()" \
+    > /dev/null 2>&1; then
+    # o nlst usa as portas passivas, como o download de verdade, e roda na mesma rede do serviço atualizar
+    marcar OK "FTP do DATASUS: acessível"
+  else
+    marcar FALHA "FTP do DATASUS: sem acesso ao ftp.datasus.gov.br (porta 21 e portas passivas). Libere a saída no firewall."
+  fi
+}
+
 cmd_conferir() {
   conferir_maquina
+  conferir_dominio
+  conferir_portas
+  conferir_ftp
   echo
+  echo "Confira à mão: as portas 80 e 443 abertas no firewall da UFRR, a saída para o Let's Encrypt e se há um proxy da UFRR na frente da VPS (veja o README)."
   echo "Resultado: $falhas falha(s), $avisos aviso(s)."
   [[ $falhas -eq 0 ]] || exit 1
 }
