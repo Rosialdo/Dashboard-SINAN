@@ -226,3 +226,10 @@ def test_atencao_separa_falta_de_informacao():
                 "Nenhum caso na semana", "não se aplica", "Última semana epidemiológica considerada",
                 "proteger a privacidade", "não a declaração de uma epidemia"):
         assert txt in t
+
+
+def test_sobre_pendencias_nao_usa_data_de_encerramento():
+    t = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    trecho = t.split("Fichas em aberto há mais de 60 dias", 1)[1].split("</dd>", 1)[0]
+    assert "sem data de encerramento" not in trecho
+    assert "A data de encerramento não é usada" in trecho

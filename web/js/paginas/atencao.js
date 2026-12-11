@@ -13,7 +13,7 @@ const SEM_INFO = {
   sem_historico: (i) => i.motivo_historico === "poucos_anos_validos"
     ? "Sem histórico suficiente (sobraram poucos anos sem surto)"
     : "Sem histórico suficiente (são precisos 5 anos anteriores completos baixados)",
-  sem_dados_periodo: () => "Sem dados do período (o arquivo desta semana não foi baixado)",
+  sem_dados_periodo: () => "Sem dados do período (a semana não foi baixada ou o arquivo está vazio)",
   erro: () => "Não foi possível calcular este agravo",
 };
 
@@ -25,10 +25,10 @@ function pendencias(i, ocultas) {
 }
 
 function linha(i, d, texto, detalhe = "") {
-  const outra = i.semana && d.semana && i.semana.semana !== d.semana.semana;
+  const outra = i.semana && d.semana && (i.semana.ano !== d.semana.ano || i.semana.semana !== d.semana.semana);
   return `<li><button type="button" class="atencao-linha" data-agravo="${esc(i.agravo)}">
     <strong>${esc(i.nome)}</strong>: ${texto}
-    ${outra ? `<span class="atencao-outra">semana ${i.semana.semana}</span>` : ""}
+    ${outra ? `<span class="atencao-outra">semana ${i.semana.semana}${i.semana.ano !== d.semana.ano ? ` de ${i.semana.ano}` : ""}</span>` : ""}
     ${detalhe}${pendencias(i, d.contagens_ocultas)}</button></li>`;
 }
 
