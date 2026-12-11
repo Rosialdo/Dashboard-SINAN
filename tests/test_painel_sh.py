@@ -16,7 +16,11 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "painel.sh"
 
 DOCKER_FALSO = r"""#!/bin/sh
 echo "$*" >> "$FALSO_LOG"
+[ -n "$FALSO_DOCKER_FALHA" ] && exit 1
 case "$*" in
+  "version -f"*) echo "$FALSO_DOCKER_VER" ;;
+  "compose version --short") echo "$FALSO_COMPOSE_VER" ;;
+  "info -f"*) echo /var/lib/docker ;;
   *State.Health.Status*) echo "$FALSO_SAUDE" ;;
   *State.Status*) echo running ;;
   "compose ps -q"*) echo abc123 ;;
@@ -26,6 +30,33 @@ case "$*" in
 esac
 exit 0
 """
+
+# programas do sistema usados pelo "conferir"; o nome com que foi chamado escolhe a resposta
+SISTEMA_FALSO = r"""#!/bin/sh
+nome=$(basename "$0")
+eval "sem=\${FALSO_SEM_$(echo "$nome" | tr a-z A-Z)+x}"
+[ -n "$sem" ] && exit 127
+case "$nome" in
+  uname) echo "$FALSO_ARQ" ;;
+  systemctl) echo "$FALSO_SYSTEMCTL"; [ "$FALSO_SYSTEMCTL" = enabled ] || exit 1 ;;
+  readlink) echo "$FALSO_FUSO" ;;
+  free) printf 'total used free\nMem: %s 100 100\nSwap: 0 0 0\n' "$FALSO_MEM_MB" ;;
+  df) printf 'Avail\n  %sG\n' "$FALSO_DISCO_GB" ;;
+  getent)
+    case "$1" in
+      group) [ -n "$FALSO_GRUPO" ] || exit 2; echo "$FALSO_GRUPO" ;;
+      *) [ -n "$FALSO_IP_DNS" ] || exit 2; echo "$FALSO_IP_DNS     STREAM $2"; echo "$FALSO_IP_DNS     DGRAM" ;;
+    esac ;;
+  hostname) echo "$FALSO_IPS_LOCAIS" ;;
+  ss) [ -n "$FALSO_PORTA_USADA" ] && echo "LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*" ;;
+esac
+exit 0
+"""
+SISTEMA = ("uname", "systemctl", "readlink", "free", "df", "getent", "hostname", "ss")
+VPS_BOA = {"FALSO_ARQ": "x86_64", "FALSO_SYSTEMCTL": "enabled", "FALSO_FUSO": "/usr/share/zoneinfo/America/Boa_Vista",
+           "FALSO_MEM_MB": "8000", "FALSO_DISCO_GB": "50", "FALSO_GRUPO": "docker:x:999:rock", "FALSO_IP_DNS": "200.1.2.3",
+           "FALSO_IPS_LOCAIS": "200.1.2.3 10.0.0.5", "FALSO_PORTA_USADA": "", "FALSO_DOCKER_VER": "27.3.1",
+           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": ""}
 
 
 class Projeto:
@@ -42,9 +73,12 @@ class Projeto:
         for nome, texto in (("docker", DOCKER_FALSO), ("git", '#!/bin/sh\necho "git $*" >> "$FALSO_LOG"\nexit 0\n')):
             (bin_ / nome).write_text(texto, encoding="utf-8")
             (bin_ / nome).chmod(0o755)
+        for nome in SISTEMA:
+            (bin_ / nome).write_text(SISTEMA_FALSO, encoding="utf-8")
+            (bin_ / nome).chmod(0o755)
         self.ambiente = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "FALSO_LOG": str(self.log),
                          "FALSO_SAUDE": "healthy", "FALSO_SEM_IMAGEM": str(self.sem_imagem), "FALSO_UP_FALHA": str(self.up_falha),
-                         "FALSO_RUN_FALHA": str(self.run_falha)}
+                         "FALSO_RUN_FALHA": str(self.run_falha), **VPS_BOA}
 
     def env(self, texto: str = "SINAN_HOSTS=painel.exemplo.br\n") -> None:
         (self.raiz / ".env").write_bytes(texto.encode())
@@ -84,7 +118,7 @@ def test_recusa_sem_env(projeto):
 def test_ajuda_sem_env(projeto):
     r = projeto.rodar("ajuda")
     assert r.returncode == 0
-    for sub in ("status", "iniciar", "parar", "reiniciar", "logs", "atualizar-dados", "implantar"):
+    for sub in ("status", "iniciar", "parar", "reiniciar", "logs", "atualizar-dados", "implantar", "conferir"):
         assert sub in r.stdout
 
 
@@ -161,3 +195,81 @@ def test_implantar_recusa_ramo_estranho(projeto):
     assert r.returncode == 1
     assert "'teste'" in _saida(r)
     assert not [c for c in projeto.chamadas() if "pull" in c]
+
+
+def _linha(r: subprocess.CompletedProcess, trecho: str) -> str:
+    return next(linha for linha in r.stdout.splitlines() if trecho in linha)
+
+
+def test_conferir_vps_boa_sai_0(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir")
+    assert r.returncode == 0, _saida(r)
+    assert "FALHA" not in r.stdout
+    assert "Resultado: 0 falha(s)" in r.stdout
+
+
+def test_conferir_docker_antigo(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_DOCKER_VER="23.0.6", FALSO_COMPOSE_VER="2.19.1")
+    assert r.returncode == 1
+    assert "23.0.6" in r.stdout and "2.19.1" in r.stdout
+    assert r.stdout.count("FALHA") >= 2
+
+
+def test_conferir_sem_docker_continua(projeto):
+    r = projeto.rodar("conferir", FALSO_DOCKER_FALHA="1")
+    assert r.returncode == 1
+    assert "grupo docker" in r.stdout
+    assert "Fuso" in r.stdout and "Resultado:" in r.stdout  # os outros itens saíram
+
+
+def test_conferir_arquitetura_estranha(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_ARQ="armv7l")
+    assert r.returncode == 1
+    assert _linha(r, "armv7l").startswith("FALHA")
+
+
+def test_conferir_arm_e_aviso(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_ARQ="aarch64")
+    assert r.returncode == 0, _saida(r)
+    assert _linha(r, "aarch64").startswith("AVISO")
+
+
+def test_conferir_docker_nao_liga_sozinho(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_SYSTEMCTL="disabled")
+    assert r.returncode == 1
+    assert _linha(r, "systemctl enable docker").startswith("FALHA")
+    assert "Resultado:" in r.stdout  # systemctl sair 1 não matou o script
+
+
+def test_conferir_pouca_memoria_disco_e_fuso_sao_avisos(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_MEM_MB="2000", FALSO_DISCO_GB="5", FALSO_FUSO="/usr/share/zoneinfo/Etc/UTC")
+    assert r.returncode == 0, _saida(r)  # avisos não impedem
+    for trecho in ("3,25 GB", "GB livres", "Etc/UTC"):
+        assert _linha(r, trecho).startswith("AVISO")
+
+
+def test_conferir_mostra_grupo_docker(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_GRUPO="docker:x:999:ana,beto")
+    assert "ana,beto" in r.stdout and "root" in r.stdout
+
+
+def test_conferir_sem_comandos_do_sistema(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_SEM_SYSTEMCTL="1", FALSO_SEM_READLINK="1", FALSO_SEM_SS="1")
+    assert "Resultado:" in r.stdout
+    for item in ("Docker liga sozinho", "Fuso"):
+        assert "não deu para conferir" in _linha(r, item)
+
+
+def test_conferir_nao_mexe_em_nada(projeto):
+    projeto.env()
+    projeto.rodar("conferir")
+    proibidos = ("compose up", "compose down", "compose build", "tag ", "prune", "pull")
+    assert not [c for c in projeto.chamadas() if any(p in c for p in proibidos)]

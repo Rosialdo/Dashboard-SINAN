@@ -20,6 +20,7 @@ Uso: scripts/painel.sh <comando>
   logs [painel|proxy] [-f]     mostra as últimas mensagens (-f continua acompanhando)
   atualizar-dados [--forcar]   baixa os dados do DATASUS agora (--forcar baixa tudo de novo)
   implantar                    baixa a versão nova do código, troca o painel e volta para a anterior se der errado
+  conferir                     confere se esta máquina está pronta para o painel (rode antes da primeira implantação)
   ajuda                        mostra esta lista
 FIM
 }
@@ -134,11 +135,109 @@ cmd_implantar() {
   falha "A versão nova não ficou saudável. O painel voltou para a versão anterior. Veja: scripts/painel.sh logs painel"
 }
 
+# --- conferir: só olha a máquina; cada item vira uma linha OK, AVISO ou FALHA ---
+falhas=0
+avisos=0
+docker_ok=1
+
+marcar() {
+  local nivel=$1
+  shift
+  printf '%-6s %s\n' "$nivel" "$*"
+  case "$nivel" in
+    FALHA) falhas=$((falhas + 1)) ;;  # ((falhas++)) com 0 sai 1 e o set -e encerraria o script
+    AVISO) avisos=$((avisos + 1)) ;;
+  esac
+}
+
+# 0 se a versão $1 for igual ou mais nova que $2
+versao_minima() { [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" == "$2" ]]; }
+
+conferir_maquina() {
+  local v rc dir
+  v=$(uname -m 2> /dev/null || true)
+  case "$v" in
+    x86_64) marcar OK "Arquitetura: $v" ;;
+    aarch64) marcar AVISO "Arquitetura: $v. Em ARM, confira a descompressão dos .dbc depois do primeiro atualizar-dados." ;;
+    *) marcar FALHA "Arquitetura: '$v' não é suportada. Use uma máquina x86_64 ou aarch64." ;;
+  esac
+
+  if v=$(docker version -f '{{.Server.Version}}' 2> /dev/null) && [[ -n "$v" ]]; then
+    if versao_minima "$v" 24; then marcar OK "Docker: versão $v"; else marcar FALHA "Docker: versão $v. Precisa da 24 ou mais nova."; fi
+  else
+    docker_ok=0
+    marcar FALHA "Docker: não respondeu. Instale o Docker ou rode com um usuário do grupo docker."
+  fi
+
+  v=$(docker compose version --short 2> /dev/null || true)
+  v=${v#v}
+  v=${v%%+*}  # o pacote do Ubuntu mostra 2.24.6+ds1-...
+  if [[ -z "$v" ]]; then
+    marcar FALHA "Compose: não encontrado. Instale o plugin compose v2 (2.20 ou mais novo)."
+  elif versao_minima "$v" 2.20; then
+    marcar OK "Compose: versão $v"
+  else
+    marcar FALHA "Compose: versão $v. Precisa da 2.20 ou mais nova."
+  fi
+
+  rc=0
+  v=$(systemctl is-enabled docker 2> /dev/null) || rc=$?  # sai 1 quando está desligado
+  if [[ "$v" == enabled ]]; then
+    marcar OK "Docker liga sozinho: sim"
+  elif [[ $rc -eq 127 || -z "$v" ]]; then
+    marcar AVISO "Docker liga sozinho: não deu para conferir"
+  else
+    marcar FALHA "Docker liga sozinho: não ($v). Sem isso o painel não volta depois de reiniciar a máquina. Rode: sudo systemctl enable docker"
+  fi
+
+  v=$(free -m 2> /dev/null | awk '/^Mem:/ {print $2}') || true
+  if [[ ! "$v" =~ ^[0-9]+$ ]]; then
+    marcar AVISO "Memória: não deu para conferir"
+  elif ((v >= 3584)); then
+    marcar OK "Memória: $v MB"
+  else
+    marcar AVISO "Memória: $v MB. Os limites somam 3,25 GB (painel 1 GB, atualização 2 GB, proxy 256 MB)."
+  fi
+
+  dir=/
+  if [[ $docker_ok -eq 1 ]]; then dir=$(docker info -f '{{.DockerRootDir}}' 2> /dev/null || echo /); fi
+  v=$(df -BG --output=avail "$dir" 2> /dev/null | tail -n 1 | tr -dc '0-9') || true
+  # shortcut: 10 GB é estimativa; ajuste depois de medir os .dbc e Parquet da primeira carga nacional
+  if [[ -z "$v" ]]; then
+    marcar AVISO "Disco: não deu para conferir"
+  elif ((v >= 10)); then
+    marcar OK "Disco: $v GB livres em $dir"
+  else
+    marcar AVISO "Disco: $v GB livres em $dir. Os .dbc nacionais e os dados prontos podem precisar de mais."
+  fi
+
+  v=$(readlink /etc/localtime 2> /dev/null) || true
+  v=${v##*zoneinfo/}
+  if [[ -z "$v" ]]; then
+    marcar AVISO "Fuso: não deu para conferir"
+  elif [[ "$v" == America/Boa_Vista ]]; then
+    marcar OK "Fuso: $v"
+  else
+    marcar AVISO "Fuso: $v. O cron do README roda segunda às 3h neste fuso, não no de Boa Vista."
+  fi
+
+  v=$(getent group docker 2> /dev/null | cut -d: -f4) || true
+  marcar OK "Grupo docker: quem está nele tem poder de root na máquina: ${v:-ninguém}"
+}
+
+cmd_conferir() {
+  conferir_maquina
+  echo
+  echo "Resultado: $falhas falha(s), $avisos aviso(s)."
+  [[ $falhas -eq 0 ]] || exit 1
+}
+
 comando=${1:-ajuda}
 [[ $# -gt 0 ]] && shift
 case "$comando" in
   ajuda | -h | --help) ajuda; exit 0 ;;
   status | iniciar | parar | reiniciar | logs | atualizar-dados | implantar) exigir_env ;;
+  conferir) ;;  # roda sem .env e sem Docker: a falta deles vira uma linha FALHA
   *) uso "Comando desconhecido: $comando" ;;
 esac
 
@@ -150,4 +249,5 @@ case "$comando" in
   logs) cmd_logs "$@" ;;
   atualizar-dados) cmd_atualizar_dados "$@" ;;
   implantar) cmd_implantar ;;
+  conferir) cmd_conferir ;;
 esac
