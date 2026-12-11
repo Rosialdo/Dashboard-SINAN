@@ -147,7 +147,9 @@ dados/               criado ao baixar (não vai para o git)
   não consegue disparar downloads nem apagar dados. No modo publicado, aceita também os domínios de
   `SINAN_HOSTS` e só pedidos de leitura (veja "Publicar com Docker").
 - **Licenças:** só dependências permissivas (MIT, BSD, Apache, zlib). Por isso o leitor de `.dbc` é
-  próprio, em vez do `pyreaddbc` (AGPL).
+  próprio, em vez do `pyreaddbc` (AGPL). O que já vem na imagem base do Docker (por exemplo `bash`,
+  `glibc`, `busybox`, `util-linux`/`flock`) e o `shellcheck`, que não vai para a imagem, foram aceitos
+  pelo grupo como exceção (detalhes no `CLAUDE.md`).
 - Nunca versione o `.env` (já está no `.gitignore`).
 
 ## Publicar com Docker
