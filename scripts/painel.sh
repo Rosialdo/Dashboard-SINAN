@@ -221,8 +221,16 @@ conferir_maquina() {
     marcar AVISO "Fuso: $v. O cron do README roda segunda às 3h neste fuso, não no de Boa Vista."
   fi
 
-  v=$(getent group docker 2> /dev/null | cut -d: -f4) || true
-  marcar OK "Grupo docker: quem está nele tem poder de root na máquina: ${v:-ninguém}"
+  local grupo gid
+  if ! grupo=$(getent group docker 2> /dev/null); then
+    marcar AVISO "Grupo docker: não deu para conferir quem está nele (quem está tem poder de root na máquina)."
+  else
+    gid=$(cut -d: -f3 <<< "$grupo")
+    # o 4º campo só tem quem está no grupo como extra; quem o tem como grupo principal vem do passwd
+    v=$( { cut -d: -f4 <<< "$grupo" | tr ',' '\n'; getent passwd 2> /dev/null | awk -F: -v g="$gid" '$4 == g {print $1}'; } \
+      | sed '/^$/d' | sort -u | paste -sd, -) || true
+    marcar OK "Grupo docker: quem está nele tem poder de root na máquina: ${v:-ninguém}"
+  fi
 }
 
 conferir_dominio() {
@@ -232,16 +240,36 @@ conferir_dominio() {
     marcar FALHA "Domínio: o .env não tem SINAN_HOSTS. Crie com: cp .env.exemplo .env e preencha o domínio."
     return
   fi
-  ips=$(getent ahosts "$dominio" 2> /dev/null | awk '{print $1}' | sort -u | tr '\n' ' ') || true
-  ips=${ips% }
   locais=$(hostname -I 2> /dev/null || true)
+  local rc=0 pelo_dns=1
+  # servidores DNS de verdade: o resolv.conf do systemd-resolved tem os de fora; o 127.0.0.53 dele responderia o /etc/hosts
+  local arq=${PAINEL_RESOLV_CONF:-/run/systemd/resolve/resolv.conf} servidores=""  # PAINEL_RESOLV_CONF: só para os testes
+  [[ -f "$arq" ]] || arq=/etc/resolv.conf
+  servidores=$(awk '$1 == "nameserver" && $2 !~ /^127\./ && $2 != "::1" && $2 !~ /%/ {print $2}' "$arq" 2> /dev/null || true)
+  if [[ $docker_ok -eq 1 && -n "$servidores" ]] && docker image inspect "$IMAGEM" > /dev/null 2>&1; then
+    # o programa vai pela entrada padrão: não precisa estar na imagem
+    # shellcheck disable=SC2086  # um servidor por palavra
+    ips=$(docker compose run --rm --no-deps -T --entrypoint python atualizar - "$dominio" $servidores \
+      < scripts/consultar_dns.py 2> /dev/null) || rc=$?
+    if [[ $rc -eq 3 ]]; then
+      marcar AVISO "Domínio: nenhum servidor DNS respondeu ($(tr '\n' ' ' <<< "$servidores")). Confira de outro computador se $dominio aponta para esta VPS."
+      return
+    elif [[ $rc -ne 0 ]]; then
+      marcar AVISO "Domínio: não deu para consultar o DNS (o Docker Compose saiu com o código $rc)."
+      return
+    fi
+  else
+    pelo_dns=0
+    ips=$(getent ahosts "$dominio" 2> /dev/null | awk '{print $1}' | sort -u | tr '\n' ' ') || true
+  fi
+  ips=${ips% }
   if [[ -z "$ips" ]]; then
-    marcar FALHA "Domínio: $dominio não foi encontrado. Crie o registro A/AAAA apontando para esta VPS antes do primeiro iniciar."
+    marcar FALHA "Domínio: $dominio não foi encontrado no DNS. Crie o registro A/AAAA apontando para esta VPS antes do primeiro iniciar."
     return
   fi
   for ip in $ips; do
     if [[ "$ip" == 127.* || "$ip" == ::1 ]]; then
-      marcar FALHA "Domínio: $dominio aponta para $ip, que veio do /etc/hosts, não do DNS. Crie o registro A/AAAA no DNS."
+      marcar FALHA "Domínio: $dominio aponta para $ip, um endereço da própria máquina (costuma vir do /etc/hosts). Crie o registro A/AAAA no DNS."
       return
     fi
   done
@@ -252,9 +280,8 @@ conferir_dominio() {
   done
   if [[ -n "$fora" ]]; then
     marcar AVISO "Domínio: $dominio aponta para${fora}, que não é desta máquina (ela tem ${locais:-nenhum IP encontrado}). Normal atrás de NAT; confira se é o IP público desta VPS."
-  elif [[ "$dominio" == "$(hostname 2> /dev/null || true)" || "$dominio" == "$(hostname -f 2> /dev/null || true)" ]]; then
-    # o systemd-resolved responde o nome da própria máquina com os IPs dela, mesmo sem registro no DNS
-    marcar AVISO "Domínio: $dominio é o nome desta máquina, então a resposta pode não vir do DNS. Confira de outro computador."
+  elif [[ $pelo_dns -eq 0 ]]; then
+    marcar AVISO "Domínio: $dominio aponta para esta máquina ($ips), mas a consulta foi feita aqui e pode vir do /etc/hosts. Rode de novo depois do scripts/painel.sh iniciar para conferir no DNS."
   else
     marcar OK "Domínio: $dominio aponta para esta máquina ($ips)"
   fi

@@ -22,6 +22,8 @@ case "$*" in
   "compose version --short") echo "$FALSO_COMPOSE_VER" ;;
   "info -f"*) echo /var/lib/docker ;;
   "ps -q --filter publish="*) [ -n "$FALSO_PAINEL_NO_AR" ] && echo abc123 ;;
+  "compose run --rm --no-deps -T --entrypoint python atualizar - "*)
+    [ -n "$FALSO_DNS_MUDO" ] && exit 3; echo "${FALSO_DNS_PUBLICO-$FALSO_IP_DNS}" ;;
   "compose run --rm --no-deps -T --entrypoint python atualizar"*) [ -e "$FALSO_FTP_FALHA" ] && exit "$(cat "$FALSO_FTP_FALHA")" ;;
   *State.Health.Status*) echo "$FALSO_SAUDE" ;;
   *State.Status*) echo running ;;
@@ -47,9 +49,10 @@ case "$nome" in
   getent)
     case "$1" in
       group) [ -n "$FALSO_GRUPO" ] || exit 2; echo "$FALSO_GRUPO" ;;
+      passwd) echo "$FALSO_PASSWD" ;;
       *) [ -n "$FALSO_IP_DNS" ] || exit 2; for ip in $FALSO_IP_DNS; do echo "$ip     STREAM $2"; echo "$ip     DGRAM"; done ;;
     esac ;;
-  hostname) if [ "$1" = -I ]; then echo "$FALSO_IPS_LOCAIS"; else echo "$FALSO_NOME"; fi ;;
+  hostname) echo "$FALSO_IPS_LOCAIS" ;;
   ss) [ -n "$FALSO_PORTA_USADA" ] && echo "LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*" ;;
 esac
 exit 0
@@ -58,7 +61,8 @@ SISTEMA = ("uname", "systemctl", "readlink", "free", "df", "getent", "hostname",
 VPS_BOA = {"FALSO_ARQ": "x86_64", "FALSO_SYSTEMCTL": "enabled", "FALSO_FUSO": "/usr/share/zoneinfo/America/Boa_Vista",
            "FALSO_MEM_MB": "8000", "FALSO_DISCO_GB": "50", "FALSO_GRUPO": "docker:x:999:rock", "FALSO_IP_DNS": "200.1.2.3",
            "FALSO_IPS_LOCAIS": "200.1.2.3 10.0.0.5", "FALSO_PORTA_USADA": "", "FALSO_DOCKER_VER": "27.3.1",
-           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": "", "FALSO_PAINEL_NO_AR": "", "FALSO_NOME": "vps"}
+           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": "", "FALSO_PAINEL_NO_AR": "", "FALSO_DNS_MUDO": "",
+           "FALSO_PASSWD": "rock:x:1000:1000::/home/rock:/bin/bash"}
 
 
 class Projeto:
@@ -69,8 +73,11 @@ class Projeto:
         self.up_falha = raiz / "up_falha"
         self.run_falha = raiz / "run_falha"
         self.ftp_falha = raiz / "ftp_falha"
+        resolv = raiz / "resolv.conf"
+        resolv.write_text("nameserver 127.0.0.53\nnameserver fe80::1%3\nnameserver 200.9.0.53\n", encoding="utf-8")
         (raiz / "scripts").mkdir()
         shutil.copy(SCRIPT, raiz / "scripts" / "painel.sh")
+        shutil.copy(SCRIPT.with_name("consultar_dns.py"), raiz / "scripts")
         bin_ = raiz / "bin"
         bin_.mkdir()
         for nome, texto in (("docker", DOCKER_FALSO), ("git", '#!/bin/sh\necho "git $*" >> "$FALSO_LOG"\nexit 0\n')):
@@ -81,7 +88,8 @@ class Projeto:
             (bin_ / nome).chmod(0o755)
         self.ambiente = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "FALSO_LOG": str(self.log),
                          "FALSO_SAUDE": "healthy", "FALSO_SEM_IMAGEM": str(self.sem_imagem), "FALSO_UP_FALHA": str(self.up_falha),
-                         "FALSO_RUN_FALHA": str(self.run_falha), "FALSO_FTP_FALHA": str(self.ftp_falha), **VPS_BOA}
+                         "FALSO_RUN_FALHA": str(self.run_falha), "FALSO_FTP_FALHA": str(self.ftp_falha),
+                         "PAINEL_RESOLV_CONF": str(resolv), **VPS_BOA}
 
     def env(self, texto: str = "SINAN_HOSTS=painel.exemplo.br\n") -> None:
         (self.raiz / ".env").write_bytes(texto.encode())
@@ -296,6 +304,7 @@ def test_conferir_dns_outro_ip_e_aviso(projeto):
 def test_conferir_dns_do_etc_hosts(projeto):
     # Debian e cloud-init põem o nome da máquina no /etc/hosts como 127.0.1.1: não é o DNS público
     projeto.env()
+    projeto.sem_imagem.touch()  # sem imagem, a consulta é feita nesta máquina
     r = projeto.rodar("conferir", FALSO_IP_DNS="127.0.1.1", FALSO_IPS_LOCAIS="127.0.1.1 200.1.2.3")
     assert r.returncode == 1
     assert _linha(r, "/etc/hosts").startswith("FALHA")
@@ -386,9 +395,40 @@ def test_conferir_dns_com_um_ip_de_fora_e_aviso(projeto):
     assert linha.startswith("AVISO") and "2001:db8::9" in linha
 
 
-def test_conferir_dominio_igual_ao_nome_da_maquina_e_aviso(projeto):
-    # o systemd-resolved responde o nome da própria máquina com os IPs locais, mesmo sem DNS
+def test_conferir_dns_so_no_etc_hosts_com_ip_publico(projeto):
+    # o nome resolve nesta máquina (/etc/hosts ou systemd-resolved), mas não existe no DNS: sem certificado HTTPS
     projeto.env()
-    r = projeto.rodar("conferir", FALSO_NOME="painel.exemplo.br")
+    r = projeto.rodar("conferir", FALSO_DNS_PUBLICO="")
+    assert r.returncode == 1
+    assert _linha(r, "Domínio").startswith("FALHA")
+    assert any("--entrypoint python atualizar - painel.exemplo.br 200.9.0.53" in c for c in projeto.chamadas())
+
+
+def test_conferir_dns_sem_imagem_so_avisa(projeto):
+    # antes do primeiro iniciar não há container para consultar o DNS: a resposta local não comprova nada
+    projeto.env()
+    projeto.sem_imagem.touch()
+    r = projeto.rodar("conferir")
     linha = _linha(r, "Domínio")
-    assert linha.startswith("AVISO") and "nome desta máquina" in linha
+    assert linha.startswith("AVISO") and "iniciar" in linha
+
+
+def test_conferir_grupo_docker_inclui_grupo_principal(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_GRUPO="docker:x:999:ana", FALSO_PASSWD="deploy:x:1001:999::/home/deploy:/bin/sh")
+    linha = _linha(r, "Grupo docker")
+    assert "ana" in linha and "deploy" in linha
+
+
+def test_conferir_grupo_docker_sem_consulta_e_aviso(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_GRUPO="")
+    linha = _linha(r, "Grupo docker")
+    assert linha.startswith("AVISO") and "ninguém" not in linha
+
+
+def test_conferir_dns_sem_resposta_e_aviso(projeto):
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_DNS_MUDO="1")
+    linha = _linha(r, "Domínio")
+    assert linha.startswith("AVISO") and "200.9.0.53" in linha
