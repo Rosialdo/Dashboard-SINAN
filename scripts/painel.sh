@@ -245,13 +245,19 @@ conferir_dominio() {
       return
     fi
   done
+  # todos os IPs precisam ser desta máquina: um AAAA antigo apontando para outra derruba o certificado
+  local fora=""
   for ip in $ips; do
-    if [[ " $locais " == *" $ip "* ]]; then
-      marcar OK "Domínio: $dominio aponta para esta máquina ($ip)"
-      return
-    fi
+    [[ " $locais " == *" $ip "* ]] || fora="$fora $ip"
   done
-  marcar AVISO "Domínio: $dominio aponta para $ips; esta máquina tem ${locais:-nenhum IP encontrado}. Normal atrás de NAT; confira se é o IP público desta VPS."
+  if [[ -n "$fora" ]]; then
+    marcar AVISO "Domínio: $dominio aponta para${fora}, que não é desta máquina (ela tem ${locais:-nenhum IP encontrado}). Normal atrás de NAT; confira se é o IP público desta VPS."
+  elif [[ "$dominio" == "$(hostname 2> /dev/null || true)" || "$dominio" == "$(hostname -f 2> /dev/null || true)" ]]; then
+    # o systemd-resolved responde o nome da própria máquina com os IPs dela, mesmo sem registro no DNS
+    marcar AVISO "Domínio: $dominio é o nome desta máquina, então a resposta pode não vir do DNS. Confira de outro computador."
+  else
+    marcar OK "Domínio: $dominio aponta para esta máquina ($ips)"
+  fi
 }
 
 conferir_portas() {
@@ -261,7 +267,9 @@ conferir_portas() {
       marcar AVISO "Porta $p: não deu para conferir"
     elif [[ -z "$v" ]]; then
       marcar OK "Porta $p: livre"
-    elif [[ $docker_ok -eq 1 && -n "$(docker ps -q --filter "publish=$p" 2> /dev/null || true)" ]]; then
+    elif [[ $docker_ok -eq 0 ]]; then
+      marcar AVISO "Porta $p: em uso; não deu para saber se é o painel, porque o Docker não respondeu."
+    elif [[ -n "$(docker ps -q --filter "publish=$p" 2> /dev/null || true)" ]]; then
       marcar AVISO "Porta $p: em uso pelo Docker; normal se o painel já estiver no ar."
     else
       marcar FALHA "Porta $p: outro programa usa a porta $p. Desligue-o antes do iniciar."
@@ -270,19 +278,29 @@ conferir_portas() {
 }
 
 conferir_ftp() {
+  local rc=0
   if [[ $docker_ok -eq 0 ]]; then
     marcar AVISO "FTP do DATASUS: não deu para conferir: o Docker não respondeu."
-  elif [[ ! -f .env ]]; then
-    marcar AVISO "FTP do DATASUS: não deu para conferir sem o .env."
+  elif [[ ! -f .env || -z "$(ler_env SINAN_HOSTS)" ]]; then
+    marcar AVISO "FTP do DATASUS: não deu para conferir sem o SINAN_HOSTS no .env."
   elif ! docker image inspect "$IMAGEM" > /dev/null 2>&1; then
     marcar AVISO "FTP do DATASUS: a imagem do painel ainda não existe. Rode de novo depois do scripts/painel.sh iniciar."
-  elif docker compose run --rm --no-deps -T --entrypoint python atualizar -c \
-    "import ftplib; from sinan.config import FTP_HOST, FTP_PASTAS; f = ftplib.FTP(FTP_HOST, timeout=20); f.login(); f.nlst(FTP_PASTAS['final']); f.quit()" \
-    > /dev/null 2>&1; then
-    # o nlst usa as portas passivas, como o download de verdade, e roda na mesma rede do serviço atualizar
-    marcar OK "FTP do DATASUS: acessível"
   else
-    marcar FALHA "FTP do DATASUS: sem acesso ao ftp.datasus.gov.br (porta 21 e portas passivas). Libere a saída no firewall."
+    # o nlst usa as portas passivas, como o download de verdade, e roda na mesma rede do serviço atualizar;
+    # o código 3 separa "sem rede" de um erro do próprio Compose
+    local erro
+    erro=$(docker compose run --rm --no-deps -T --entrypoint python atualizar -c \
+      "import ftplib, sys
+from sinan.config import FTP_HOST, FTP_PASTAS
+try:
+    f = ftplib.FTP(FTP_HOST, timeout=20); f.login(); f.nlst(FTP_PASTAS['final']); f.quit()
+except ftplib.all_errors:
+    sys.exit(3)" 2>&1 > /dev/null) || rc=$?
+    case $rc in
+      0) marcar OK "FTP do DATASUS: acessível" ;;
+      3) marcar FALHA "FTP do DATASUS: sem acesso ao ftp.datasus.gov.br (porta 21 e portas passivas). Libere a saída no firewall." ;;
+      *) marcar AVISO "FTP do DATASUS: não deu para rodar o teste (o Docker Compose saiu com o código $rc): ${erro##*$'\n'}" ;;
+    esac
   fi
 }
 

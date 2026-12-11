@@ -22,7 +22,7 @@ case "$*" in
   "compose version --short") echo "$FALSO_COMPOSE_VER" ;;
   "info -f"*) echo /var/lib/docker ;;
   "ps -q --filter publish="*) [ -n "$FALSO_PAINEL_NO_AR" ] && echo abc123 ;;
-  "compose run --rm --no-deps -T --entrypoint python atualizar"*) [ -e "$FALSO_FTP_FALHA" ] && exit 1 ;;
+  "compose run --rm --no-deps -T --entrypoint python atualizar"*) [ -e "$FALSO_FTP_FALHA" ] && exit "$(cat "$FALSO_FTP_FALHA")" ;;
   *State.Health.Status*) echo "$FALSO_SAUDE" ;;
   *State.Status*) echo running ;;
   "compose ps -q"*) echo abc123 ;;
@@ -47,9 +47,9 @@ case "$nome" in
   getent)
     case "$1" in
       group) [ -n "$FALSO_GRUPO" ] || exit 2; echo "$FALSO_GRUPO" ;;
-      *) [ -n "$FALSO_IP_DNS" ] || exit 2; echo "$FALSO_IP_DNS     STREAM $2"; echo "$FALSO_IP_DNS     DGRAM" ;;
+      *) [ -n "$FALSO_IP_DNS" ] || exit 2; for ip in $FALSO_IP_DNS; do echo "$ip     STREAM $2"; echo "$ip     DGRAM"; done ;;
     esac ;;
-  hostname) echo "$FALSO_IPS_LOCAIS" ;;
+  hostname) if [ "$1" = -I ]; then echo "$FALSO_IPS_LOCAIS"; else echo "$FALSO_NOME"; fi ;;
   ss) [ -n "$FALSO_PORTA_USADA" ] && echo "LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*" ;;
 esac
 exit 0
@@ -58,7 +58,7 @@ SISTEMA = ("uname", "systemctl", "readlink", "free", "df", "getent", "hostname",
 VPS_BOA = {"FALSO_ARQ": "x86_64", "FALSO_SYSTEMCTL": "enabled", "FALSO_FUSO": "/usr/share/zoneinfo/America/Boa_Vista",
            "FALSO_MEM_MB": "8000", "FALSO_DISCO_GB": "50", "FALSO_GRUPO": "docker:x:999:rock", "FALSO_IP_DNS": "200.1.2.3",
            "FALSO_IPS_LOCAIS": "200.1.2.3 10.0.0.5", "FALSO_PORTA_USADA": "", "FALSO_DOCKER_VER": "27.3.1",
-           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": "", "FALSO_PAINEL_NO_AR": ""}
+           "FALSO_COMPOSE_VER": "2.29.7", "FALSO_DOCKER_FALHA": "", "FALSO_PAINEL_NO_AR": "", "FALSO_NOME": "vps"}
 
 
 class Projeto:
@@ -338,8 +338,9 @@ def test_conferir_sem_docker_nao_culpa_a_imagem(projeto):
 def test_conferir_ftp_pelo_container_de_atualizacao(projeto):
     projeto.env()
     assert projeto.rodar("conferir").returncode == 0
-    assert any("--entrypoint python atualizar" in c and "FTP_PASTAS" in c for c in projeto.chamadas())
-    projeto.ftp_falha.touch()
+    log = projeto.log.read_text(encoding="utf-8")  # o comando Python ocupa várias linhas
+    assert "--entrypoint python atualizar" in log and "FTP_PASTAS" in log
+    projeto.ftp_falha.write_text("3")  # 3: o Python não alcançou o FTP
     r = projeto.rodar("conferir")
     assert r.returncode == 1
     assert "porta 21" in _linha(r, "FTP")
@@ -352,3 +353,42 @@ def test_conferir_ftp_sem_imagem_e_aviso(projeto):
     assert r.returncode == 0, _saida(r)
     assert "scripts/painel.sh iniciar" in _linha(r, "FTP")
     assert not [c for c in projeto.chamadas() if c.startswith("compose run")]
+
+
+def test_conferir_porta_ocupada_sem_docker_nao_culpa_outro_programa(projeto):
+    # usuário fora do grupo docker com o painel no ar: o docker-proxy ocupa as portas
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_DOCKER_FALHA="1", FALSO_PORTA_USADA="1")
+    linha = _linha(r, "Porta 80")
+    assert linha.startswith("AVISO") and "outro programa" not in linha
+
+
+def test_conferir_ftp_erro_do_compose_nao_e_firewall(projeto):
+    projeto.env()
+    projeto.ftp_falha.write_text("1")
+    r = projeto.rodar("conferir")
+    linha = _linha(r, "FTP")
+    assert linha.startswith("AVISO") and "firewall" not in linha and "código 1" in linha
+
+
+def test_conferir_ftp_pula_sem_sinan_hosts(projeto):
+    projeto.env("SINAN_RAMO=main\n")
+    r = projeto.rodar("conferir")
+    assert "não deu para conferir" in _linha(r, "FTP")
+    assert not [c for c in projeto.chamadas() if c.startswith("compose run")]
+
+
+def test_conferir_dns_com_um_ip_de_fora_e_aviso(projeto):
+    # um AAAA antigo apontando para outra máquina derruba o certificado (o Let's Encrypt prefere IPv6)
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_IP_DNS="200.1.2.3 2001:db8::9")
+    linha = _linha(r, "Domínio")
+    assert linha.startswith("AVISO") and "2001:db8::9" in linha
+
+
+def test_conferir_dominio_igual_ao_nome_da_maquina_e_aviso(projeto):
+    # o systemd-resolved responde o nome da própria máquina com os IPs locais, mesmo sem DNS
+    projeto.env()
+    r = projeto.rodar("conferir", FALSO_NOME="painel.exemplo.br")
+    linha = _linha(r, "Domínio")
+    assert linha.startswith("AVISO") and "nome desta máquina" in linha
