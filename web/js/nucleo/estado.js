@@ -6,6 +6,7 @@ a tela, e quem muda um filtro só chama renderizar().
 
 /** Telas do menu. ``filtros: true`` mostra a barra de filtros no topo. */
 export const PAGINAS = {
+  "atencao": { titulo: "Exige atenção esta semana", menu: "Exige atenção", icone: "alerta", secao: "ANÁLISE", filtros: true },
   "visao-geral": { titulo: "Evolução epidemiológica", menu: "Visão geral", icone: "visao", secao: "ANÁLISE", filtros: true },
   "mapa": { titulo: "Distribuição territorial", menu: "Mapa e municípios", icone: "mapa", secao: "ANÁLISE", filtros: true },
   "perfil": { titulo: "Perfil dos casos", menu: "Perfil dos casos", icone: "perfil", secao: "ANÁLISE", filtros: true },

@@ -16,6 +16,7 @@ base -> componentes -> páginas.
 @import url("componentes/graficos.css");
 @import url("componentes/tabelas.css");
 @import url("componentes/blocos.css");
+@import url("paginas/atencao.css");
 @import url("paginas/mapa.css");
 @import url("paginas/variaveis.css");
 @import url("paginas/atualizar.css");

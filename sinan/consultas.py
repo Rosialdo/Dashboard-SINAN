@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 import duckdb
 import pandas as pd
 
+from . import agravos as cat
 from . import processar
 from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, PASTA_PARQUET
 
@@ -255,6 +256,25 @@ def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
         prazos.append({"id": id_, "limite": limite, "disponivel": True, "base": base, "no_prazo": no_prazo,
                        "pct": round(100 * no_prazo / base, 1) if base else None, "sem_encerramento": sem_enc})
     return {"notificacoes": linha[0], "referencia": referencia, "prazos": prazos}
+
+
+def classificacao_disponivel(agravo: str, ano_ini: int, ano_fim: int) -> bool | None:
+    """``None`` sem fichas nos anos; ``False`` se o agravo não tem classificação (todos os casos
+    contam ou nenhuma ficha saiu de "Notificado"); senão ``True``. Sem filtro de área."""
+    total, classificadas = conexao().execute(
+        f"SELECT count(*), count(*) FILTER (WHERE situacao <> 'Notificado') FROM {_fonte(agravo)} "
+        "WHERE ano BETWEEN ? AND ?", [ano_ini, ano_fim]).fetchone()
+    if not total:
+        return None
+    return bool(classificadas) and not cat.obter(agravo).todos_casos
+
+
+def em_aberto_60(f: Filtro, referencia: date) -> int:
+    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA)."""
+    w, p = replace(f, contagem="todas").where()
+    return conexao().execute(
+        f"SELECT count(*) FILTER (WHERE situacao = 'Em aberto/Ign.' AND date_diff('day', data_notificacao, ?) > 60) "
+        f"FROM {_fonte(f.agravo)} WHERE {w}", [referencia] + p).fetchone()[0]
 
 
 def por_semana(f: Filtro) -> pd.DataFrame:

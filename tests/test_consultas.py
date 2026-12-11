@@ -76,3 +76,59 @@ def test_ultima_notificacao_e_data_referencia(dados_teste):
     from sinan.api import servicos
     assert servicos.data_referencia("ACBI") <= ultima
     assert servicos.data_referencia("DENG") is None  # sem dados baixados
+
+
+def _deng_sintetico(tmp_path, monkeypatch, linhas):
+    """Parquet de DENG sem dado real: linhas = (ano, situacao, dias desde a notificação, município)."""
+    from datetime import date, timedelta
+
+    import pandas as pd
+    from conftest import _redirecionar
+
+    _redirecionar(monkeypatch, tmp_path)
+    ref = date(2026, 11, 12)
+    (tmp_path / "parquet" / "DENG").mkdir(parents=True)
+    pd.DataFrame({
+        "ano": [a for a, *_ in linhas], "situacao": [s for _, s, *_ in linhas],
+        "data_notificacao": [pd.Timestamp(ref - timedelta(days=d)) for _, _, d, _ in linhas],
+        "mun_res": [m for *_, m in linhas], "uf_res": "RR", "sexo": "Feminino", "faixa_etaria": "20-29",
+        "confirmado": [s == "Confirmado" for _, s, *_ in linhas],
+    }).to_parquet(tmp_path / "parquet" / "DENG" / "x.parquet")
+    return ref
+
+
+def test_em_aberto_conta_so_sem_classificacao(tmp_path, monkeypatch):
+    ref = _deng_sintetico(tmp_path, monkeypatch, [
+        (2026, "Em aberto/Ign.", 90, "140010"), (2026, "Em aberto/Ign.", 30, "140010"),
+        (2026, "Descartado", 90, "140010"), (2026, "Confirmado", 90, "140010")])
+    assert cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026), ref) == 1
+
+
+def test_em_aberto_zero_e_zero(tmp_path, monkeypatch):
+    ref = _deng_sintetico(tmp_path, monkeypatch, [(2026, "Confirmado", 90, "140010")])
+    r = cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026), ref)
+    assert r == 0 and isinstance(r, int)
+
+
+def test_em_aberto_recorte_vazio_continua_aplicavel(tmp_path, monkeypatch):
+    ref = _deng_sintetico(tmp_path, monkeypatch, [(2026, "Confirmado", 90, "140010")])
+    assert cq.classificacao_disponivel("DENG", 2026, 2026) is True
+    assert cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026, municipios=("999999",)), ref) == 0
+
+
+def test_classificacao_todos_casos(dados_teste):
+    assert cq.classificacao_disponivel("ACBI", 2006, 2006) is False
+
+
+def test_classificacao_toda_notificado(tmp_path, monkeypatch):
+    _deng_sintetico(tmp_path, monkeypatch, [(2026, "Notificado", 90, "140010")])
+    assert cq.classificacao_disponivel("DENG", 2026, 2026) is False
+
+
+def test_classificacao_sem_fichas(tmp_path, monkeypatch):
+    _deng_sintetico(tmp_path, monkeypatch, [(2026, "Confirmado", 90, "140010")])
+    assert cq.classificacao_disponivel("DENG", 2010, 2010) is None
+
+
+def test_classificacao_todos_casos_sem_fichas(dados_teste):
+    assert cq.classificacao_disponivel("ACBI", 2010, 2010) is None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -15,6 +16,8 @@ from ..processar import CAMPOS_HOSP, data_dos_arquivos, semana_epidemiologica
 from ..tabnet import VariavelDef, ler_def
 from . import cache
 from .respostas import registros
+
+log = logging.getLogger(__name__)
 
 # ------------------------------------------------------------- privacidade
 # no site publicado, com um município escolhido, estas informações não aparecem:
@@ -191,6 +194,11 @@ def semana_referencia(data: date) -> dict:
     return {"ano": int(ano.iloc[0]), "semana": int(semana.iloc[0]), "inicio": inicio, "fim": inicio + timedelta(days=6)}
 
 
+def janela_pendencias(s: dict) -> tuple[int, int]:
+    """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
+    return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])
+
+
 def semana_coberta(s: dict, data_ref: date, anos_notificacao: list[int]) -> bool:
     """Todos os anos de notificação em que caem fichas da semana estão baixados."""
     return set(range(s["inicio"].year, data_ref.year + 1)) <= set(anos_notificacao)
@@ -244,6 +252,82 @@ def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None,
     r["faixa_zero"] = ok & (r["q3"] == 0)
     r = r.rename(columns={"casos": "casos_semana", "q3": "esperado_ate"})
     return s, r[colunas].sort_values("cod6").reset_index(drop=True)
+
+
+# ------------------------------------------------------------- exige atenção
+_ORDEM_ESTADO = {"acima": 0, "dentro": 1, "abaixo": 1, "sem_historico": 2, "sem_dados_periodo": 3, "erro": 4}
+
+
+def _item_sem_nivel(a: str, estado: str, semana: dict | None = None, motivo: str | None = None) -> dict:
+    return {"agravo": a, "nome": cat.obter(a).nome, "semana": semana, "estado": estado, "motivo_historico": motivo,
+            "casos": None, "esperado_ate": None, "faixa_zero": False, "municipios_acima": [], "em_aberto_60": None}
+
+
+def atencao_item(a: str, ctx) -> dict:
+    """Nível da semana de referência do agravo ``a`` no recorte de ``ctx`` (sem ocultar contagens)."""
+    d = data_referencia(a)
+    if d is None:
+        return _item_sem_nivel(a, "sem_dados_periodo")
+    s = semana_referencia(d)
+    f = replace(ctx.filtro, agravo=a, ano_ini=s["ano"], ano_fim=s["ano"], contagem="provaveis")
+    if not semana_coberta(s, d, cq.anos_notificacao_cobertos(a, ufs_da_serie(f, ctx.area))):
+        return _item_sem_nivel(a, "sem_dados_periodo", s)
+    ini, fim = janela_pendencias(s)
+    disp = cq.classificacao_disponivel(a, ini, fim)
+    if disp is None:  # inventário coberto, mas nenhuma ficha nos anos: 0 casos seria falso
+        return _item_sem_nivel(a, "sem_dados_periodo", s)
+    pend = cq.em_aberto_60(replace(filtro_da_serie(f, ctx.area), ano_ini=ini, ano_fim=fim), d) if disp else None
+    canal, motivo = canal_endemico(f, ctx.area)
+    if canal is None:
+        return {**_item_sem_nivel(a, "sem_historico", s, motivo), "em_aberto_60": pend}
+    sem = cq.por_semana(replace(filtro_da_serie(f, ctx.area), ano_ini=s["inicio"].year, ano_fim=s["ano"] + 1))
+    casos = int(sem.loc[(sem["ano_epi"] == s["ano"]) & (sem["sem_epi"] == s["semana"]), "casos"].sum())
+    faixa = next(x for x in canal["semanas"] if x["sem_epi"] == s["semana"])
+    q1, q3 = faixa["q1"], faixa["q3"]
+    nomes = nomes_municipios()
+    al = alerta_municipios(f, ctx.area)[1]
+    al = al[al["alerta"] == "acima"].sort_values(["casos_semana", "cod6"], ascending=[False, True])
+    return {**_item_sem_nivel(a, str(nivel_alerta(pd.Series([casos]), pd.Series([q1]), pd.Series([q3])).iloc[0]), s),
+            "casos": casos, "esperado_ate": float(q3), "faixa_zero": bool(q3 == 0),
+            "municipios_acima": [{"cod6": r.cod6, "municipio": nomes.get(r.cod6, r.cod6),
+                                  "casos_semana": int(r.casos_semana), "esperado_ate": float(r.esperado_ate),
+                                  "faixa_zero": bool(r.faixa_zero)} for r in al.itertuples()],
+            "em_aberto_60": pend}
+
+
+def _sem_contagens(i: dict, restrito: bool) -> dict:
+    """D7: no site publicado, o nível fica e o número por município não (nem o do item, com município)."""
+    i = {**i, "municipios_acima": [{**m, "casos_semana": None, "esperado_ate": None}
+                                   for m in sorted(i["municipios_acima"], key=lambda m: m["cod6"])]}
+    if restrito:
+        i.update(casos=None, esperado_ate=None, em_aberto_60=None)
+    return i
+
+
+def atencao(ctx) -> dict:
+    """Agravos baixados com o nível da semana, os municípios acima do esperado e as pendências."""
+    agravos = [a for a in cq.agravos_disponiveis() if not (ctx.publico and a in cat.SO_LOCAL)]
+    recorte = replace(ctx.filtro, agravo="", ano_ini=0, ano_fim=0, contagem="")  # agravo, anos e contagem não valem
+    itens = []
+    for a in agravos:
+        try:
+            itens.append(cache.memo(("atencao_item", a, recorte, ctx.area), lambda a=a: atencao_item(a, ctx)))
+        except Exception:
+            log.exception("Falha ao calcular o que exige atenção em %s", a)
+            itens.append(_item_sem_nivel(a, "erro"))
+
+    def ordem(i):  # no site publicado, ordenar pelo excesso entregaria os números escondidos
+        excesso = i["casos"] - i["esperado_ate"] if i["estado"] == "acima" and not ctx.publico else 0
+        return _ORDEM_ESTADO[i["estado"]], -excesso, i["agravo"]
+    itens.sort(key=ordem)
+    if ctx.publico:
+        itens = [_sem_contagens(i, ctx.restrito) for i in itens]
+    # o cabeçalho segue os níveis mostrados; sem nenhum, a semana mais recente que houver
+    com_nivel = [i["semana"] for i in itens if i["semana"] and _ORDEM_ESTADO[i["estado"]] < 2]
+    semanas = com_nivel or [i["semana"] for i in itens if i["semana"]]
+    return {"semana": max(semanas, key=lambda s: (s["ano"], s["semana"]), default=None),
+            "contagens_ocultas": ctx.publico, "contagem": "nao_descartadas",
+            "contagem_texto": "notificações não descartadas", "itens": itens}
 
 
 def nomes_municipios() -> dict[str, str]:
