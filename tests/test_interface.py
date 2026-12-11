@@ -233,3 +233,24 @@ def test_sobre_pendencias_nao_usa_data_de_encerramento():
     trecho = t.split("Fichas em aberto há mais de 60 dias", 1)[1].split("</dd>", 1)[0]
     assert "sem data de encerramento" not in trecho
     assert "A data de encerramento não é usada" in trecho
+
+
+def _atencao_js():
+    return (WEB / "js/paginas/atencao.js").read_text(encoding="utf-8")
+
+
+def test_atencao_erro_de_pedido_antigo_nao_escreve():
+    trecho = _atencao_js().split("catch", 1)[1].split("erroHtml", 1)[0]
+    assert "estado.pedido" in trecho
+
+
+def test_atencao_nao_se_aplica_so_com_calculo():
+    trecho = _atencao_js().split("function pendencias", 1)[1].split("function linha", 1)[0]
+    for txt in ("sem_dados_periodo", '"erro"', "i.estado"):
+        assert txt in trecho
+
+
+def test_atencao_total_do_item_nao_depende_de_contagens_ocultas():
+    linha = next(x for x in _atencao_js().splitlines() if x.strip().startswith("const num ="))
+    assert "i.casos" in linha
+    assert "contagens_ocultas" not in linha

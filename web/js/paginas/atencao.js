@@ -20,7 +20,7 @@ const SEM_INFO = {
 function pendencias(i, ocultas) {
   if (i.em_aberto_60 > 0)
     return `<span class="atencao-pend">${fmt(i.em_aberto_60)} ${i.em_aberto_60 === 1 ? "ficha" : "fichas"} em aberto (sem classificação) há mais de 60 dias, notificadas neste ano e no anterior</span>`;
-  if (i.em_aberto_60 === null && !ocultas) return `<span class="atencao-pend">pendências: não se aplica a este agravo</span>`;
+  if (i.em_aberto_60 === null && !ocultas && !["sem_dados_periodo", "erro"].includes(i.estado)) return `<span class="atencao-pend">pendências: não se aplica a este agravo</span>`;
   return "";
 }
 
@@ -33,7 +33,7 @@ function linha(i, d, texto, detalhe = "") {
 }
 
 function acima(i, d) {
-  const num = d.contagens_ocultas ? "" : ` (${fmt(i.casos)} casos; faixa até ${fx(i.esperado_ate)})`;
+  const num = i.casos == null ? "" : ` (${fmt(i.casos)} casos; faixa até ${fx(i.esperado_ate)})`;
   const zero = i.faixa_zero ? ": faixa histórica zero: poucos casos, confira" : "";
   const muns = i.municipios_acima.map((m) => `<li>${esc(m.municipio)}${d.contagens_ocultas ? ""
     : `: ${fmt(m.casos_semana)} casos; faixa até ${fx(m.esperado_ate)}`}${m.faixa_zero ? " (faixa histórica zero: poucos casos, confira)" : ""}</li>`).join("");
@@ -48,7 +48,7 @@ function bloco(titulo, classe, lis, vazio) {
 export async function montar(raiz, pedido) {
   raiz.insertAdjacentHTML("beforeend", `<div id="atencao">${esqueleto(160)}</div>`);
   let d;
-  try { d = await api(`/api/atencao?${query()}`); } catch (e) { $("#atencao").innerHTML = erroHtml(e); return; }
+  try { d = await api(`/api/atencao?${query()}`); } catch (e) { if (pedido === estado.pedido) $("#atencao").innerHTML = erroHtml(e); return; }
   if (pedido !== estado.pedido) return;
   const it = (...e) => d.itens.filter((i) => e.includes(i.estado));
   const s = d.semana;
