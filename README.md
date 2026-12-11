@@ -177,9 +177,25 @@ gerenciamento.
 git clone https://github.com/Rosialdo/Dashboard-SINAN.git
 cd Dashboard-SINAN
 cp .env.exemplo .env          # e troque SINAN_HOSTS pelo domínio do painel
+scripts/painel.sh conferir    # confere se a máquina está pronta (veja abaixo)
 scripts/painel.sh iniciar
+scripts/painel.sh conferir    # de novo, agora com o teste do FTP do DATASUS
 scripts/painel.sh atualizar-dados
 ```
+
+**Antes da primeira implantação**, o `scripts/painel.sh conferir` olha a máquina e escreve uma linha por
+item: arquitetura, versões do Docker (24 ou mais) e do Compose (2.20 ou mais), se o Docker liga sozinho,
+memória (os limites somam 3,25 GB), espaço em disco, fuso do relógio, quem está no grupo `docker`, se o
+domínio aponta para esta máquina no DNS, se as portas 80 e 443 estão livres e se o FTP do DATASUS responde.
+Resolva toda linha `FALHA` antes do `iniciar`; leia as linhas `AVISO` e decida. O teste do FTP só roda
+depois que a imagem existe (depois do primeiro `iniciar`) e cria a rede e o volume de dados do projeto,
+ainda vazios. O comando não instala nem muda nada além disso.
+
+O script não consegue ver de dentro da máquina, e é preciso conferir à mão com a TI da UFRR: as portas
+80 e 443 abertas no firewall da universidade, a saída para o Let's Encrypt (certificado HTTPS) e se existe
+um proxy da UFRR na frente da VPS. Se existir, o limite de pedidos veria um IP só para todo mundo e o HTTPS
+talvez termine nele: avise o grupo antes de publicar. Depois da primeira atualização de dengue, confira o
+pico de memória com `docker stats`.
 
 A primeira atualização baixa os arquivos nacionais de dengue, chikungunya e zika dos últimos 6 anos
 (centenas de MB por ano, só no caso da dengue) e pode levar horas. O painel fica no ar enquanto isso.
@@ -193,6 +209,7 @@ A primeira atualização baixa os arquivos nacionais de dengue, chikungunya e zi
 | `logs [painel\|proxy] [-f]` | últimas mensagens; `-f` continua acompanhando |
 | `atualizar-dados [--forcar]` | baixa os dados agora; `--forcar` baixa tudo de novo. Duas atualizações nunca rodam ao mesmo tempo |
 | `implantar` | baixa a versão nova do código (branch do `SINAN_RAMO`), troca o painel e, se ele não ficar saudável, volta para a versão anterior do painel. A volta não desfaz mudanças no `compose.yaml` nem no `deploy/caddy/Caddyfile`: essas se voltam à mão, com o `git` |
+| `conferir` | confere se a máquina está pronta para o painel (rode antes da primeira implantação); não precisa do painel ligado |
 | `ajuda` | lista os comandos |
 
 O script sai com código 0 quando deu tudo certo e com outro número quando algo falhou. Um monitoramento
