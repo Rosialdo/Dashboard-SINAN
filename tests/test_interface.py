@@ -97,7 +97,7 @@ def test_menu_poe_variaveis_no_fim_como_avancado():
     assert paginas[-1] == ("variaveis", "AVANÇADO")
     analise = [i for i, s in paginas if s == "ANÁLISE"]
     assert "variaveis" not in analise
-    assert analise[:3] == ["visao-geral", "mapa", "perfil"]
+    assert analise[1:4] == ["visao-geral", "mapa", "perfil"]
 
 
 def test_variaveis_continua_com_montador():
@@ -210,3 +210,19 @@ def test_consultar_recarrega_os_avisos():
     t = (WEB / "js/paginas/atualizar.js").read_text(encoding="utf-8")
     trecho = t.split('$("#consultar").onclick')[1].split("};")[0]
     assert trecho.index('postJSON("/api/dados/listar")') < trecho.index("await recarregarMeta()") < trecho.index("desenhar()")
+
+
+def test_atencao_e_a_primeira_da_analise():
+    assert [i for i, s in _paginas() if s == "ANÁLISE"][0] == "atencao"
+
+
+def test_atencao_tem_montador():
+    assert '"atencao": atencao.montar' in (WEB / "js/roteador.js").read_text(encoding="utf-8")
+
+
+def test_atencao_separa_falta_de_informacao():
+    t = (WEB / "js/paginas/atencao.js").read_text(encoding="utf-8")
+    for txt in ("Sem histórico suficiente", "Sem dados do período", "Não foi possível calcular",
+                "Nenhum caso na semana", "não se aplica", "Última semana epidemiológica considerada",
+                "proteger a privacidade", "não a declaração de uma epidemia"):
+        assert txt in t

@@ -48,6 +48,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 - **🗺️ Mapa e municípios:** mapa de incidência, de incidência suavizada (que aproxima da média os municípios pequenos) ou de número de casos e ranking dos municípios.
 - **👥 Perfil dos casos:** pirâmide etária, raça/cor, classificação final, evolução e critério de
   confirmação.
+- **⚠️ Exige atenção esta semana:** para cada agravo baixado, se a última semana epidemiológica está acima
+  da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
   encerrados dentro do prazo, com o número de fichas avaliáveis.
 - **📄 Dados e exportação:** tabela dos registros e exportação para Excel ou CSV.
