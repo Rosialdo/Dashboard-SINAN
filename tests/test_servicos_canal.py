@@ -378,3 +378,8 @@ def test_cada_uf_usa_os_seus_anos_candidatos(monkeypatch):
     assert m.chamadas[0].ano_ini == 2016 and m.chamadas[0].ano_fim == 2026
     assert _alerta(r, "M").esperado_ate == 3 and _alerta(r, "M").alerta == "acima"
     assert _alerta(r, "R").alerta == "abaixo"  # 0 casos contra faixa 1 a 1
+
+
+def test_janela_pendencias():
+    assert servicos.janela_pendencias({"ano": 2026, "semana": 44}) == (2025, 2026)
+    assert servicos.janela_pendencias({"ano": 2020, "semana": 53}) == (2019, 2021)

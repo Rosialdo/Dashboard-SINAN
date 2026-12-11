@@ -191,6 +191,11 @@ def semana_referencia(data: date) -> dict:
     return {"ano": int(ano.iloc[0]), "semana": int(semana.iloc[0]), "inicio": inicio, "fim": inicio + timedelta(days=6)}
 
 
+def janela_pendencias(s: dict) -> tuple[int, int]:
+    """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
+    return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])
+
+
 def semana_coberta(s: dict, data_ref: date, anos_notificacao: list[int]) -> bool:
     """Todos os anos de notificação em que caem fichas da semana estão baixados."""
     return set(range(s["inicio"].year, data_ref.year + 1)) <= set(anos_notificacao)
