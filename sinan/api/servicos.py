@@ -276,9 +276,10 @@ def atencao_item(a: str, ctx) -> dict:
     disp = cq.classificacao_disponivel(a, ini, fim)
     if disp is None:  # inventário coberto, mas nenhuma ficha nos anos: 0 casos seria falso
         return _item_sem_nivel(a, "sem_dados_periodo", s)
+    pend = cq.em_aberto_60(replace(filtro_da_serie(f, ctx.area), ano_ini=ini, ano_fim=fim), d) if disp else None
     canal, motivo = canal_endemico(f, ctx.area)
     if canal is None:
-        return _item_sem_nivel(a, "sem_historico", s, motivo)
+        return {**_item_sem_nivel(a, "sem_historico", s, motivo), "em_aberto_60": pend}
     sem = cq.por_semana(replace(filtro_da_serie(f, ctx.area), ano_ini=s["inicio"].year, ano_fim=s["ano"] + 1))
     casos = int(sem.loc[(sem["ano_epi"] == s["ano"]) & (sem["sem_epi"] == s["semana"]), "casos"].sum())
     faixa = next(x for x in canal["semanas"] if x["sem_epi"] == s["semana"])
@@ -291,7 +292,7 @@ def atencao_item(a: str, ctx) -> dict:
             "municipios_acima": [{"cod6": r.cod6, "municipio": nomes.get(r.cod6, r.cod6),
                                   "casos_semana": int(r.casos_semana), "esperado_ate": float(r.esperado_ate),
                                   "faixa_zero": bool(r.faixa_zero)} for r in al.itertuples()],
-            "em_aberto_60": cq.em_aberto_60(replace(f, ano_ini=ini, ano_fim=fim), d) if disp else None}
+            "em_aberto_60": pend}
 
 
 def _sem_contagens(i: dict, restrito: bool) -> dict:

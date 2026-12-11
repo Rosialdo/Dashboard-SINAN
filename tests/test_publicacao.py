@@ -305,3 +305,13 @@ def test_atencao_publico_oculta_contagens_municipais(cliente_publico, municipio,
     for i in d["itens"]:
         assert i["casos"] is None and i["esperado_ate"] is None and i["em_aberto_60"] is None
         assert i["estado"] == "acima" and i["faixa_zero"] is False
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_municipio_oculta_pendencias_sem_historico(cliente_publico, municipio, monkeypatch):
+    from tests.test_atencao import simular
+    simular(monkeypatch, {"DENG": {"canal": "sem_cobertura", "em_aberto": 7}})
+    d = cliente_publico.get(f"/api/atencao?agravo=ACBI&mun={municipio}").json()
+    assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] is None
+    d = cliente_publico.get("/api/atencao?agravo=ACBI").json()
+    assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] == 7

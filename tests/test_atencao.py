@@ -243,3 +243,28 @@ def test_atencao_contagem_exclui_so_descartados(cliente, monkeypatch, tmp_path):
 def test_atencao_local_mostra_srag(cliente_local_com_srag):
     d = _pedir(cliente_local_com_srag, agravo="SRAG")
     assert "SRAG" in [i["agravo"] for i in d["itens"]] and d["contagens_ocultas"] is False
+
+
+def test_atencao_pendencias_sem_historico(cliente, monkeypatch):
+    simular(monkeypatch, {"DENG": {"canal": "sem_cobertura", "em_aberto": 7}})
+    i = _item(_pedir(cliente), "DENG")
+    assert i["estado"] == "sem_historico" and i["casos"] is None and i["em_aberto_60"] == 7
+
+
+def test_atencao_pendencias_sem_historico_nao_se_aplica(cliente, monkeypatch):
+    simular(monkeypatch, {"HANS": {"canal": "sem_cobertura", "disp": False}})
+    assert _item(_pedir(cliente), "HANS")["em_aberto_60"] is None
+
+
+def test_atencao_pendencias_no_recorte_da_area(cliente, monkeypatch):
+    reg = {}
+    simular(monkeypatch, {"DENG": {}}, reg)
+    _pedir(cliente)
+    assert reg["em_aberto"][-1].ufs == reg["por_semana"][-1].ufs and reg["em_aberto"][-1].ufs
+
+
+def test_atencao_pendencias_com_uf_escolhida(cliente, monkeypatch):
+    reg = {}
+    simular(monkeypatch, {"DENG": {}}, reg)
+    _pedir(cliente, ufs="RR")
+    assert reg["em_aberto"][-1].ufs == ("RR",)
