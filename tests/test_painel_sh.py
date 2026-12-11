@@ -16,7 +16,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "painel.sh"
 
 DOCKER_FALSO = r"""#!/bin/sh
 echo "$*" >> "$FALSO_LOG"
-[ -n "$FALSO_DOCKER_FALHA" ] && exit 1
+if [ -n "$FALSO_DOCKER_FALHA" ]; then echo "$FALSO_DOCKER_FALHA" >&2; exit 1; fi
 case "$*" in
   "version -f"*) echo "$FALSO_DOCKER_VER" ;;
   "compose version --short") echo "$FALSO_COMPOSE_VER" ;;
@@ -231,7 +231,7 @@ def test_conferir_docker_antigo(projeto):
 def test_conferir_sem_docker_continua(projeto):
     r = projeto.rodar("conferir", FALSO_DOCKER_FALHA="1")
     assert r.returncode == 1
-    assert "grupo docker" in r.stdout
+    assert _linha(r, "Docker: ").startswith("FALHA")
     assert "Fuso" in r.stdout and "Resultado:" in r.stdout  # os outros itens saíram
 
 
@@ -432,3 +432,19 @@ def test_conferir_dns_sem_resposta_e_aviso(projeto):
     r = projeto.rodar("conferir", FALSO_DNS_MUDO="1")
     linha = _linha(r, "Domínio")
     assert linha.startswith("AVISO") and "200.9.0.53" in linha
+
+
+def test_conferir_docker_mostra_o_motivo(projeto):
+    projeto.env()
+    erro = "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"
+    r = projeto.rodar("conferir", FALSO_DOCKER_FALHA=erro)
+    linha = _linha(r, "Docker: ")
+    assert linha.startswith("FALHA") and "permission denied" in linha and "newgrp docker" in linha
+
+
+def test_conferir_docker_desligado_manda_iniciar(projeto):
+    projeto.env()
+    for erro in ("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+                 "failed to connect to the docker API at unix:///var/run/docker.sock; check if the daemon is running"):
+        r = projeto.rodar("conferir", FALSO_DOCKER_FALHA=erro)
+        assert "sudo systemctl start docker" in _linha(r, "Docker: ")

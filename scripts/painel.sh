@@ -162,11 +162,25 @@ conferir_maquina() {
     *) marcar FALHA "Arquitetura: '$v' não é suportada. Use uma máquina x86_64 ou aarch64." ;;
   esac
 
-  if v=$(docker version -f '{{.Server.Version}}' 2> /dev/null) && [[ -n "$v" ]]; then
+  local erro=""
+  if v=$(docker version -f '{{.Server.Version}}' 2> "$tmp_erro") && [[ -n "$v" ]]; then
     if versao_minima "$v" 24; then marcar OK "Docker: versão $v"; else marcar FALHA "Docker: versão $v. Precisa da 24 ou mais nova."; fi
   else
     docker_ok=0
-    marcar FALHA "Docker: não respondeu. Instale o Docker ou rode com um usuário do grupo docker."
+    erro=$(grep -v '^$' "$tmp_erro" | tail -n 1 || true)
+    case "$erro" in
+      *"permission denied"*)
+        marcar FALHA "Docker: sem permissão ($erro). Ponha o usuário no grupo: sudo usermod -aG docker \$USER, e depois saia e entre de novo na sessão (ou rode: newgrp docker)." ;;
+      *"daemon running"* | *"daemon is running"* | *"Cannot connect"*)
+        marcar FALHA "Docker: o serviço está desligado ($erro). Rode: sudo systemctl start docker" ;;
+      "")
+        if command -v docker > /dev/null 2>&1; then
+          marcar FALHA "Docker: o comando docker existe, mas não informou a versão do servidor. Pode não ser o Docker (Podman, por exemplo)."
+        else
+          marcar FALHA "Docker: não encontrado. Instale o Docker Engine."
+        fi ;;
+      *) marcar FALHA "Docker: não respondeu ($erro)." ;;
+    esac
   fi
 
   v=$(docker compose version --short 2> /dev/null || true)
@@ -332,6 +346,8 @@ except ftplib.all_errors:
 }
 
 cmd_conferir() {
+  tmp_erro=$(mktemp)
+  trap 'rm -f "$tmp_erro"' EXIT
   conferir_maquina
   conferir_dominio
   conferir_portas
