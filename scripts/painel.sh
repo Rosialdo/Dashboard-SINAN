@@ -255,6 +255,7 @@ conferir_dominio() {
     return
   fi
   locais=$(hostname -I 2> /dev/null || true)
+  locais=${locais% }  # o hostname -I termina com espaço
   local rc=0 pelo_dns=1
   # servidores DNS de verdade: o resolv.conf do systemd-resolved tem os de fora; o 127.0.0.53 dele responderia o /etc/hosts
   local arq=${PAINEL_RESOLV_CONF:-/run/systemd/resolve/resolv.conf} servidores=""  # PAINEL_RESOLV_CONF: só para os testes

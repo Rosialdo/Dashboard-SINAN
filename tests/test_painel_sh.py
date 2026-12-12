@@ -52,7 +52,7 @@ case "$nome" in
       passwd) echo "$FALSO_PASSWD" ;;
       *) [ -n "$FALSO_IP_DNS" ] || exit 2; for ip in $FALSO_IP_DNS; do echo "$ip     STREAM $2"; echo "$ip     DGRAM"; done ;;
     esac ;;
-  hostname) echo "$FALSO_IPS_LOCAIS" ;;
+  hostname) echo "$FALSO_IPS_LOCAIS " ;;  # o hostname -I de verdade termina com espaço
   ss) [ -n "$FALSO_PORTA_USADA" ] && echo "LISTEN 0 4096 0.0.0.0:80 0.0.0.0:*" ;;
 esac
 exit 0
@@ -298,7 +298,7 @@ def test_conferir_dns_outro_ip_e_aviso(projeto):
     r = projeto.rodar("conferir", FALSO_IP_DNS="200.9.9.9")
     assert r.returncode == 0, _saida(r)
     linha = _linha(r, "200.9.9.9")
-    assert linha.startswith("AVISO") and "200.1.2.3" in linha
+    assert linha.startswith("AVISO") and "(ela tem 200.1.2.3 10.0.0.5)" in linha
 
 
 def test_conferir_dns_do_etc_hosts(projeto):
