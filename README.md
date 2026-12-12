@@ -157,7 +157,7 @@ existem as telas "Dados e exportação" e "Atualizar dados", nenhuma ficha indiv
 resumo por município é exportado) e os dados são atualizados por uma tarefa agendada. O uso no computador
 com os arquivos `.bat` não muda e não precisa de Docker.
 
-No servidor (a VPS do grupo PRISM/UFRR) tudo roda com Docker Compose: o painel, o Caddy (que cuida do
+No servidor (a VPS do grupo PRISM, fora da infraestrutura da UFRR) tudo roda com Docker Compose: o painel, o Caddy (que cuida do
 HTTPS e é a única porta aberta) e a atualização dos dados. O script `scripts/painel.sh` faz todo o
 gerenciamento.
 
