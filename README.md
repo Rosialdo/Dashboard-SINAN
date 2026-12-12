@@ -191,9 +191,9 @@ Resolva toda linha `FALHA` antes do `iniciar`; leia as linhas `AVISO` e decida. 
 depois que a imagem existe (depois do primeiro `iniciar`) e cria a rede e o volume de dados do projeto,
 ainda vazios. O comando não instala nem muda nada além disso.
 
-O script não consegue ver de dentro da máquina, e é preciso conferir à mão com a TI da UFRR: as portas
-80 e 443 abertas no firewall da universidade, a saída para o Let's Encrypt (certificado HTTPS) e se existe
-um proxy da UFRR na frente da VPS. Se existir, o limite de pedidos veria um IP só para todo mundo e o HTTPS
+O script não consegue ver de dentro da máquina, e é preciso conferir à mão no painel do provedor da VPS: as portas
+80 e 443 abertas no firewall do provedor, a saída para o Let's Encrypt (certificado HTTPS) e se existe
+um proxy na frente da VPS. Se existir, o limite de pedidos veria um IP só para todo mundo e o HTTPS
 talvez termine nele: avise o grupo antes de publicar. Depois da primeira atualização de dengue, confira o
 pico de memória com `docker stats`.
 

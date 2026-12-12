@@ -353,7 +353,7 @@ cmd_conferir() {
   conferir_portas
   conferir_ftp
   echo
-  echo "Confira à mão: as portas 80 e 443 abertas no firewall da UFRR, a saída para o Let's Encrypt e se há um proxy da UFRR na frente da VPS (veja o README)."
+  echo "Confira à mão: as portas 80 e 443 abertas no firewall do provedor da VPS, a saída para o Let's Encrypt e se há um proxy na frente da VPS (veja o README)."
   echo "Resultado: $falhas falha(s), $avisos aviso(s)."
   [[ $falhas -eq 0 ]] || exit 1
 }
