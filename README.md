@@ -255,7 +255,7 @@ pedidos em pouco tempo" e pode tentar de novo depois de alguns segundos.
 | tamanho | cabeçalhos até 16 KB e corpo até 1 MB |
 
 Várias pessoas atrás do mesmo IP (a rede de uma secretaria, a internet do celular) dividem o mesmo limite; os
-valores aguentam umas 10 pessoas usando juntas. Se alguém reclamar de bloqueio, aumente o `events` da zona no
+valores aguentam umas 6 pessoas abrindo a página nos mesmos 10 segundos. Se alguém reclamar de bloqueio, aumente o `events` da zona no
 `Caddyfile` e rode `scripts/painel.sh reiniciar`. O limite funciona por visitante porque o provedor da VPS não
 põe proxy na frente dela e o domínio só tem endereço IPv4 (conferido em 14/12/2026). Se um dia o domínio ganhar
 endereço IPv6 (registro AAAA), confira se o Caddy enxerga o IP de cada visitante: com a rede do Docker só em
