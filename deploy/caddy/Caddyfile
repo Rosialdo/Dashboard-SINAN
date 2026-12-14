@@ -1,4 +1,5 @@
-# Proxy do painel: HTTPS automático, compressão, cabeçalhos de segurança e limite de pedidos só na API.
+# Proxy do painel: HTTPS automático, compressão, cabeçalhos de segurança, limite de pedidos por visitante
+# e tempos limite de conexão.
 # Sem log de acesso, para não guardar o IP de quem consulta.
 {
 	order rate_limit before basic_auth
@@ -7,6 +8,17 @@
 	# os do certificado e do início continuam. Para saber por que o painel caiu: scripts/painel.sh logs painel
 	log default {
 		exclude http.handlers.reverse_proxy http.log.error
+	}
+
+	# corta quem manda o pedido aos poucos para segurar conexões; write folgado para o plotly.min.js em celular lento
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			write 2m
+			idle 2m
+		}
+		max_header_size 16KB
 	}
 }
 
@@ -21,7 +33,8 @@
 		-Server
 	}
 
-	# a página carrega ~45 arquivos estáticos e só 2 ou 3 pedidos de API: o limite vale só para /api/
+	# api: consultas ao DuckDB, as mais caras. geral: o resto do site também passa pelo único processo do painel;
+	# a página faz 47 pedidos a cada carga (estáticos com no-cache), então 300 dão ~6 recargas seguidas
 	rate_limit {
 		zone api {
 			match {
@@ -31,6 +44,19 @@
 			events 100
 			window 10s
 		}
+		zone geral {
+			match {
+				not path /api/*
+			}
+			key {remote_host}
+			events 300
+			window 10s
+		}
+	}
+
+	# o painel publicado só aceita leitura: corpo grande não tem uso
+	request_body {
+		max_size 1MB
 	}
 
 	reverse_proxy painel:8501
