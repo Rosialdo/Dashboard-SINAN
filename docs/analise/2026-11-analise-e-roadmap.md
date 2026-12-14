@@ -1108,7 +1108,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | # | Pendência | Trava | Origem |
 |---|---|---|---|
 | 5 | Confirmar com o CEP da UFRR o enquadramento na Resolução CNS 510/2016 | divulgação do estudo | §7.5 |
-| 6 | Vigilância local: método do canal endêmico (método provisório e decisões D1–D6 na [#30](https://github.com/Rosialdo/Dashboard-SINAN/issues/30#issuecomment-7119437797); D1–D6 implementados; aguarda a validação, com o material em `docs/analise/2026-12-validacao-canal-endemico.md`) | N12, N13 | §7.2, ponto 11 |
+| 6 | Vigilância local: método do canal endêmico (método provisório e decisões D1–D6 na [#30](https://github.com/Rosialdo/Dashboard-SINAN/issues/30#issuecomment-7119437797); D1–D6 implementados (PRs #66, #67, #69 e a correção de D6); aguarda a validação, com o material em `docs/analise/2026-12-validacao-canal-endemico.md`) | N12, N13 | §7.2, ponto 11 |
 | 7 | Vigilância local: agravos e UFs principais | atualização agendada, N12, N13 | §7.2, ponto 8 |
 | 8 | Se o servidor estiver em nome de empresa de algum autor, consultar sobre o Marco Civil | guarda de logs | §7.5 |
 

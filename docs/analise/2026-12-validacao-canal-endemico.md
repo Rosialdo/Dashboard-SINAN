@@ -31,9 +31,9 @@ Cada resposta muda um ponto específico do painel (entre parênteses).
    (`CANAL_EPIDEMICO`)? Em Roraima, 2025, o painel **não mostra faixa**: a mediana dos totais de 2018 a 2024
    é 234 casos, o que tira 2019 (1.585), 2020 (488) e 2024 (705) e deixa só 4 anos. A Secretaria de Estado da Saúde
    de Roraima (SES-RR) publica uma faixa para o mesmo ano sem tirar nenhum ano. A seção 3 mostra o que o painel daria sem a exclusão.
-2. **Tamanho da série.** 5 anos (boletim da SES-RR) ou 7 (Nota Técnica 01/2023 do Ministério da Saúde, chamada aqui de NT, hoje no
-   painel,
-   `CANAL_ANOS`)? Quantos anos válidos, no mínimo, para mostrar a faixa (`CANAL_MINIMO`, hoje 5)?
+2. **Tamanho da série.** O painel usa hoje 7 anos (`CANAL_ANOS`), como a Nota Técnica 01/2023 do Ministério
+   da Saúde (chamada aqui de NT); o boletim da SES-RR usa 5. Qual usar? E quantos anos válidos, no mínimo,
+   para mostrar a faixa (`CANAL_MINIMO`, hoje 5)?
 3. **Forma de calcular.** Quartis lineares (painel) ou o `QUARTIL.EXC` da planilha do Ministério? Cada semana
    sozinha (painel) ou com a janela de cinco semanas da NT? Casos ou incidência por 100 mil habitantes?
 4. **Faixa zero.** Quando o 3º quartil é zero, um único caso já basta para "acima" (`nivel_alerta`)? A NT
