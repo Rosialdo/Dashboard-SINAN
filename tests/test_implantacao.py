@@ -37,6 +37,16 @@ def test_imagem_nao_guarda_ip():
     assert cmd and "--no-access-log" in cmd[0]
 
 
+
+def test_proxy_nao_guarda_ip():
+    # os avisos do reverse_proxy e os erros do http levam o pedido inteiro: IP, navegador, idioma
+    texto = (RAIZ / "deploy" / "caddy" / "Caddyfile").read_text(encoding="utf-8")
+    globais = texto[texto.index("{"):texto.index("}") + 1]
+    linha = next(linha for linha in globais.splitlines() if "exclude" in linha)
+    assert "log default {" in globais
+    assert {"http.handlers.reverse_proxy", "http.log.error"} <= set(linha.split())
+    assert "log {" not in texto[texto.index("}") + 1:]  # nenhum log de acesso no site
+
 def test_dockerignore_deixa_fora_segredos_e_dados():
     linhas = [l.strip() for l in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines()]
     uteis = [l for l in linhas if l and not l.startswith("#")]

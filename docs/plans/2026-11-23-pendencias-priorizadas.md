@@ -48,7 +48,7 @@ depois a ordem de fases já decidida em §7.3; por último as ideias da compara�
 |---|---|---|---|
 | 1 | Conferir a VPS: arquitetura (`uname -m`), Docker ≥ 24 e Compose ≥ 2.20, `systemctl enable docker`, DNS de `painel.prism.ufrr.br`, portas 80/443 e saída para o FTP 21, memória (painel 1 GB, atualização 2 GB, proxy 256 MB), disco para os `.dbc` e os Parquet, fuso do cron, quem entra no grupo `docker` (equivale a root) | containerização, "Pontos a validar na VPS" | equipe com acesso à VPS |
 | 1a | Saber se há proxy da UFRR na frente da VPS: se houver, o limite de pedidos vê um IP só para todos (bloqueia todo mundo junto) e o HTTPS pode terminar nele; a chave do limite passa a ser o IP repassado | plano de containerização, "Pontos a validar na VPS" | equipe com a TI da UFRR |
-| 2 | Aceite do grupo para programas GPL do sistema base das imagens (`bash`, `glibc`, `busybox`) e para o `shellcheck` | containerização, idem | grupo |
+| 2 | ~~Aceite do grupo para programas GPL do sistema base das imagens (`bash`, `glibc`, `busybox`) e para o `shellcheck`~~ | containerização, idem | **resolvido em 11/12/2026** (exceção no `CLAUDE.md` §6) |
 | 3 | Implantar: `cp .env.exemplo .env`, `scripts/painel.sh iniciar`, conferir os 4 critérios de aceite finais na VPS (HTTPS, `status`, atualização sem 500) | containerização, Tarefa 4 e "Critérios de aceite finais" | equipe |
 | 4 | Levar a `develop` para a `main` | `CLAUDE.md` §2 | usuário |
 

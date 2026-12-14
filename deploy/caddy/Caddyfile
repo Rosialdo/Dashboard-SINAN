@@ -2,6 +2,12 @@
 # Sem log de acesso, para não guardar o IP de quem consulta.
 {
 	order rate_limit before basic_auth
+
+	# esses dois registram o pedido inteiro (IP, navegador, idioma) quando a conexão cai ou o painel erra;
+	# os do certificado e do início continuam. Para saber por que o painel caiu: scripts/painel.sh logs painel
+	log default {
+		exclude http.handlers.reverse_proxy http.log.error
+	}
 }
 
 {$SINAN_HOSTS} {

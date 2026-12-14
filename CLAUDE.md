@@ -109,6 +109,12 @@ que todo import existe.
 - **Licenças:** só dependências permissivas (MIT, BSD, Apache-2.0, ISC, zlib, MPL). **Nada de
   GPL, AGPL, LGPL, SSPL ou BUSL.** Confira a licença antes de adicionar qualquer pacote. Foi
   por isso que o `pyreaddbc` (AGPL) foi trocado.
+  **Exceção aceita pelo grupo (ISSUE #26, registrada em 11/12/2026):** o que já vem na imagem base
+  do Docker, sem instalar pacotes a mais (por exemplo `bash`, `glibc`, `busybox`, `util-linux`/`flock`),
+  que roda ao lado do código sem ser importado nem compilado com ele, e o `shellcheck` (GPL-3.0), usado
+  só na máquina de quem desenvolve para conferir os scripts e que não vai para a imagem. A exceção não
+  vale para pacotes Python, bibliotecas que o código importa, módulos compilados junto (como os do
+  Caddy) nem pacotes GPL acrescentados à imagem (`apt-get install`, `apk add`).
 - **Os dados salvos ficam com os rótulos oficiais do DATASUS.** Textos amigáveis são aplicados
   só na hora de mostrar (`rotulos.valor_simples`, `rotulos.nome_amigavel`), para não obrigar
   ninguém a baixar os dados de novo e manter a comparação com o TabNet.
