@@ -243,6 +243,25 @@ O `compose.yaml` já define o resto: `SINAN_MODO=publico` (liga o modo publicado
 (pasta dos dados, num volume do Docker). Fora do Docker, as mesmas três variáveis `SINAN_MODO`,
 `SINAN_HOSTS` e `SINAN_DADOS` funcionam do mesmo jeito.
 
+**Limite de pedidos.** O proxy (`deploy/caddy/Caddyfile`) limita quantos pedidos cada visitante (cada IP) faz,
+para que uma pessoa ou um robô não deixe o painel lento para todos. Quem passa do limite recebe a mensagem "Muitos
+pedidos em pouco tempo" e pode tentar de novo depois de alguns segundos.
+
+| O que conta | Limite por IP |
+|---|---|
+| consultas (`/api/...`) | 100 a cada 10 s |
+| o resto do site (página, estilos, scripts, gráficos) | 300 a cada 10 s; uma carga da página faz 47 pedidos |
+| conexão lenta | cortada se o pedido não chegar inteiro em 10 s, ou parada por mais de 2 min |
+| tamanho | cabeçalhos até 16 KB e corpo até 1 MB |
+
+Várias pessoas atrás do mesmo IP (a rede de uma secretaria, a internet do celular) dividem o mesmo limite; os
+valores aguentam umas 6 pessoas abrindo a página nos mesmos 10 segundos. Se alguém reclamar de bloqueio, aumente o `events` da zona no
+`Caddyfile` e rode `scripts/painel.sh reiniciar`. O limite funciona por visitante porque o provedor da VPS não
+põe proxy na frente dela e o domínio só tem endereço IPv4 (conferido em 14/12/2026). Se um dia o domínio ganhar
+endereço IPv6 (registro AAAA), confira se o Caddy enxerga o IP de cada visitante: com a rede do Docker só em
+IPv4, todos os visitantes em IPv6 apareceriam com o mesmo IP e dividiriam um único limite. Ataques vindos de
+milhares de IPs não se resolvem aqui: exigem proteção no provedor.
+
 **Cópias de segurança.** Não copie a pasta de dados: ela se refaz pelo DATASUS, e restaurar só parte dela
 pode deixar o painel vazio. Guarde o `.env` (é o único arquivo que só existe no servidor); o
 `compose.yaml` e o `deploy/caddy/Caddyfile` vêm do git. Para restaurar: clone o projeto, coloque o `.env`

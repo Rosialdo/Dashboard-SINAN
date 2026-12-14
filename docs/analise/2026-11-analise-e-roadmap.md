@@ -352,7 +352,7 @@ Outros pontos verificados no código:
 | G21 | 9 | Não atende | `sinan/api/rotas/dados.py:109-129` | Qualquer visitante poderia apagar dados ou disparar downloads. |
 | G22 | 9 | Não atende | – | Não há login nem perfis (consulta e administração). |
 | G23 | 9 | Não atende | `sinan/api/rotas/registros.py:29-64` | Fichas individuais ficariam abertas a qualquer pessoa na internet. |
-| G24 | 9 | Não atende | – | Não há limite de pedidos por visitante nem registro de quem acessou e exportou. |
+| G24 | 9 | Atende em parte | `deploy/caddy/Caddyfile` | Há limite de pedidos por visitante no proxy em todo o site, com tempos limite de conexão. Não há registro de quem acessou e exportou, por privacidade. |
 | G25 | 9 | Atende em parte | `sinan/api/tarefa.py:49`, `sinan/processar.py:215` | A atualização de um administrador muda a configuração de todos, e o inventário é regravado sem proteção contra falha. |
 | G26 | 9 | Não atende | `sinan/api/app.py:71`, `sinan/api/tarefa.py:37` | Mensagens internas de erro aparecem para qualquer visitante. |
 | G27 | 1 | Não atende | `web/js/main.js:51`, `web/js/roteador.js:63-64`, `web/js/paginas/atualizar.js:97-99` | Textos falam em "no computador" e em abrir o `.bat`, o que confunde quem acessa pela internet. |
@@ -987,7 +987,7 @@ caminho crítico. O login só volta se a resposta ao ponto 4 mudar para "fichas 
 |---|---|---|
 | 1 | N01 — Endereço público | variável de ambiente `SINAN_MODO=publico` com a lista de hosts; aceitar origem `https://`; Uvicorn com `--proxy-headers`; pasta de dados configurável |
 | 2 | N03' — Modo público só de leitura | substitui N02 + N03; esforço P/M em vez de G + M |
-| 3 | N04 reduzido | validar `ufs` no `/api/geo`; limite de pedidos por visitante no proxy (Caddy ou nginx). O controle de exportações simultâneas deixa de ser urgente |
+| 3 | N04 reduzido | validar `ufs` no `/api/geo`; limite de pedidos por visitante no proxy (Caddy ou nginx), feito em todo o site, com tempos limite de conexão. O controle de exportações simultâneas deixa de ser urgente |
 | 4 | N05 — Erros sem detalhes internos | igual |
 | 5 | N08 — Textos para quem acessa pela internet | sobe da Fase 1: o visitante vê esses textos no primeiro dia |
 | 6 | N09 — Contraste e cores do mapa | igual |

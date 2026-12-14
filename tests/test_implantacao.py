@@ -38,14 +38,67 @@ def test_imagem_nao_guarda_ip():
 
 
 
+def _caddyfile() -> str:
+    return (RAIZ / "deploy" / "caddy" / "Caddyfile").read_text(encoding="utf-8")
+
+
+def _bloco_caddy(texto: str, inicio: str) -> str:
+    """Conteúdo do bloco ``{ ... }`` que abre depois de ``inicio`` (placeholders como {remote_host} se anulam)."""
+    abre = texto.index("{", texto.index(inicio) + len(inicio))
+    nivel = 0
+    for i in range(abre, len(texto)):
+        nivel += {"{": 1, "}": -1}.get(texto[i], 0)
+        if nivel == 0:
+            return texto[abre + 1:i]
+    raise ValueError(f"bloco {inicio!r} sem fechamento")
+
+
+def _segundos(valor: str) -> int:
+    return int(valor[:-1]) * {"s": 1, "m": 60}[valor[-1]]
+
+
 def test_proxy_nao_guarda_ip():
-    # os avisos do reverse_proxy e os erros do http levam o pedido inteiro: IP, navegador, idioma
-    texto = (RAIZ / "deploy" / "caddy" / "Caddyfile").read_text(encoding="utf-8")
-    globais = texto[texto.index("{"):texto.index("}") + 1]
+    # avisos do reverse_proxy, erros do http e bloqueios do limite de pedidos registram o IP de quem acessou
+    texto = _caddyfile()
+    globais = _bloco_caddy(texto, "")  # o primeiro bloco do arquivo são as opções globais
     linha = next(linha for linha in globais.splitlines() if "exclude" in linha)
     assert "log default {" in globais
-    assert {"http.handlers.reverse_proxy", "http.log.error"} <= set(linha.split())
-    assert "log {" not in texto[texto.index("}") + 1:]  # nenhum log de acesso no site
+    assert {"http.handlers.reverse_proxy", "http.log.error", "http.handlers.rate_limit"} <= set(linha.split())
+    assert "log {" not in texto[texto.index(globais) + len(globais):]  # nenhum log de acesso no site
+
+
+def test_porta_80_so_redireciona_com_os_mesmos_tempos_limite():
+    # o redirecionamento automático do Caddy ignora as opções "servers"; um site http:// explícito as recebe
+    http = _bloco_caddy(_caddyfile(), "http://{$SINAN_HOSTS}")
+    assert [lin.strip() for lin in http.strip().splitlines()] == ["redir https://{host}{uri} permanent"]
+
+def test_limite_api_continua():
+    zona = _bloco_caddy(_caddyfile(), "zone api")
+    assert "path /api/*" in zona and "key {remote_host}" in zona
+    assert "events 100" in zona and "window 10s" in zona
+
+
+def test_limite_geral_cobre_o_resto_do_site():
+    zona = _bloco_caddy(_caddyfile(), "zone geral")
+    assert "not path /api/*" in zona and "key {remote_host}" in zona
+    assert int(zona.split("events")[1].split()[0]) >= 200  # ~6 recargas da página (47 pedidos cada)
+    assert "window 10s" in zona
+
+
+def test_proxy_corta_conexoes_lentas():
+    tempos = _bloco_caddy(_caddyfile(), "timeouts")
+    valores = dict(lin.split() for lin in tempos.splitlines() if lin.strip() and not lin.strip().startswith("#"))
+    assert _segundos(valores["read_header"]) <= 10
+    assert _segundos(valores["read_body"]) <= 10
+    assert _segundos(valores["idle"]) <= 120
+    assert _segundos(valores["write"]) >= 120  # plotly.min.js (vários MB) em celular lento
+
+
+def test_proxy_limita_tamanhos():
+    texto = _caddyfile()
+    assert "max_header_size 16KB" in _bloco_caddy(texto, "servers")
+    assert "max_size 1MB" in _bloco_caddy(texto, "request_body")
+
 
 def test_dockerignore_deixa_fora_segredos_e_dados():
     linhas = [l.strip() for l in (RAIZ / ".dockerignore").read_text(encoding="utf-8").splitlines()]
