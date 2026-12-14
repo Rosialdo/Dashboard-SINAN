@@ -1097,10 +1097,10 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 
 | # | Pendência | Origem | Quem resolve |
 |---|---|---|---|
-| 1 | Conferir a VPS: arquitetura (`uname -m`), Docker ≥ 24 e Compose ≥ 2.20, `systemctl enable docker`, DNS de `painel.prism.ufrr.br`, portas 80/443 e saída para o FTP (21), memória (painel 1 GB, atualização 2 GB, proxy 256 MB), disco para os `.dbc` e os Parquet, fuso do cron, quem entra no grupo `docker` (equivale a root). Conferência automática: `scripts/painel.sh conferir` (ISSUE #24); falta rodar na VPS | plano de containerização, "Pontos a validar na VPS" | equipe com acesso à VPS |
+| 1 | ~~Conferir a VPS: arquitetura (`uname -m`), Docker ≥ 24 e Compose ≥ 2.20, `systemctl enable docker`, DNS de `painel.prism.ufrr.br`, portas 80/443 e saída para o FTP (21), memória (painel 1 GB, atualização 2 GB, proxy 256 MB), disco para os `.dbc` e os Parquet, fuso do cron, quem entra no grupo `docker` (equivale a root)~~ | plano de containerização, "Pontos a validar na VPS" | **resolvido em 11/12/2026** com `scripts/painel.sh conferir` (ISSUE #24): nenhuma falha; avisos de memória (956 MB, criar swap) e do FTP, que só se testa depois do `iniciar` |
 | 1a | Saber se o provedor da VPS põe algum proxy na frente dela (a VPS não fica na infraestrutura da UFRR): se puser, o limite de pedidos vê um IP só para todos (bloqueia todo mundo junto) e o HTTPS pode terminar nele; a chave do limite passa a ser o IP repassado | plano de containerização, "Pontos a validar na VPS" | equipe com acesso ao painel do provedor da VPS |
 | 2 | ~~Aceite do grupo para programas GPL do sistema base das imagens (`bash`, `glibc`, `busybox`) e para o `shellcheck`~~ | idem | **resolvido em 11/12/2026** (exceção no `CLAUDE.md` §6) |
-| 3 | Implantar (`cp .env.exemplo .env`, `scripts/painel.sh iniciar`) e conferir os critérios de aceite finais na VPS | plano de containerização, Tarefa 4 | equipe |
+| 3 | ~~Implantar (`cp .env.exemplo .env`, `scripts/painel.sh iniciar`)~~ e conferir os critérios de aceite finais na VPS | plano de containerização, Tarefa 4 | implantado em 11/12/2026 em https://sinanlizando.prismrr.com.br; falta conferir os critérios de aceite (ISSUE #27) |
 | 4 | Levar a `develop` para a `main` | `CLAUDE.md` §2 | usuário |
 
 **P1 — Decisões de fora da equipe que travam fases**
