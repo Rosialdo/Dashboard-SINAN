@@ -213,8 +213,9 @@ def anos_sem_coluna(agravo: str, coluna: str) -> list[int]:
     import pyarrow.parquet as pq
     agravo = validar_agravo(agravo)
     pasta = PASTA_PARQUET / agravo
-    return sorted(int(a.stem.rsplit("_", 1)[1]) for a in pasta.glob(f"{agravo}_*.parquet")
-                  if coluna not in pq.read_schema(a).names)
+    anos = {a: a.stem.rsplit("_", 1)[1] for a in pasta.glob(f"{agravo}_*.parquet")}
+    # nome fora do padrão <AG>_<ano> (cópia, backup) não derruba a tela
+    return sorted(int(n) for a, n in anos.items() if n.isdigit() and coluna not in pq.read_schema(a).names)
 
 
 def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
@@ -258,23 +259,36 @@ def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
     return {"notificacoes": linha[0], "referencia": referencia, "prazos": prazos}
 
 
+def _fora_sem_classificacao(agravo: str) -> tuple[str, list]:
+    """Condição que tira os anos cujo arquivo não tem a coluna CLASSI_FIN ("1=1" se não houver)."""
+    sem = anos_sem_coluna(agravo, "CLASSI_FIN")
+    return (f"ano NOT IN ({','.join('?' * len(sem))})", sem) if sem else ("1=1", [])
+
+
 def classificacao_disponivel(agravo: str, ano_ini: int, ano_fim: int) -> bool | None:
-    """``None`` sem fichas nos anos; ``False`` se o agravo não tem classificação (todos os casos
-    contam ou nenhuma ficha saiu de "Notificado"); senão ``True``. Sem filtro de área."""
-    total, classificadas = conexao().execute(
-        f"SELECT count(*), count(*) FILTER (WHERE situacao <> 'Notificado') FROM {_fonte(agravo)} "
-        "WHERE ano BETWEEN ? AND ?", [ano_ini, ano_fim]).fetchone()
+    """``None`` sem fichas nos anos; ``False`` se o agravo não tem classificação (todos os casos contam,
+    nenhum ano da janela com fichas tem CLASSI_FIN ou nenhuma ficha de ano com ela saiu de "Notificado");
+    senão ``True``. Olha todos os anos baixados do agravo. Sem filtro de área."""
+    fora, p = _fora_sem_classificacao(agravo)
+    total, com_coluna, classificadas = conexao().execute(
+        f"SELECT count(*) FILTER (WHERE ano BETWEEN ? AND ?), "
+        f"count(*) FILTER (WHERE ano BETWEEN ? AND ? AND {fora}), "
+        f"count(*) FILTER (WHERE situacao <> 'Notificado' AND {fora}) FROM {_fonte(agravo)}",
+        [ano_ini, ano_fim, ano_ini, ano_fim, *p, *p]).fetchone()
     if not total:
         return None
-    return bool(classificadas) and not cat.obter(agravo).todos_casos
+    return bool(com_coluna) and bool(classificadas) and not cat.obter(agravo).todos_casos
 
 
 def em_aberto_60(f: Filtro, referencia: date) -> int:
-    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA)."""
+    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
+    Nos anos com CLASSI_FIN, "Notificado" é um lote ainda sem nenhuma classificação, isto é, em aberto."""
     w, p = replace(f, contagem="todas").where()
+    fora, pf = _fora_sem_classificacao(f.agravo)
     return conexao().execute(
-        f"SELECT count(*) FILTER (WHERE situacao = 'Em aberto/Ign.' AND date_diff('day', data_notificacao, ?) > 60) "
-        f"FROM {_fonte(f.agravo)} WHERE {w}", [referencia] + p).fetchone()[0]
+        f"SELECT count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Notificado') "
+        f"AND date_diff('day', data_notificacao, ?) > 60) "
+        f"FROM {_fonte(f.agravo)} WHERE {w} AND {fora}", [referencia] + p + pf).fetchone()[0]
 
 
 def por_semana(f: Filtro) -> pd.DataFrame:

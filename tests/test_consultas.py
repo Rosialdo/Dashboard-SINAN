@@ -88,13 +88,47 @@ def _deng_sintetico(tmp_path, monkeypatch, linhas):
     _redirecionar(monkeypatch, tmp_path)
     ref = date(2026, 11, 12)
     (tmp_path / "parquet" / "DENG").mkdir(parents=True)
-    pd.DataFrame({
+    df = pd.DataFrame({
         "ano": [a for a, *_ in linhas], "situacao": [s for _, s, *_ in linhas],
         "data_notificacao": [pd.Timestamp(ref - timedelta(days=d)) for _, _, d, _ in linhas],
         "mun_res": [m for *_, m in linhas], "uf_res": "RR", "sexo": "Feminino", "faixa_etaria": "20-29",
-        "confirmado": [s == "Confirmado" for _, s, *_ in linhas],
-    }).to_parquet(tmp_path / "parquet" / "DENG" / "x.parquet")
+        "confirmado": [s == "Confirmado" for _, s, *_ in linhas], "CLASSI_FIN": "1",
+    })
+    for ano, parte in df.groupby("ano"):  # um arquivo por ano, como o processamento grava
+        parte.to_parquet(tmp_path / "parquet" / "DENG" / f"DENG_{ano}.parquet")
     return ref
+
+
+def test_classificacao_ano_so_notificado_com_outro_ano_classificado(tmp_path, monkeypatch):
+    _deng_sintetico(tmp_path, monkeypatch, [(2025, "Confirmado", 400, "140010"), (2026, "Notificado", 90, "140010")])
+    assert cq.classificacao_disponivel("DENG", 2026, 2026) is True
+
+
+def test_em_aberto_conta_lote_sem_classificacao(tmp_path, monkeypatch):
+    ref = _deng_sintetico(tmp_path, monkeypatch, [
+        (2025, "Confirmado", 400, "140010"),
+        (2026, "Notificado", 90, "140010"), (2026, "Notificado", 30, "140010")])
+    assert cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026), ref) == 1
+
+
+def test_ano_sem_coluna_classi_fin_fica_fora(tmp_path, monkeypatch):
+    # 2025 com a coluna e classificado; 2026 sem a coluna, tudo "Notificado": não se aplica e não conta
+    from datetime import timedelta
+
+    import pandas as pd
+
+    ref = _deng_sintetico(tmp_path, monkeypatch, [(2025, "Confirmado", 400, "140010"),
+                                                  (2025, "Notificado", 400, "140010"),
+                                                  (2026, "Notificado", 90, "140010")])
+    pd.DataFrame({"ano": [2026], "situacao": "Notificado", "confirmado": True,
+                  "data_notificacao": pd.Timestamp(ref - timedelta(days=90)), "mun_res": "140010",
+                  "uf_res": "RR", "sexo": "Feminino", "faixa_etaria": "20-29",
+                  }).to_parquet(tmp_path / "parquet" / "DENG" / "DENG_2026.parquet")
+    assert cq.classificacao_disponivel("DENG", 2026, 2026) is False
+    assert cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026), ref) == 0
+    assert cq.em_aberto_60(cq.Filtro("DENG", 2025, 2026), ref) == 1  # só a de 2025, que tem a coluna
+    assert cq.classificacao_disponivel("DENG", 2025, 2026) is True  # a janela tem um ano com a coluna
+    assert cq.classificacao_disponivel("DENG", 2026, 2027) is False  # 2027 ainda não baixado não conta
 
 
 def test_em_aberto_conta_so_sem_classificacao(tmp_path, monkeypatch):
@@ -114,6 +148,14 @@ def test_em_aberto_recorte_vazio_continua_aplicavel(tmp_path, monkeypatch):
     ref = _deng_sintetico(tmp_path, monkeypatch, [(2026, "Confirmado", 90, "140010")])
     assert cq.classificacao_disponivel("DENG", 2026, 2026) is True
     assert cq.em_aberto_60(cq.Filtro("DENG", 2026, 2026, municipios=("999999",)), ref) == 0
+
+
+def test_anos_sem_coluna_ignora_nome_fora_do_padrao(tmp_path, monkeypatch):
+    import pandas as pd
+
+    _deng_sintetico(tmp_path, monkeypatch, [(2025, "Confirmado", 400, "140010")])
+    pd.DataFrame({"ano": [2025]}).to_parquet(tmp_path / "parquet" / "DENG" / "DENG_backup.parquet")
+    assert cq.anos_sem_coluna("DENG", "CLASSI_FIN") == []
 
 
 def test_classificacao_todos_casos(dados_teste):

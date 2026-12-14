@@ -273,7 +273,7 @@ def atencao_item(a: str, ctx) -> dict:
     if not semana_coberta(s, d, cq.anos_notificacao_cobertos(a, ufs_da_serie(f, ctx.area))):
         return _item_sem_nivel(a, "sem_dados_periodo", s)
     ini, fim = janela_pendencias(s)
-    disp = cq.classificacao_disponivel(a, ini, fim)
+    disp = cache.memo(("classificacao", a, ini, fim), lambda: cq.classificacao_disponivel(a, ini, fim))  # lê o agravo inteiro
     if disp is None:  # inventário coberto, mas nenhuma ficha nos anos: 0 casos seria falso
         return _item_sem_nivel(a, "sem_dados_periodo", s)
     pend = cq.em_aberto_60(replace(filtro_da_serie(f, ctx.area), ano_ini=ini, ano_fim=fim), d) if disp else None
