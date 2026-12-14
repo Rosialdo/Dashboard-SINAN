@@ -44,7 +44,7 @@ def _caddyfile() -> str:
 
 def _bloco_caddy(texto: str, inicio: str) -> str:
     """Conteúdo do bloco ``{ ... }`` que abre depois de ``inicio`` (placeholders como {remote_host} se anulam)."""
-    abre = texto.index("{", texto.index(inicio))
+    abre = texto.index("{", texto.index(inicio) + len(inicio))
     nivel = 0
     for i in range(abre, len(texto)):
         nivel += {"{": 1, "}": -1}.get(texto[i], 0)
@@ -58,13 +58,19 @@ def _segundos(valor: str) -> int:
 
 
 def test_proxy_nao_guarda_ip():
-    # os avisos do reverse_proxy e os erros do http levam o pedido inteiro: IP, navegador, idioma
+    # avisos do reverse_proxy, erros do http e bloqueios do limite de pedidos registram o IP de quem acessou
     texto = _caddyfile()
-    globais = texto[texto.index("{"):texto.index("}") + 1]
+    globais = _bloco_caddy(texto, "")  # o primeiro bloco do arquivo são as opções globais
     linha = next(linha for linha in globais.splitlines() if "exclude" in linha)
     assert "log default {" in globais
-    assert {"http.handlers.reverse_proxy", "http.log.error"} <= set(linha.split())
-    assert "log {" not in texto[texto.index("}") + 1:]  # nenhum log de acesso no site
+    assert {"http.handlers.reverse_proxy", "http.log.error", "http.handlers.rate_limit"} <= set(linha.split())
+    assert "log {" not in texto[texto.index(globais) + len(globais):]  # nenhum log de acesso no site
+
+
+def test_porta_80_so_redireciona_com_os_mesmos_tempos_limite():
+    # o redirecionamento automático do Caddy ignora as opções "servers"; um site http:// explícito as recebe
+    http = _bloco_caddy(_caddyfile(), "http://{$SINAN_HOSTS}")
+    assert [lin.strip() for lin in http.strip().splitlines()] == ["redir https://{host}{uri} permanent"]
 
 def test_limite_api_continua():
     zona = _bloco_caddy(_caddyfile(), "zone api")
