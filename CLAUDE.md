@@ -4,7 +4,7 @@ Painel dos dados do SINAN/DATASUS (doenças e agravos de notificação), com doi
 
 - **local** (padrão): roda no computador do usuário (Windows), abre com dois cliques em
   `ABRIR_DASHBOARD.bat` e só usa a internet para instalar e baixar dados;
-- **publicado** (`SINAN_MODO=publico`): roda numa VPS do grupo PRISM/UFRR atrás de um proxy com
+- **publicado** (`SINAN_MODO=publico`): roda numa VPS do grupo PRISM (fora da infraestrutura da UFRR) atrás de um proxy com
   HTTPS, aberto a qualquer pessoa, **só leitura e só números agregados**. Os dados são
   atualizados por uma tarefa agendada com o `baixar_dados.py`.
 
