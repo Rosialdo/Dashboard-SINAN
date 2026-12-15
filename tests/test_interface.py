@@ -254,3 +254,9 @@ def test_atencao_total_do_item_nao_depende_de_contagens_ocultas():
     linha = next(x for x in _atencao_js().splitlines() if x.strip().startswith("const num ="))
     assert "i.casos" in linha
     assert "contagens_ocultas" not in linha
+
+
+def test_periodo_padrao_e_dos_ultimos_anos():
+    js = (WEB / "js" / "nucleo" / "filtros.js").read_text(encoding="utf-8")
+    assert "ANOS_PADRAO" in js
+    assert "f.ini = anos[0]" not in js  # a tela não pode voltar a começar no primeiro ano baixado

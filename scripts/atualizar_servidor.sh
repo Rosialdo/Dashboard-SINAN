@@ -23,7 +23,8 @@ fi
 echo "== $(date '+%F %T') início" | tee -a "$LOG"
 # set +e: com uma falha no download, o fim ainda precisa ir para o log
 set +e
-python baixar_dados.py --agravos DENG CHIK ZIKA --ufs RR --anos "$((ANO - 5))-$ANO" "$@" 2>&1 | tee -a "$LOG"
+# CANAL_ANOS + 1 anos antes do atual: o canal do ano anterior usa CANAL_ANOS anos de histórico, e cada um precisa do arquivo do ano seguinte
+python baixar_dados.py --agravos DENG CHIK ZIKA --ufs RR --anos "$((ANO - 8))-$ANO" "$@" 2>&1 | tee -a "$LOG"
 codigo=${PIPESTATUS[0]}
 set -e
 echo "== $(date '+%F %T') fim (código $codigo)" | tee -a "$LOG"
