@@ -358,3 +358,19 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
         d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
         assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == motivo
         assert d["alerta_ano_referencia"] == ano
+
+
+def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
+    from types import SimpleNamespace
+
+    from sinan.api import filtros
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(publico=False)))
+
+    def ctx(disponiveis, **kw):
+        monkeypatch.setattr(filtros, "anos", lambda agravo: disponiveis)
+        return filtros.contexto(req, agravo="ACBI", **kw).filtro
+    f = ctx(list(range(2018, 2027)))
+    assert (f.ano_ini, f.ano_fim) == (2021, 2026)
+    assert ctx(list(range(2024, 2027))).ano_ini == 2024  # menos de 6 anos: todos
+    assert ctx(list(range(2018, 2027)), fim=2022).ano_ini == 2018  # o fim escolhido manda
+    assert ctx(list(range(2018, 2027)), ini=2019).ano_ini == 2019  # ano escolhido não muda

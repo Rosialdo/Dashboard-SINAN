@@ -41,6 +41,9 @@ class Contexto:
         return self.publico and bool(self.filtro.municipios)
 
 
+# o canal endêmico não depende do ano inicial: o servidor guarda mais anos sem a tela crescer
+ANOS_PADRAO = 6
+
 def lista(valor: str | None) -> tuple[str, ...]:
     """"RR,AM" -> ("RR", "AM")."""
     return tuple(x for x in (valor or "").split(",") if x)
@@ -83,8 +86,8 @@ def contexto(
     disponiveis = anos(agravo)
     if not disponiveis:
         raise ErroUsuario(f"Não há dados de {cat.nome(agravo)} no computador.")
-    ini = disponiveis[0] if ini is None else ini
     fim = disponiveis[-1] if fim is None else fim
+    ini = max(disponiveis[0], fim - ANOS_PADRAO + 1) if ini is None else ini
     if cat.obter(agravo).todos_casos:
         contagem = "todas"  # agravos sem confirmação: toda notificação é um caso
     elif contagem == "provaveis" and agravo not in ARBOVIROSES:

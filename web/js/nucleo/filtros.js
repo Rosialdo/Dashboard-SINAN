@@ -2,6 +2,9 @@
 
 import { estado, guardar, renderizar } from "./estado.js";
 
+/** Anos que a tela mostra quando ninguém escolheu o período (o servidor guarda mais, para o canal). */
+const ANOS_PADRAO = 6;
+
 /** Agravo escolhido (objeto de /api/meta). */
 export function agravoAtual() { return estado.meta.agravos.find((a) => a.codigo === estado.f.agravo); }
 
@@ -12,8 +15,8 @@ export function normalizarFiltros() {
   if (!agravoAtual()) f.agravo = (m.agravos.find((a) => a.codigo === "DENG") || m.agravos[0]).codigo;
   const ag = agravoAtual();
   const anos = ag.anos;
-  if (!anos.includes(f.ini)) f.ini = anos[0];
   if (!anos.includes(f.fim)) f.fim = anos[anos.length - 1];
+  if (!anos.includes(f.ini)) f.ini = anos.find((a) => a > f.fim - ANOS_PADRAO) ?? anos[0];
   if (f.ini > f.fim) [f.ini, f.fim] = [f.fim, f.ini];
   if (f.mun && !m.municipios.some((x) => x.cod6 === f.mun)) f.mun = "";
   f.ufs = f.ufs.filter((u) => m.ufs.includes(u));
