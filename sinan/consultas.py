@@ -65,14 +65,20 @@ def validar_agravo(agravo: str) -> str:
     return agravo
 
 
+def _arquivos(agravo: str) -> str:
+    """Padrão dos Parquet do agravo: só <AG>_<ano>.parquet, para que uma cópia na pasta não duplique as fichas."""
+    return f"{agravo}_[0-9][0-9][0-9][0-9].parquet"
+
+
 def agravos_disponiveis() -> list[str]:
     if not PASTA_PARQUET.exists():
         return []
-    return sorted(p.name for p in PASTA_PARQUET.iterdir() if p.is_dir() and any(p.glob("*.parquet")))
+    return sorted(p.name for p in PASTA_PARQUET.iterdir() if p.is_dir() and any(p.glob(_arquivos(p.name))))
 
 
 def tem_dados(agravo: str) -> bool:
-    return any((PASTA_PARQUET / validar_agravo(agravo)).glob("*.parquet"))
+    agravo = validar_agravo(agravo)
+    return any((PASTA_PARQUET / agravo).glob(_arquivos(agravo)))
 
 
 def _fonte(agravo: str, posicao: bool = False) -> str:
@@ -82,7 +88,7 @@ def _fonte(agravo: str, posicao: bool = False) -> str:
     if not tem_dados(agravo):
         raise AgravoInvalido(f"Não há dados baixados de {agravo}. Use a tela \"Baixar dados\".")
     extra = ", filename=true, file_row_number=true" if posicao else ""
-    return f"read_parquet({_sql_texto((PASTA_PARQUET / agravo).as_posix() + '/*.parquet')}, union_by_name=true{extra})"
+    return f"read_parquet({_sql_texto((PASTA_PARQUET / agravo / _arquivos(agravo)).as_posix())}, union_by_name=true{extra})"
 
 
 def colunas(agravo: str) -> list[str]:

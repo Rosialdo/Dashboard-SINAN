@@ -229,7 +229,8 @@ def test_atencao_contagem_exclui_so_descartados(cliente, monkeypatch, tmp_path):
                       "confirmado": [s == "Confirmado" for s in situacoes],
                       "data_notificacao": pd.Timestamp(2026, 11, 3), "uf_res": "RR", "mun_res": "140010",
                       "uf_not": "RR", "mun_not": "140010", "sexo": "Feminino", "faixa_etaria": "20-29",
-                      }).to_parquet(tmp_path / "parquet" / agravo / "x.parquet")
+                      "CLASSI_FIN": "1",  # como no arquivo real: ano sem a coluna fica fora da conta
+                      }).to_parquet(tmp_path / "parquet" / agravo / f"{agravo}_2026.parquet")
     monkeypatch.setattr(servicos, "data_referencia", lambda a: S44)
     monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: list(range(2015, 2027)))
     monkeypatch.setattr(servicos, "canal_endemico", lambda f, area: (_canal(1.0, 2.0), None))
