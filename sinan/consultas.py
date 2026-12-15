@@ -213,8 +213,8 @@ def anos_sem_coluna(agravo: str, coluna: str) -> list[int]:
     import pyarrow.parquet as pq
     agravo = validar_agravo(agravo)
     pasta = PASTA_PARQUET / agravo
-    anos = {a: a.stem.rsplit("_", 1)[1] for a in pasta.glob(f"{agravo}_*.parquet")}
-    # nome fora do padrão <AG>_<ano> (cópia, backup) não derruba a tela
+    # só o nome exato <AG>_<ano>: uma cópia (DENG_backup_2026) sem a coluna tiraria o ano todo da conta
+    anos = {a: a.stem.removeprefix(f"{agravo}_") for a in pasta.glob(f"{agravo}_*.parquet")}
     return sorted(int(n) for a, n in anos.items() if n.isdigit() and coluna not in pq.read_schema(a).names)
 
 

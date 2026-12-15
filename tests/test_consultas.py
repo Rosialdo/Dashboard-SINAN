@@ -155,6 +155,7 @@ def test_anos_sem_coluna_ignora_nome_fora_do_padrao(tmp_path, monkeypatch):
 
     _deng_sintetico(tmp_path, monkeypatch, [(2025, "Confirmado", 400, "140010")])
     pd.DataFrame({"ano": [2025]}).to_parquet(tmp_path / "parquet" / "DENG" / "DENG_backup.parquet")
+    pd.DataFrame({"ano": [2025]}).to_parquet(tmp_path / "parquet" / "DENG" / "DENG_backup_2025.parquet")
     assert cq.anos_sem_coluna("DENG", "CLASSI_FIN") == []
 
 
