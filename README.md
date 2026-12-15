@@ -22,6 +22,9 @@ Para fechar o dashboard, feche a janela preta que abriu junto.
 
 > A configuração inicial é **Roraima**, com dengue, chikungunya e zika dos últimos anos. Pode mudar
 > tudo na tela *Baixar dados*.
+>
+> Com os 6 anos da configuração inicial, a faixa esperada da curva semanal pode não aparecer: ela precisa
+> de 7 anos anteriores ao ano escolhido. Para tê-la, baixe 9 anos.
 
 ### Levar para outro computador sem internet
 
@@ -199,8 +202,8 @@ um proxy na frente da VPS. Se existir, o limite de pedidos veria um IP só para 
 talvez termine nele: avise o grupo antes de publicar. Depois da primeira atualização de dengue, confira o
 pico de memória com `docker stats`.
 
-A primeira atualização baixa os arquivos nacionais de dengue, chikungunya e zika dos últimos 6 anos
-(centenas de MB por ano, só no caso da dengue) e pode levar horas. O painel fica no ar enquanto isso.
+A primeira atualização baixa os arquivos nacionais de dengue, chikungunya e zika dos últimos 9 anos
+(o canal endêmico precisa de 7 anos de histórico; de dezenas a centenas de MB por ano no caso da dengue) e pode levar horas. O painel fica no ar enquanto isso.
 
 **Comandos do `scripts/painel.sh`**
 

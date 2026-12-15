@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -186,9 +187,13 @@ def test_compose_sem_dominio_falha(tmp_path):
 SCRIPT = RAIZ / "scripts" / "atualizar_servidor.sh"
 
 
-def test_atualizacao_calcula_anos():
+def test_atualizacao_baixa_historico_do_canal():
+    from sinan.api.servicos import CANAL_ANOS
     texto = SCRIPT.read_text(encoding="utf-8")
-    assert '--anos "$((ANO - 5))-$ANO"' in texto
+    m = re.search(r'--anos "\$\(\(ANO - (\d+)\)\)-\$ANO"', texto)
+    assert m, "o script precisa calcular a janela de anos a partir de ANO"
+    # o canal do ano anterior (filtro até lá, ou alerta em janeiro) usa CANAL_ANOS anos antes dele
+    assert int(m.group(1)) == CANAL_ANOS + 1
     assert "flock -n" in texto
     assert "UV" not in texto
 
