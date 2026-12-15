@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from .. import agravos as cat
 from .. import config
@@ -33,7 +33,16 @@ class Contexto:
     """Filtro da consulta + área usada no cálculo da população (UFs)."""
     filtro: cq.Filtro
     area: tuple[str, ...]
+    publico: bool = False
 
+    @property
+    def restrito(self) -> bool:
+        """Site publicado com município escolhido: variáveis sensíveis não aparecem (privacidade)."""
+        return self.publico and bool(self.filtro.municipios)
+
+
+# o canal endêmico não depende do ano inicial: o servidor guarda mais anos sem a tela crescer
+ANOS_PADRAO = 6
 
 def lista(valor: str | None) -> tuple[str, ...]:
     """"RR,AM" -> ("RR", "AM")."""
@@ -53,7 +62,14 @@ def ufs_presentes(agravo: str) -> list[str]:
     return cache.memo(("ufs", agravo), lambda: cq.ufs_presentes(agravo))
 
 
+def so_local(request: Request, agravo: str) -> None:
+    """No site publicado, bases que não são do SINAN (ex.: SRAG) não respondem."""
+    if request.app.state.publico and agravo in cat.SO_LOCAL:
+        raise ErroUsuario(f"{cat.nome(agravo)} só está disponível no painel instalado no computador.")
+
+
 def contexto(
+    request: Request,
     agravo: str = "DENG",
     ini: int | None = None,
     fim: int | None = None,
@@ -66,11 +82,12 @@ def contexto(
 ) -> Contexto:
     """Dependência do FastAPI com os filtros comuns a todas as telas do painel."""
     agravo = cq.validar_agravo(agravo)
+    so_local(request, agravo)
     disponiveis = anos(agravo)
     if not disponiveis:
         raise ErroUsuario(f"Não há dados de {cat.nome(agravo)} no computador.")
-    ini = disponiveis[0] if ini is None else ini
     fim = disponiveis[-1] if fim is None else fim
+    ini = max(disponiveis[0], fim - ANOS_PADRAO + 1) if ini is None else ini
     if cat.obter(agravo).todos_casos:
         contagem = "todas"  # agravos sem confirmação: toda notificação é um caso
     elif contagem == "provaveis" and agravo not in ARBOVIROSES:
@@ -78,7 +95,7 @@ def contexto(
     f = cq.Filtro(agravo, min(ini, fim), max(ini, fim), local != "not",
                   lista(ufs), lista(mun), contagem, lista(sexo), lista(faixa))
     area = list(f.ufs) or area_base() or ufs_presentes(agravo)[:1]
-    return Contexto(f, tuple(area))
+    return Contexto(f, tuple(area), request.app.state.publico)
 
 
 # atalho para as rotas: ``def api_visao(ctx: Filtros)``

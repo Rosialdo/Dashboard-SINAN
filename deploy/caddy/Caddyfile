@@ -1,0 +1,74 @@
+# Proxy do painel: HTTPS automático, compressão, cabeçalhos de segurança, limite de pedidos por visitante
+# e tempos limite de conexão.
+# Sem log de acesso, para não guardar o IP de quem consulta.
+{
+	order rate_limit before basic_auth
+
+	# os dois primeiros registram o pedido inteiro (IP, navegador, idioma) quando a conexão cai ou o painel erra,
+	# e o rate_limit registra o IP de quem passa do limite;
+	# os do certificado e do início continuam. Para saber por que o painel caiu: scripts/painel.sh logs painel
+	log default {
+		exclude http.handlers.reverse_proxy http.log.error http.handlers.rate_limit
+	}
+
+	# corta quem manda o pedido aos poucos para segurar conexões; write folgado para o plotly.min.js em celular lento
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			write 2m
+			idle 2m
+		}
+		max_header_size 16KB
+	}
+}
+
+# porta 80 explícita: o redirecionamento automático do Caddy não recebe os tempos limite de "servers"
+http://{$SINAN_HOSTS} {
+	redir https://{host}{uri} permanent
+}
+
+{$SINAN_HOSTS} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# api: consultas ao DuckDB, as mais caras. geral: o resto do site também passa pelo único processo do painel;
+	# a página faz 47 pedidos a cada carga (estáticos com no-cache), então 300 dão ~6 recargas seguidas
+	rate_limit {
+		zone api {
+			match {
+				path /api/*
+			}
+			key {remote_host}
+			events 100
+			window 10s
+		}
+		zone geral {
+			match {
+				not path /api/*
+			}
+			key {remote_host}
+			events 300
+			window 10s
+		}
+	}
+
+	# o painel publicado só aceita leitura: corpo grande não tem uso
+	request_body {
+		max_size 1MB
+	}
+
+	reverse_proxy painel:8501
+
+	handle_errors 429 {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"erro": "Muitos pedidos em pouco tempo. Espere alguns segundos e tente de novo."}` 429
+	}
+}

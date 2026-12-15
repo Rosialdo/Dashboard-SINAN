@@ -6,13 +6,15 @@ a tela, e quem muda um filtro só chama renderizar().
 
 /** Telas do menu. ``filtros: true`` mostra a barra de filtros no topo. */
 export const PAGINAS = {
+  "atencao": { titulo: "Exige atenção esta semana", menu: "Exige atenção", icone: "alerta", secao: "ANÁLISE", filtros: true },
   "visao-geral": { titulo: "Evolução epidemiológica", menu: "Visão geral", icone: "visao", secao: "ANÁLISE", filtros: true },
   "mapa": { titulo: "Distribuição territorial", menu: "Mapa e municípios", icone: "mapa", secao: "ANÁLISE", filtros: true },
   "perfil": { titulo: "Perfil dos casos", menu: "Perfil dos casos", icone: "perfil", secao: "ANÁLISE", filtros: true },
-  "variaveis": { titulo: "Outras variáveis", menu: "Outras variáveis", icone: "vars", secao: "ANÁLISE", filtros: true },
+  "qualidade": { titulo: "Qualidade dos dados", menu: "Qualidade dos dados", icone: "qualidade", secao: "ANÁLISE", filtros: true },
   "dados": { titulo: "Dados e exportação", menu: "Dados e exportação", icone: "baixar", secao: "ANÁLISE", filtros: true },
   "atualizar": { titulo: "Atualizar dados", menu: "Atualizar dados", icone: "atualizar", secao: "GESTÃO" },
   "sobre": { titulo: "Sobre os dados", menu: "Sobre os dados", icone: "sobre", secao: "GESTÃO" },
+  "variaveis": { titulo: "Outras variáveis", menu: "Outras variáveis", icone: "vars", secao: "AVANÇADO", filtros: true },
 };
 
 /** Preferências guardadas no navegador (filtros, tema). Funciona mesmo sem localStorage. */
@@ -30,6 +32,7 @@ export const estado = {
   varId: null,            // variável aberta na tela "Outras variáveis"
   varAgravo: null,
   mapaSel: null,          // município clicado no mapa
+  anosAnteriores: false,  // curva semanal: mostrar também os anos anteriores do período
   medida: "incidencia",   // cor do mapa: incidência ou casos
 };
 

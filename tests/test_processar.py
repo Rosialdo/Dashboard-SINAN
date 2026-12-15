@@ -82,3 +82,76 @@ def test_processar_dbc_filtra_ufs(dados_teste):
     assert {"ID_AGRAVO", "DT_NOTIFIC", "data_notificacao", "sem_epi", "situacao"} <= set(tabela.columns)
     # nada sobra na pasta de brutos além do .dbc (o .dbf temporário é apagado)
     assert not list((dados_teste["raiz"] / "brutos").glob("*.dbf"))
+
+
+def test_inventario_gravado_por_troca(dados_teste, monkeypatch):
+    """O inventário é gravado num arquivo temporário e trocado de uma vez: quem ler
+    no meio da gravação vê o arquivo antigo inteiro, nunca um pedaço."""
+    import json
+    from pathlib import Path
+
+    from sinan import processar
+    antes = processar.ler_inventario()
+    trocas = []
+    original = Path.replace
+
+    def registrar(self, destino):
+        trocas.append(Path(destino))
+        return original(self, destino)
+
+    monkeypatch.setattr(Path, "replace", registrar)
+    try:
+        processar._salvar_inventario({"x": 1})
+        assert trocas == [processar.ARQ_INVENTARIO]
+        assert json.loads(processar.ARQ_INVENTARIO.read_text(encoding="utf-8")) == {"x": 1}
+    finally:
+        monkeypatch.undo()
+        processar._salvar_inventario(antes)
+
+
+def test_inventario_tenta_de_novo_se_o_arquivo_estiver_aberto(dados_teste, monkeypatch):
+    """No Windows a troca falha (PermissionError) se outra thread estiver lendo o
+    inventário naquele instante; a gravação espera um pouco e tenta de novo."""
+    import json
+    from pathlib import Path
+
+    from sinan import processar
+    antes = processar.ler_inventario()
+    original = Path.replace
+    falhas = [PermissionError(13, "arquivo em uso")] * 2
+
+    def ocupado(self, destino):
+        if falhas:
+            raise falhas.pop()
+        return original(self, destino)
+
+    monkeypatch.setattr(Path, "replace", ocupado)
+    monkeypatch.setattr(processar.time, "sleep", lambda s: None)
+    try:
+        processar._salvar_inventario({"y": 2})
+        assert json.loads(processar.ARQ_INVENTARIO.read_text(encoding="utf-8")) == {"y": 2}
+    finally:
+        monkeypatch.undo()
+        processar._salvar_inventario(antes)
+
+
+def test_derivar_srag_usa_rotulos_proprios():
+    df = _ficha_dengue(CLASSI_FIN=["5", "1", None], CRITERIO=["1", "3", None],
+                       EVOLUCAO=["2", "3", "1"], HOSPITAL=["1", "2", "9"])
+    out = derivar(df, cat.obter("SRAG"), 2026)
+    assert out["classificacao"].tolist() == ["SRAG por covid-19", "SRAG por influenza", "Em investigação"]
+    assert out["criterio_confirmacao"].tolist()[:2] == ["Laboratorial", "Clínico"]
+    assert out["obito"].tolist() == [True, False, False]  # óbito por outras causas não conta
+    assert set(out["situacao"]) == {"Notificado"} and out["confirmado"].all()
+    assert out["hospitalizado"].tolist() == ["Sim", "Não", "Ign/Branco"]
+
+
+def test_classificacao_vazia_continua_ign_branco_no_sinan():
+    out = derivar(_ficha_dengue(CLASSI_FIN=[None]), cat.obter("DENG"), 2024)
+    assert out["classificacao"].iloc[0] == "Ign/Branco"
+
+
+def test_classificacao_vazia_segue_o_rotulo_oficial_do_tabnet():
+    # no classchik.cnv do TabNet, a classificação vazia é "Descartado": não pode virar "Ign/Branco"
+    out = derivar(_ficha_dengue(CLASSI_FIN=[None]), cat.obter("CHIK"), 2024)
+    assert out["classificacao"].iloc[0] == "Descartado"

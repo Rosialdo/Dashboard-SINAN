@@ -2,22 +2,41 @@
 
 from __future__ import annotations
 
+import logging
+from dataclasses import replace
+from datetime import date, timedelta
+
+import numpy as np
 import pandas as pd
 
 from .. import agravos as cat
+from .. import config, rotulos
 from .. import consultas as cq
-from .. import rotulos
+from ..processar import CAMPOS_HOSP, data_dos_arquivos, semana_epidemiologica
 from ..tabnet import VariavelDef, ler_def
 from . import cache
 from .respostas import registros
+
+log = logging.getLogger(__name__)
+
+# ------------------------------------------------------------- privacidade
+# no site publicado, com um município escolhido, estas informações não aparecem:
+# num município pequeno elas poderiam identificar a pessoa (decisão de 19/11/2026)
+CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_ENCE", *CAMPOS_HOSP}
+AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
+
+
+def sem_sensiveis(ind: dict) -> dict:
+    """Indicadores sem óbitos, letalidade e hospitalização."""
+    return {**ind, "obitos": None, "letalidade": None, "hospitalizados": None, "hosp_informado": 0}
 
 
 # ------------------------------------------------------------- indicadores
 def indicadores(f: cq.Filtro, area: tuple[str, ...]) -> dict:
     """Números do topo das telas: notificações, casos, incidência, letalidade..."""
     ind = cq.indicadores(f)
-    # com filtro de sexo/idade não há população certa para dividir
-    pop = 0.0 if (f.sexo or f.faixas) else cq.populacao(f, list(area))
+    # sem população que corresponda aos casos (sexo, faixa, notificação) não há incidência
+    pop = cq.populacao(f, list(area)) if incidencia_disponivel(f) else 0.0
     casos = ind["notificacoes"] if f.contagem == "todas" else ind[f.contagem]
     ind["casos"] = casos
     ind["incidencia"] = casos * 1e5 / pop if pop else None
@@ -27,6 +46,34 @@ def indicadores(f: cq.Filtro, area: tuple[str, ...]) -> dict:
 
 
 # ------------------------------------------------------------- municípios
+def taxa_suavizada(casos: pd.Series, pa: pd.Series) -> pd.Series:
+    """Incidência por 100 mil hab./ano suavizada pelo método bayesiano empírico (Marshall, 1991)."""
+    c = pd.to_numeric(casos, errors="coerce").astype(float)
+    p = pd.to_numeric(pa, errors="coerce").astype(float)
+    ok = np.isfinite(p) & (p > 0) & np.isfinite(c)
+    if not ok.any():
+        return pd.Series(float("nan"), index=casos.index)
+    c, p = c[ok], p[ok]
+    m = c.sum() / p.sum()  # taxa média da área
+    r = c / p
+    s2 = (p * (r - m) ** 2).sum() / p.sum()
+    a = max(s2 - m / (p.sum() / len(p)), 0.0)
+    peso = a / (a + m / p) if m > 0 else 0.0 * p  # m == 0: evita 0/0
+    out = pd.Series(float("nan"), index=casos.index)
+    out[ok] = (m + peso * (r - m)) * 1e5
+    return out
+
+
+def incidencia_disponivel(f: cq.Filtro) -> bool:
+    """A população do denominador é a total do município, por residência: não vale com sexo, faixa ou notificação."""
+    return f.por_residencia and not (f.sexo or f.faixas)
+
+
+def suavizada_disponivel(f: cq.Filtro) -> bool:
+    """A suavização também precisa da população de toda a área: não vale com município escolhido."""
+    return incidencia_disponivel(f) and not f.municipios
+
+
 def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     """Todos os municípios da área (inclusive os sem casos), com casos e incidência."""
     dados = cq.por_municipio(f)
@@ -38,8 +85,249 @@ def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     pop = cq._q("SELECT cod6, avg(populacao) populacao, sum(populacao) pa FROM pop "
                 "WHERE ano BETWEEN ? AND ? GROUP BY 1", [f.ano_ini, f.ano_fim])
     t = t.merge(pop, on="cod6", how="left")
-    t["incidencia"] = t["casos"] * 1e5 / t["pa"]
+    # sem população: vazio, não infinito
+    t["incidencia"] = t["casos"] * 1e5 / t["pa"].where(t["pa"] > 0) if incidencia_disponivel(f) else None
+    t["incidencia_suavizada"] = taxa_suavizada(t["casos"], t["pa"]) if suavizada_disponivel(f) else None
     return t.drop(columns="pa").sort_values(["casos", "incidencia", "cod6"], ascending=[False, False, True])
+
+
+# ------------------------------------------------------------- canal endêmico
+
+
+def anos_epi_cobertos(anos_notificacao: list[int]) -> list[int]:
+    """Anos epidemiológicos Y com Y e Y+1 baixados (parte dos casos de Y chega em janeiro de Y+1)."""
+    ok = set(anos_notificacao)
+    return sorted(y for y in ok if y + 1 in ok)
+
+
+CANAL_ANOS = 7          # anos anteriores usados como histórico
+CANAL_MINIMO = 5        # menos anos válidos que isso: sem canal
+CANAL_EPIDEMICO = 1.5   # ano com total acima disso x mediana é epidêmico
+
+
+def anos_do_canal(totais: pd.DataFrame, ano_ref: int, cobertos: list[int] | pd.DataFrame) -> pd.DataFrame:
+    """Anos do histórico de cada série, marcando os epidêmicos; só séries com anos suficientes."""
+    cob = pd.DataFrame({"ano_epi": cobertos}) if isinstance(cobertos, list) else cobertos
+    grupos = [c for c in cob.columns if c != "ano_epi"]
+    ch = grupos or ["_g"]
+    cob = cob.assign(_g=0) if not grupos else cob
+    cand = cob[cob["ano_epi"] < ano_ref].sort_values([*ch, "ano_epi"]).groupby(ch).tail(CANAL_ANOS)
+    tot = totais.assign(_g=0) if not grupos else totais
+    cand = cand.merge(tot[[*ch, "ano_epi", "casos"]], on=[*ch, "ano_epi"], how="left")
+    cand["casos"] = cand["casos"].fillna(0)
+    med = cand.groupby(ch)["casos"].transform("median")  # uma vez, sobre os candidatos iniciais
+    cand["excluido"] = (med > 0) & (cand["casos"] > CANAL_EPIDEMICO * med)
+    validos = (~cand["excluido"]).groupby([cand[c] for c in ch]).transform("sum")
+    cand = cand[validos >= CANAL_MINIMO]
+    return cand[[*grupos, "ano_epi", "excluido"]].sort_values([*grupos, "ano_epi"]).reset_index(drop=True)
+
+
+def faixa_esperada(semana: pd.DataFrame, anos: pd.DataFrame,
+                   semanas: tuple[int, ...] = tuple(range(1, 54))) -> pd.DataFrame:
+    """Quartis (lineares) dos casos por semana nos anos usados de cada série; semana sem registro vale 0."""
+    grupos = [c for c in anos.columns if c not in ("ano_epi", "excluido")]
+    ch = grupos or ["_g"]
+    usados = anos.loc[~anos["excluido"], [*grupos, "ano_epi"]]
+    if usados.empty:  # sem histórico suficiente
+        return pd.DataFrame(columns=[*grupos, "sem_epi", "q1", "mediana", "q3"])
+    sem = semana.assign(_g=0) if not grupos else semana
+    usados = usados.assign(_g=0) if not grupos else usados
+    calc = sorted({min(w, 52) for w in semanas})  # a 53 usa a faixa da 52
+    base = usados.merge(pd.DataFrame({"sem_epi": calc}), how="cross")
+    base = base.merge(sem[[*ch, "ano_epi", "sem_epi", "casos"]], on=[*ch, "ano_epi", "sem_epi"], how="left")
+    base["casos"] = base["casos"].fillna(0)
+    q = base.groupby([*ch, "sem_epi"])["casos"].quantile([0.25, 0.5, 0.75], interpolation="linear").unstack()
+    q.columns = ["q1", "mediana", "q3"]
+    q = q.reset_index().rename(columns={"sem_epi": "_s"})
+    pedidas = pd.DataFrame({"sem_epi": list(semanas), "_s": [min(w, 52) for w in semanas]})
+    q = q.merge(pedidas, on="_s").drop(columns="_s")
+    return q[[*grupos, "sem_epi", "q1", "mediana", "q3"]].sort_values([*grupos, "sem_epi"]).reset_index(drop=True)
+
+
+def ufs_da_serie(f: cq.Filtro, area: tuple[str, ...]) -> tuple[str, ...]:
+    """UFs que a contagem da série cobre: as escolhidas, as dos municípios escolhidos ou a área."""
+    if f.ufs:
+        return f.ufs
+    if f.municipios:
+        return tuple(sorted({config.UFS[m[:2]] for m in f.municipios if m[:2] in config.UFS}))
+    return area
+
+
+def filtro_da_serie(f: cq.Filtro, area: tuple[str, ...]) -> cq.Filtro:
+    """Sem UF nem município, restringe à área cuja cobertura é conferida."""
+    return f if f.ufs or f.municipios else replace(f, ufs=area)
+
+
+def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, str | None]:
+    """(canal, motivo): faixa esperada por semana; sem ela, "sem_cobertura" (menos de 5 anos
+    anteriores baixados) ou "poucos_anos_validos" (menos de 5 depois de tirar os epidêmicos)."""
+    ano = f.ano_fim
+    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
+    candidatos = sorted(a for a in anos_epi_cobertos(baixados) if a < ano)[-CANAL_ANOS:]  # ano sem dado não vira zero
+    if len(candidatos) < CANAL_MINIMO:
+        return None, "sem_cobertura"
+    sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano))
+    tot = sem.groupby("ano_epi", as_index=False)["casos"].sum()
+    anos = anos_do_canal(tot, ano, candidatos)
+    faixa = faixa_esperada(sem, anos)
+    if faixa.empty:
+        return None, "poucos_anos_validos"
+    return {"ano": ano, "ano_coberto": ano in baixados,
+            "anos": [int(a) for a in anos.loc[~anos["excluido"], "ano_epi"]],
+            "excluidos": [int(a) for a in anos.loc[anos["excluido"], "ano_epi"]],
+            "semanas": registros(faixa)}, None
+
+
+# ------------------------------------------------------------- alerta por município
+def data_referencia(agravo: str) -> date | None:
+    """A mais antiga entre a data dos arquivos e a última notificação (a que existir)."""
+    if not cq.tem_dados(agravo):  # sem arquivo baixado não há semana de referência
+        return None
+    return min((d for d in (data_dos_arquivos(agravo), cq.ultima_notificacao(agravo)) if d), default=None)
+
+
+def semana_referencia(data: date) -> dict:
+    """Semana epidemiológica (domingo a sábado) que contém ``data`` menos 7 dias: já terminou no calendário."""
+    d = pd.Timestamp(data - timedelta(days=7))
+    ano, semana = semana_epidemiologica(pd.Series([d]))
+    inicio = (d - pd.Timedelta(days=(d.day_of_week + 1) % 7)).date()
+    return {"ano": int(ano.iloc[0]), "semana": int(semana.iloc[0]), "inicio": inicio, "fim": inicio + timedelta(days=6)}
+
+
+def janela_pendencias(s: dict) -> tuple[int, int]:
+    """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
+    return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])
+
+
+def semana_coberta(s: dict, data_ref: date, anos_notificacao: list[int]) -> bool:
+    """Todos os anos de notificação em que caem fichas da semana estão baixados."""
+    return set(range(s["inicio"].year, data_ref.year + 1)) <= set(anos_notificacao)
+
+
+def nivel_alerta(casos: pd.Series, q1: pd.Series, q3: pd.Series) -> pd.Series:
+    """"acima" (casos > q3), "abaixo" (casos < q1) ou "dentro" da faixa histórica."""
+    return pd.Series(np.select([casos > q3, casos < q1], ["acima", "abaixo"], "dentro"), index=casos.index)
+
+
+def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, pd.DataFrame]:
+    """(semana de referência, nível de cada município da área); ``alerta`` None quando falta histórico."""
+    colunas = ["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"]
+    vazio = (None, pd.DataFrame(columns=colunas))
+    data = data_referencia(f.agravo)
+    if data is None:
+        return vazio
+    s = semana_referencia(data)
+    ano, sem = s["ano"], s["semana"]
+    if not f.ano_ini <= ano <= f.ano_fim:
+        return vazio
+    base = cq.municipios_da_uf(list(area))
+    if f.municipios:
+        base = base[base["cod6"].isin(f.municipios)]
+    baixados = {uf: cq.anos_notificacao_cobertos(f.agravo, (uf,)) for uf in base["uf"].unique()}
+    por_uf = pd.DataFrame([(uf, a) for uf, b in baixados.items() for a in anos_epi_cobertos(b)],
+                          columns=["uf", "ano_epi"])
+    cobertos = base[["cod6", "uf"]].merge(por_uf, on="uf")[["cod6", "ano_epi"]]
+    cand = cobertos[cobertos["ano_epi"] < ano]
+    if cand.empty:
+        return vazio
+    # a consulta começa no menor candidato de todas as UFs: ano não consultado não pode virar zero
+    menor = int(cand.sort_values(["cod6", "ano_epi"]).groupby("cod6").tail(CANAL_ANOS)["ano_epi"].min())
+    fh = replace(f, ano_ini=menor, ano_fim=ano, contagem="provaveis")
+    semanas = (52, 53) if sem == 53 else (sem,)
+    hist = cq.semana_por_municipio(fh, semanas)
+    anos = anos_do_canal(cq.totais_por_municipio(fh), ano, cobertos)
+    faixa = faixa_esperada(hist, anos, semanas=(sem,))
+    if faixa.empty:
+        return vazio
+    atual = cq.semana_por_municipio(replace(f, ano_ini=s["inicio"].year, ano_fim=ano + 1, contagem="provaveis"), (sem,))
+    atual = atual[(atual["ano_epi"] == ano) & (atual["sem_epi"] == sem)][["cod6", "casos"]]
+    r = base[["cod6", "uf"]].merge(faixa[["cod6", "q1", "q3"]], on="cod6", how="left").merge(atual, on="cod6", how="left")
+    semana_ok = r["uf"].map({uf: semana_coberta(s, data, b) for uf, b in baixados.items()}).astype(bool)
+    # 0 só vale com a semana baixada; sem o arquivo, falta de dado não pode virar zero
+    r["casos"] = r["casos"].fillna(0).astype(int).astype(object).where(semana_ok, None)
+    ok = r["q3"].notna() & semana_ok
+    r["alerta_motivo"] = pd.Series(np.select([r["q3"].isna(), ~semana_ok], ["sem_historico", "semana_nao_baixada"], ""),
+                                   index=r.index).astype(object).where(lambda m: m != "", None)
+    r["alerta"] = pd.Series(np.where(ok, nivel_alerta(r["casos"].fillna(0), r["q1"], r["q3"]), None), index=r.index, dtype=object)
+    r["faixa_zero"] = ok & (r["q3"] == 0)
+    r = r.rename(columns={"casos": "casos_semana", "q3": "esperado_ate"})
+    return s, r[colunas].sort_values("cod6").reset_index(drop=True)
+
+
+# ------------------------------------------------------------- exige atenção
+_ORDEM_ESTADO = {"acima": 0, "dentro": 1, "abaixo": 1, "sem_historico": 2, "sem_dados_periodo": 3, "erro": 4}
+
+
+def _item_sem_nivel(a: str, estado: str, semana: dict | None = None, motivo: str | None = None) -> dict:
+    return {"agravo": a, "nome": cat.obter(a).nome, "semana": semana, "estado": estado, "motivo_historico": motivo,
+            "casos": None, "esperado_ate": None, "faixa_zero": False, "municipios_acima": [], "em_aberto_60": None}
+
+
+def atencao_item(a: str, ctx) -> dict:
+    """Nível da semana de referência do agravo ``a`` no recorte de ``ctx`` (sem ocultar contagens)."""
+    d = data_referencia(a)
+    if d is None:
+        return _item_sem_nivel(a, "sem_dados_periodo")
+    s = semana_referencia(d)
+    f = replace(ctx.filtro, agravo=a, ano_ini=s["ano"], ano_fim=s["ano"], contagem="provaveis")
+    if not semana_coberta(s, d, cq.anos_notificacao_cobertos(a, ufs_da_serie(f, ctx.area))):
+        return _item_sem_nivel(a, "sem_dados_periodo", s)
+    ini, fim = janela_pendencias(s)
+    disp = cache.memo(("classificacao", a, ini, fim), lambda: cq.classificacao_disponivel(a, ini, fim))  # lê o agravo inteiro
+    if disp is None:  # inventário coberto, mas nenhuma ficha nos anos: 0 casos seria falso
+        return _item_sem_nivel(a, "sem_dados_periodo", s)
+    pend = cq.em_aberto_60(replace(filtro_da_serie(f, ctx.area), ano_ini=ini, ano_fim=fim), d) if disp else None
+    canal, motivo = canal_endemico(f, ctx.area)
+    if canal is None:
+        return {**_item_sem_nivel(a, "sem_historico", s, motivo), "em_aberto_60": pend}
+    sem = cq.por_semana(replace(filtro_da_serie(f, ctx.area), ano_ini=s["inicio"].year, ano_fim=s["ano"] + 1))
+    casos = int(sem.loc[(sem["ano_epi"] == s["ano"]) & (sem["sem_epi"] == s["semana"]), "casos"].sum())
+    faixa = next(x for x in canal["semanas"] if x["sem_epi"] == s["semana"])
+    q1, q3 = faixa["q1"], faixa["q3"]
+    nomes = nomes_municipios()
+    al = alerta_municipios(f, ctx.area)[1]
+    al = al[al["alerta"] == "acima"].sort_values(["casos_semana", "cod6"], ascending=[False, True])
+    return {**_item_sem_nivel(a, str(nivel_alerta(pd.Series([casos]), pd.Series([q1]), pd.Series([q3])).iloc[0]), s),
+            "casos": casos, "esperado_ate": float(q3), "faixa_zero": bool(q3 == 0),
+            "municipios_acima": [{"cod6": r.cod6, "municipio": nomes.get(r.cod6, r.cod6),
+                                  "casos_semana": int(r.casos_semana), "esperado_ate": float(r.esperado_ate),
+                                  "faixa_zero": bool(r.faixa_zero)} for r in al.itertuples()],
+            "em_aberto_60": pend}
+
+
+def _sem_contagens(i: dict, restrito: bool) -> dict:
+    """D7: no site publicado, o nível fica e o número por município não (nem o do item, com município)."""
+    i = {**i, "municipios_acima": [{**m, "casos_semana": None, "esperado_ate": None}
+                                   for m in sorted(i["municipios_acima"], key=lambda m: m["cod6"])]}
+    if restrito:
+        i.update(casos=None, esperado_ate=None, em_aberto_60=None)
+    return i
+
+
+def atencao(ctx) -> dict:
+    """Agravos baixados com o nível da semana, os municípios acima do esperado e as pendências."""
+    agravos = [a for a in cq.agravos_disponiveis() if not (ctx.publico and a in cat.SO_LOCAL)]
+    recorte = replace(ctx.filtro, agravo="", ano_ini=0, ano_fim=0, contagem="")  # agravo, anos e contagem não valem
+    itens = []
+    for a in agravos:
+        try:
+            itens.append(cache.memo(("atencao_item", a, recorte, ctx.area), lambda a=a: atencao_item(a, ctx)))
+        except Exception:
+            log.exception("Falha ao calcular o que exige atenção em %s", a)
+            itens.append(_item_sem_nivel(a, "erro"))
+
+    def ordem(i):  # no site publicado, ordenar pelo excesso entregaria os números escondidos
+        excesso = i["casos"] - i["esperado_ate"] if i["estado"] == "acima" and not ctx.publico else 0
+        return _ORDEM_ESTADO[i["estado"]], -excesso, i["agravo"]
+    itens.sort(key=ordem)
+    if ctx.publico:
+        itens = [_sem_contagens(i, ctx.restrito) for i in itens]
+    # o cabeçalho segue os níveis mostrados; sem nenhum, a semana mais recente que houver
+    com_nivel = [i["semana"] for i in itens if i["semana"] and _ORDEM_ESTADO[i["estado"]] < 2]
+    semanas = com_nivel or [i["semana"] for i in itens if i["semana"]]
+    return {"semana": max(semanas, key=lambda s: (s["ano"], s["semana"]), default=None),
+            "contagens_ocultas": ctx.publico, "contagem": "nao_descartadas",
+            "contagem_texto": "notificações não descartadas", "itens": itens}
 
 
 def nomes_municipios() -> dict[str, str]:

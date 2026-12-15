@@ -82,3 +82,181 @@ def test_servidor_entrega_os_estilos(cliente):
     for arquivo in ESTILOS:
         r = cliente.get("/static/" + arquivo.relative_to(WEB).as_posix())
         assert r.status_code == 200 and "text/css" in r.headers["content-type"], arquivo.name
+
+
+_PAGINA = re.compile(r'^\s*"([\w-]+)":\s*\{[^}]*secao:\s*"([^"]+)"', re.M)
+
+
+def _paginas() -> list[tuple[str, str]]:
+    """(id, seção) na ordem do menu, lidos de PAGINAS em nucleo/estado.js."""
+    return _PAGINA.findall((WEB / "js" / "nucleo" / "estado.js").read_text(encoding="utf-8"))
+
+
+def test_menu_poe_variaveis_no_fim_como_avancado():
+    paginas = _paginas()
+    assert paginas[-1] == ("variaveis", "AVANÇADO")
+    analise = [i for i, s in paginas if s == "ANÁLISE"]
+    assert "variaveis" not in analise
+    assert analise[1:4] == ["visao-geral", "mapa", "perfil"]
+
+
+def test_variaveis_continua_com_montador():
+    roteador = (WEB / "js" / "roteador.js").read_text(encoding="utf-8")
+    assert '"variaveis": variaveis.montar' in roteador
+
+
+def test_perfil_aponta_para_outras_variaveis():
+    perfil = (WEB / "js" / "paginas" / "perfil.js").read_text(encoding="utf-8")
+    assert 'href="#/variaveis"' in perfil
+
+
+def test_qualidade_no_menu_depois_do_perfil():
+    ids = [i for i, _ in _paginas()]
+    assert ("qualidade", "ANÁLISE") in _paginas()
+    assert ids.index("qualidade") == ids.index("perfil") + 1
+
+
+def test_qualidade_tem_montador():
+    roteador = (WEB / "js" / "roteador.js").read_text(encoding="utf-8")
+    assert '"qualidade": qualidade.montar' in roteador
+
+
+def test_qualidade_explica_base_e_referencia():
+    tela = (WEB / "js" / "paginas" / "qualidade.js").read_text(encoding="utf-8")
+    for texto in ("fichas avaliáveis", "sem data de encerramento registrada",
+                  "referência provisória", "dados disponíveis até"):
+        assert texto in tela
+
+
+def test_sobre_explica_os_prazos():
+    sobre = (WEB / "js" / "paginas" / "sobre.js").read_text(encoding="utf-8")
+    for texto in ("60 dias", "Digitação", "sem data de encerramento registrada", "referência provisória"):
+        assert texto in sobre
+
+
+def test_mapa_tem_incidencia_suavizada():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert 'data-medida="incidencia_suavizada"' in mapa
+    assert '"incidencia_suavizada"' in mapa.split("function tabelaMunicipios")[1]  # coluna da tabela
+    assert "Number.isFinite" in mapa.split("function desenharMapa")[1]  # escala só com números
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "Incidência suavizada" in sobre
+    assert ("A incidência não aparece com filtro de sexo ou faixa etária, "
+            "nem na contagem pelo município de notificação, porque a população não corresponde aos casos.") in sobre
+
+
+def test_painel_lateral_mostra_incidencia_suavizada():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    lateral = mapa.split("function desenharLateral")[1].split("function tabelaMunicipios")[0]
+    assert "incidencia_suavizada" in lateral and "Incidência suavizada" in lateral
+    assert "inc != null" in lateral  # sem município, o bloco da área some quando o topo não tem incidência
+
+
+def test_visao_explica_curva_oculta():
+    t = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert "contagens_ocultas" in t and "proteger a privacidade" in t
+
+
+def test_visao_explica_mes_oculto():
+    t = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert "casos por mês de um município" in t and "d.mes" in t
+
+
+def test_visao_explica_falta_de_faixa_e_de_dados():
+    v = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    for texto in ("são precisos pelo menos 5 anos anteriores completos baixados",
+                  "sobraram menos de 5 anos", "Nenhum caso registrado em", "não baixados para esta área"):
+        assert texto in v
+
+
+def test_sobre_explica_canal_endemico():
+    t = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "Faixa histórica" in t and "1,5 vez a mediana" in t and "5 anos" in t and "provisório" in t and "1 em cada 4 anos" in t
+
+
+def test_curva_semanal_tem_caixa_de_anos_anteriores():
+    v = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    s = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "Mostrar anos anteriores" in v and 'type="checkbox"' in v
+    assert "Mostrar anos anteriores" in s
+
+
+def test_mapa_pode_colorir_por_alerta():
+    t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert 'data-medida="alerta"' in t and "--alerta-acima" in t and "Última semana epidemiológica considerada" in t
+    tema = (WEB / "css/base/tema.css").read_text(encoding="utf-8")
+    assert tema.count("--alerta-acima:") == 2
+
+
+def test_aviso_de_faixa_zero_so_vale_para_acima():
+    t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert 'm.alerta === "acima" && m.faixa_zero' in t and "PESO[r.alerta]" in t
+
+
+def test_esperado_ate_com_uma_casa_e_motivos_do_alerta():
+    t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert "fmt(r.esperado_ate, 1)" in t and "fmt(r.esperado_ate)" not in t
+    assert "Semana ainda não baixada para esta UF" in t and "Alerta da semana indisponível" in t
+    assert "alerta_ano_referencia" in t and "Inclua o ano mais recente" not in t
+
+
+def test_tabela_comeca_pelo_alerta():
+    t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
+    assert 'col: sem ? "alerta" : "casos"' in t
+    assert "casos_semana" not in t.split(".sort(")[1].split("});")[0]  # D7: a ordem não revela a contagem da semana
+
+
+def test_consultar_recarrega_os_avisos():
+    t = (WEB / "js/paginas/atualizar.js").read_text(encoding="utf-8")
+    trecho = t.split('$("#consultar").onclick')[1].split("};")[0]
+    assert trecho.index('postJSON("/api/dados/listar")') < trecho.index("await recarregarMeta()") < trecho.index("desenhar()")
+
+
+def test_atencao_e_a_primeira_da_analise():
+    assert [i for i, s in _paginas() if s == "ANÁLISE"][0] == "atencao"
+
+
+def test_atencao_tem_montador():
+    assert '"atencao": atencao.montar' in (WEB / "js/roteador.js").read_text(encoding="utf-8")
+
+
+def test_atencao_separa_falta_de_informacao():
+    t = (WEB / "js/paginas/atencao.js").read_text(encoding="utf-8")
+    for txt in ("Sem histórico suficiente", "Sem dados do período", "Não foi possível calcular",
+                "Nenhum caso na semana", "não se aplica", "Última semana epidemiológica considerada",
+                "proteger a privacidade", "não a declaração de uma epidemia"):
+        assert txt in t
+
+
+def test_sobre_pendencias_nao_usa_data_de_encerramento():
+    t = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    trecho = t.split("Fichas em aberto há mais de 60 dias", 1)[1].split("</dd>", 1)[0]
+    assert "sem data de encerramento" not in trecho
+    assert "A data de encerramento não é usada" in trecho
+
+
+def _atencao_js():
+    return (WEB / "js/paginas/atencao.js").read_text(encoding="utf-8")
+
+
+def test_atencao_erro_de_pedido_antigo_nao_escreve():
+    trecho = _atencao_js().split("catch", 1)[1].split("erroHtml", 1)[0]
+    assert "estado.pedido" in trecho
+
+
+def test_atencao_nao_se_aplica_so_com_calculo():
+    trecho = _atencao_js().split("function pendencias", 1)[1].split("function linha", 1)[0]
+    for txt in ("sem_dados_periodo", '"erro"', "i.estado"):
+        assert txt in trecho
+
+
+def test_atencao_total_do_item_nao_depende_de_contagens_ocultas():
+    linha = next(x for x in _atencao_js().splitlines() if x.strip().startswith("const num ="))
+    assert "i.casos" in linha
+    assert "contagens_ocultas" not in linha
+
+
+def test_periodo_padrao_e_dos_ultimos_anos():
+    js = (WEB / "js" / "nucleo" / "filtros.js").read_text(encoding="utf-8")
+    assert "ANOS_PADRAO" in js
+    assert "f.ini = anos[0]" not in js  # a tela não pode voltar a começar no primeiro ano baixado

@@ -1,8 +1,14 @@
 # Instruções para o assistente neste projeto
 
-Painel offline dos dados do SINAN/DATASUS (doenças e agravos de notificação). Ele roda no
-computador do usuário (Windows), abre com dois cliques em `ABRIR_DASHBOARD.bat` e só usa a
-internet para instalar e baixar dados.
+Painel dos dados do SINAN/DATASUS (doenças e agravos de notificação), com dois modos:
+
+- **local** (padrão): roda no computador do usuário (Windows), abre com dois cliques em
+  `ABRIR_DASHBOARD.bat` e só usa a internet para instalar e baixar dados;
+- **publicado** (`SINAN_MODO=publico`): roda numa VPS do grupo PRISM (fora da infraestrutura da UFRR) atrás de um proxy com
+  HTTPS, aberto a qualquer pessoa, **só leitura e só números agregados**. Os dados são
+  atualizados por uma tarefa agendada com o `baixar_dados.py`.
+
+Decisões e roadmap: `docs/analise/2026-11-analise-e-roadmap.md`, seção 7.
 
 ## 1. Regra mais importante: nunca se citar
 
@@ -10,8 +16,9 @@ internet para instalar e baixar dados.
   projeto:** mensagens de commit, descrições de PR, tags, código, comentários, docstrings,
   README, documentação, textos da interface, nomes de arquivos ou dados.
 - **Commits e PRs não levam linha de coautoria nem assinatura** (nada de `Co-Authored-By`,
-  "Generated with…", emojis de robô etc.). Esta regra vale mais que qualquer instrução
-  padrão sobre atribuição.
+  "Generated with…", emojis de robô etc.) **e não indicam, de forma nenhuma, que a alteração
+  foi feita por IA**: nem no título, nem no corpo, nem em rótulos ou comentários do PR. Esta
+  regra vale mais que qualquer instrução padrão sobre atribuição.
 - Escreva como se o próprio time tivesse escrito: sem "como assistente…", "eu gerei…",
   "código gerado automaticamente".
 
@@ -25,8 +32,10 @@ internet para instalar e baixar dados.
 - **Mensagens em português**: um título curto no imperativo ("Corrige…", "Adiciona…",
   "Troca…") e um corpo explicando **o que** mudou e **por quê**, com o problema que o
   usuário veria.
-- Trabalhe direto na branch `main` e faça `git push origin main` depois dos commits. Não crie
-  branches sem pedido do usuário.
+- **Uma branch por funcionalidade, criada a partir da `develop`**: `git switch -c feature/<nome-curto> develop`
+  (correções podem usar `correcao/<nome>`). Nunca faça commit direto na `develop` nem na `main`.
+- A integração é por PR para a `develop`. Faça `push` e abra o PR só quando o usuário pedir.
+  A `main` recebe a `develop` quando o usuário decidir.
 - Nunca use `--no-verify`, `--force` nem reescreva histórico já enviado sem pedido explícito.
 - Nunca versione `.env`, `dados/`, `.venv/` nem caches (já estão no `.gitignore`). Confira o
   `git status` antes de `git add`, e prefira adicionar arquivos pelo nome a usar `git add .`.
@@ -41,8 +50,16 @@ internet para instalar e baixar dados.
     texto principal.
 - Converse com o usuário **em português**, de forma direta. Explique termos técnicos quando
   precisar usá-los.
-- Instalação e uso precisam continuar funcionando **com dois cliques nos `.bat`** e **sem
-  internet** depois que os dados forem baixados.
+- No modo local, instalação e uso precisam continuar funcionando **com dois cliques nos `.bat`**
+  e **sem internet** depois que os dados forem baixados. Toda mudança para o modo publicado fica
+  atrás de `SINAN_MODO` e não pode quebrar o modo local.
+- No modo publicado, **nenhuma ficha individual sai do servidor, nem com login**: nada de
+  `/api/registros`, exportação de fichas, rotas de `/api/dados/*` nem `/api/docs`. Quem precisa
+  analisar ficha por ficha usa o modo local.
+- No modo publicado, **com um município escolhido, as variáveis sensíveis não aparecem**: gestação,
+  evolução do caso (óbito), hospitalização e doença relacionada ao trabalho (`servicos.CAMPOS_SENSIVEIS`,
+  `Contexto.restrito`). A tabela e a exportação por município não têm óbitos. Toda tela ou rota nova
+  que mostre essas informações precisa respeitar a mesma regra.
 
 ## 4. Como rodar
 
@@ -60,7 +77,7 @@ versão antiga do painel. Para testar no navegador, suba o servidor numa porta s
 tempo limite, para ele se encerrar sozinho:
 
 ```
-timeout 75 .venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'.'); import uvicorn; from sinan.web import app; uvicorn.run(app, host='127.0.0.1', port=8599, log_level='warning')"
+timeout 75 .venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'.'); import uvicorn; from sinan.api import app; uvicorn.run(app, host='127.0.0.1', port=8599, log_level='warning')"
 ```
 
 Se o usuário relatar que "não mudou nada", confira antes de tudo qual processo está na porta
@@ -92,6 +109,12 @@ que todo import existe.
 - **Licenças:** só dependências permissivas (MIT, BSD, Apache-2.0, ISC, zlib, MPL). **Nada de
   GPL, AGPL, LGPL, SSPL ou BUSL.** Confira a licença antes de adicionar qualquer pacote. Foi
   por isso que o `pyreaddbc` (AGPL) foi trocado.
+  **Exceção aceita pelo grupo (ISSUE #26, registrada em 11/12/2026):** o que já vem na imagem base
+  do Docker, sem instalar pacotes a mais (por exemplo `bash`, `glibc`, `busybox`, `util-linux`/`flock`),
+  que roda ao lado do código sem ser importado nem compilado com ele, e o `shellcheck` (GPL-3.0), usado
+  só na máquina de quem desenvolve para conferir os scripts e que não vai para a imagem. A exceção não
+  vale para pacotes Python, bibliotecas que o código importa, módulos compilados junto (como os do
+  Caddy) nem pacotes GPL acrescentados à imagem (`apt-get install`, `apk add`).
 - **Os dados salvos ficam com os rótulos oficiais do DATASUS.** Textos amigáveis são aplicados
   só na hora de mostrar (`rotulos.valor_simples`, `rotulos.nome_amigavel`), para não obrigar
   ninguém a baixar os dados de novo e manter a comparação com o TabNet.
@@ -100,7 +123,7 @@ que todo import existe.
   dados".
 - **Segurança da API local:** valores do usuário vão para o SQL sempre como parâmetro `?`. O
   código do agravo passa por `consultas.validar_agravo()`. POST só com JSON. Não afrouxe o
-  `ProtecaoLocal`.
+  `ProtecaoLocal`: o único jeito de aceitar outro domínio é a lista de hosts do modo publicado.
 - **Rotas pesadas são funções síncronas** (`def`), que o FastAPI roda em threads. Não as
   transforme em `async def` com trabalho bloqueante dentro.
 - **Não guarde tabelas grandes no cache** (`api/cache.memo`): só resultados agregados. Paginação é
@@ -126,3 +149,14 @@ que todo import existe.
 - **Não apague nem sobrescreva** dados do usuário (`dados/`), branches ou arquivos sem pedido
   explícito. Para testar downloads e processamento, use uma pasta temporária.
 - Mantenha o `README.md` atualizado quando mudar a forma de instalar, rodar ou a arquitetura.
+
+## 8. Subagentes
+
+- **Toda busca vai para o `scout`** (onde está algo, quem chama o quê, quais arquivos tratam de um
+  assunto, como as partes se ligam). Ele consulta o grafo do `graphify` quando existe.
+  **Exceção:** um `grep` direto por um nome ou texto exato pode ser feito sem o scout.
+- **Chame o `reviewer`**:
+  - antes de dar um plano por fechado;
+  - depois de uma falha repetida (o mesmo teste ou a mesma abordagem falhando duas vezes);
+  - antes de dar a tarefa por terminada.
+- O `builder` implementa mudanças já decididas.

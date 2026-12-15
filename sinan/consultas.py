@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 
 import duckdb
 import pandas as pd
 
+from . import agravos as cat
+from . import processar
 from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, PASTA_PARQUET
 
 _local = threading.local()
@@ -62,14 +65,20 @@ def validar_agravo(agravo: str) -> str:
     return agravo
 
 
+def _arquivos(agravo: str) -> str:
+    """Padrão dos Parquet do agravo: só <AG>_<ano>.parquet, para que uma cópia na pasta não duplique as fichas."""
+    return f"{agravo}_[0-9][0-9][0-9][0-9].parquet"
+
+
 def agravos_disponiveis() -> list[str]:
     if not PASTA_PARQUET.exists():
         return []
-    return sorted(p.name for p in PASTA_PARQUET.iterdir() if p.is_dir() and any(p.glob("*.parquet")))
+    return sorted(p.name for p in PASTA_PARQUET.iterdir() if p.is_dir() and any(p.glob(_arquivos(p.name))))
 
 
 def tem_dados(agravo: str) -> bool:
-    return any((PASTA_PARQUET / validar_agravo(agravo)).glob("*.parquet"))
+    agravo = validar_agravo(agravo)
+    return any((PASTA_PARQUET / agravo).glob(_arquivos(agravo)))
 
 
 def _fonte(agravo: str, posicao: bool = False) -> str:
@@ -79,7 +88,7 @@ def _fonte(agravo: str, posicao: bool = False) -> str:
     if not tem_dados(agravo):
         raise AgravoInvalido(f"Não há dados baixados de {agravo}. Use a tela \"Baixar dados\".")
     extra = ", filename=true, file_row_number=true" if posicao else ""
-    return f"read_parquet({_sql_texto((PASTA_PARQUET / agravo).as_posix() + '/*.parquet')}, union_by_name=true{extra})"
+    return f"read_parquet({_sql_texto((PASTA_PARQUET / agravo / _arquivos(agravo)).as_posix())}, union_by_name=true{extra})"
 
 
 def colunas(agravo: str) -> list[str]:
@@ -136,6 +145,17 @@ def anos(agravo: str) -> list[int]:
     return [int(a) for a in df["ano"]]
 
 
+def anos_notificacao_cobertos(agravo: str, ufs: tuple[str, ...]) -> list[int]:
+    """Anos de notificação do inventário que têm todas as ``ufs`` (ou ``BR``), em ordem crescente."""
+    cobertos = set()
+    for item in processar.ler_inventario().values():
+        presentes = set(item.get("ufs", []))
+        # sem ufs pedidas, só o Brasil inteiro conta (subconjunto vazio cobriria tudo)
+        if item.get("agravo") == agravo and ("BR" in presentes or (ufs and set(ufs) <= presentes)):
+            cobertos.add(int(item["ano"]))
+    return sorted(cobertos)
+
+
 def ufs_presentes(agravo: str) -> list[str]:
     df = _q(f"""SELECT uf, count(*) n FROM (SELECT uf_res uf FROM {_fonte(agravo)}
                 UNION ALL SELECT uf_not FROM {_fonte(agravo)}) WHERE uf IS NOT NULL
@@ -179,11 +199,128 @@ def indicadores(f: Filtro) -> dict:
     return df.iloc[0].to_dict()
 
 
+# (id, campos originais obrigatórios, coluna inicial, coluna final, limite em dias)
+PRAZOS = (("notificacao", ("DT_SIN_PRI", "DT_NOTIFIC"), "data_sintomas", "data_notificacao", 7),
+          ("digitacao", ("DT_NOTIFIC", "DT_DIGITA"), "data_notificacao", "DT_DIGITA", 7),
+          ("investigacao", ("DT_NOTIFIC", "DT_INVEST"), "data_notificacao", "DT_INVEST", 2),
+          ("encerramento", ("DT_NOTIFIC", "DT_ENCERRA"), "data_notificacao", "DT_ENCERRA", 60))
+
+
+def _data_sql(coluna: str) -> str:
+    """Expressão SQL que vira DATE ou NULL (coluna de texto ``DT_*``; só nomes de constantes)."""
+    d = (f"coalesce(try_cast({coluna} AS DATE), "
+         f"try_strptime(trim(CAST({coluna} AS VARCHAR)), ['%Y%m%d', '%d/%m/%Y'])::DATE)")
+    # mesma faixa das datas derivadas (processar._datas): fora dela vale como ilegível
+    return f"(CASE WHEN {d} BETWEEN DATE '1900-01-01' AND current_date + 1 THEN {d} END)"
+
+
+def anos_sem_coluna(agravo: str, coluna: str) -> list[int]:
+    """Anos cujo arquivo Parquet não tem a coluna (lê só o esquema)."""
+    import pyarrow.parquet as pq
+    agravo = validar_agravo(agravo)
+    pasta = PASTA_PARQUET / agravo
+    # só o nome exato <AG>_<ano>: uma cópia (DENG_backup_2026) sem a coluna tiraria o ano todo da conta
+    anos = {a: a.stem.removeprefix(f"{agravo}_") for a in pasta.glob(f"{agravo}_*.parquet")}
+    return sorted(int(n) for a, n in anos.items() if n.isdigit() and coluna not in pq.read_schema(a).names)
+
+
+def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
+    """Notificações dentro do prazo, entre as fichas com as duas datas válidas (ver docs: Sobre os dados)."""
+    f_todos = Filtro(**{**f.__dict__, "contagem": "todas"})
+    w, p = f_todos.where()
+    fonte = _fonte(f.agravo)
+    existentes = set(colunas(f.agravo))
+    referencia = data_arquivos or conexao().execute(f"SELECT max(data_notificacao) FROM {fonte}").fetchone()[0]
+    cols, params, disponiveis = ["count(*)"], [], []
+    for id_, campos, ini, fim, limite in PRAZOS:
+        if not set(campos) <= existentes:
+            continue
+        dias = f"date_diff('day', {_data_sql(ini) if ini.startswith('DT_') else ini}, " \
+               f"{_data_sql(fim) if fim.startswith('DT_') else fim})"
+        cols += [f"count(*) FILTER (WHERE {dias} >= 0)", f"count(*) FILTER (WHERE {dias} BETWEEN 0 AND {limite})"]
+        disponiveis.append(id_)
+        if id_ == "encerramento":
+            sem = ("NULLIF(trim(CAST(DT_ENCERRA AS VARCHAR)), '') IS NULL "
+                   "AND date_diff('day', data_notificacao, ?) > 60")
+            params.append(referencia)
+            sem_anos = anos_sem_coluna(f.agravo, "DT_ENCERRA")
+            if sem_anos:
+                sem += f" AND ano NOT IN ({','.join('?' * len(sem_anos))})"
+                params += sem_anos
+            cols.append(f"count(*) FILTER (WHERE {sem})")
+    linha = conexao().execute(f"SELECT {', '.join(cols)} FROM {fonte} WHERE {w}", params + p).fetchone()
+    prazos, k = [], 1
+    for id_, _, _, _, limite in PRAZOS:
+        if id_ not in disponiveis:
+            prazos.append({"id": id_, "limite": limite, "disponivel": False})
+            continue
+        base, no_prazo = linha[k], linha[k + 1]
+        k += 2
+        sem_enc = 0
+        if id_ == "encerramento":
+            sem_enc, k = linha[k], k + 1
+            base += sem_enc  # sem data de encerramento há mais de 60 dias: fora do prazo
+        prazos.append({"id": id_, "limite": limite, "disponivel": True, "base": base, "no_prazo": no_prazo,
+                       "pct": round(100 * no_prazo / base, 1) if base else None, "sem_encerramento": sem_enc})
+    return {"notificacoes": linha[0], "referencia": referencia, "prazos": prazos}
+
+
+def _fora_sem_classificacao(agravo: str) -> tuple[str, list]:
+    """Condição que tira os anos cujo arquivo não tem a coluna CLASSI_FIN ("1=1" se não houver)."""
+    sem = anos_sem_coluna(agravo, "CLASSI_FIN")
+    return (f"ano NOT IN ({','.join('?' * len(sem))})", sem) if sem else ("1=1", [])
+
+
+def classificacao_disponivel(agravo: str, ano_ini: int, ano_fim: int) -> bool | None:
+    """``None`` sem fichas nos anos; ``False`` se o agravo não tem classificação (todos os casos contam,
+    nenhum ano da janela com fichas tem CLASSI_FIN ou nenhuma ficha de ano com ela saiu de "Notificado");
+    senão ``True``. Olha todos os anos baixados do agravo. Sem filtro de área."""
+    fora, p = _fora_sem_classificacao(agravo)
+    total, com_coluna, classificadas = conexao().execute(
+        f"SELECT count(*) FILTER (WHERE ano BETWEEN ? AND ?), "
+        f"count(*) FILTER (WHERE ano BETWEEN ? AND ? AND {fora}), "
+        f"count(*) FILTER (WHERE situacao <> 'Notificado' AND {fora}) FROM {_fonte(agravo)}",
+        [ano_ini, ano_fim, ano_ini, ano_fim, *p, *p]).fetchone()
+    if not total:
+        return None
+    return bool(com_coluna) and bool(classificadas) and not cat.obter(agravo).todos_casos
+
+
+def em_aberto_60(f: Filtro, referencia: date) -> int:
+    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
+    Nos anos com CLASSI_FIN, "Notificado" é um lote ainda sem nenhuma classificação, isto é, em aberto."""
+    w, p = replace(f, contagem="todas").where()
+    fora, pf = _fora_sem_classificacao(f.agravo)
+    return conexao().execute(
+        f"SELECT count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Notificado') "
+        f"AND date_diff('day', data_notificacao, ?) > 60) "
+        f"FROM {_fonte(f.agravo)} WHERE {w} AND {fora}", [referencia] + p + pf).fetchone()[0]
+
+
 def por_semana(f: Filtro) -> pd.DataFrame:
     w, p = f.where()
     return _q(f"""SELECT ano_epi, sem_epi, count(*) casos FROM {_fonte(f.agravo)}
                   WHERE {w} AND ano_epi BETWEEN ? AND ? GROUP BY 1, 2 ORDER BY 1, 2""",
               p + [f.ano_ini, f.ano_fim])
+
+
+def semana_por_municipio(f: Filtro, semanas: tuple[int, ...]) -> pd.DataFrame:
+    """Casos por município, ano e semana epidemiológica; quem chama escolhe a linha (sem filtro de ``ano_epi``)."""
+    w, p = f.where()
+    return _q(f"""SELECT {f.col_mun} cod6, ano_epi, sem_epi, count(*) casos FROM {_fonte(f.agravo)}
+                  WHERE {w} AND {f.col_mun} IS NOT NULL AND sem_epi IN ({','.join('?' * len(semanas))})
+                  GROUP BY 1, 2, 3 ORDER BY 1, 2, 3""", p + list(semanas))
+
+
+def totais_por_municipio(f: Filtro) -> pd.DataFrame:
+    """Casos por município e ano epidemiológico (totais anuais)."""
+    w, p = f.where()
+    return _q(f"""SELECT {f.col_mun} cod6, ano_epi, count(*) casos FROM {_fonte(f.agravo)}
+                  WHERE {w} AND {f.col_mun} IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2""", p)
+
+
+def ultima_notificacao(agravo: str) -> date | None:
+    return conexao().execute(f"SELECT max(data_notificacao) FROM {_fonte(agravo)}").fetchone()[0]
 
 
 def por_mes(f: Filtro) -> pd.DataFrame:

@@ -10,14 +10,17 @@ import { htmlCabecalho, htmlRodape, ligarExportar } from "./componentes/cabecalh
 import { htmlFiltros, ligarFiltros } from "./componentes/filtros.js";
 import { limparGraficos } from "./componentes/graficos.js";
 import { estado, PAGINAS } from "./nucleo/estado.js";
+import { agravoAtual } from "./nucleo/filtros.js";
 import { ico } from "./nucleo/icones.js";
 import { nomeMarca } from "./nucleo/meta.js";
-import { paginaAtual } from "./nucleo/navegacao.js";
+import { oculta, paginaAtual } from "./nucleo/navegacao.js";
 import { $ } from "./nucleo/util.js";
 import * as atualizar from "./paginas/atualizar.js";
 import * as dados from "./paginas/dados.js";
 import * as mapa from "./paginas/mapa.js";
 import * as perfil from "./paginas/perfil.js";
+import * as atencao from "./paginas/atencao.js";
+import * as qualidade from "./paginas/qualidade.js";
 import * as sobre from "./paginas/sobre.js";
 import * as variaveis from "./paginas/variaveis.js";
 import * as visao from "./paginas/visao.js";
@@ -26,6 +29,8 @@ const MONTADORES = {
   "visao-geral": visao.montar,
   "mapa": mapa.montar,
   "perfil": perfil.montar,
+  "atencao": atencao.montar,
+  "qualidade": qualidade.montar,
   "variaveis": variaveis.montar,
   "dados": dados.montar,
   "atualizar": atualizar.montar,
@@ -39,6 +44,7 @@ export function montarMenu() {
   const atual = paginaAtual();
   let html = "", secao = "";
   for (const [id, p] of Object.entries(PAGINAS)) {
+    if (oculta(id)) continue;
     if (p.secao !== secao) {
       if (secao) html += '<div class="nav-sep"></div>';
       secao = p.secao;
@@ -56,13 +62,17 @@ export async function render() {
   montarMenu();
   $("#sidebar").classList.remove("aberta");
   document.title = `${PAGINAS[id].menu} · ${nomeMarca()}`;
+  $(".fonte").textContent = `Fonte: ${agravoAtual()?.fonte || "SINAN / DATASUS"}`;
   const raiz = $("#pagina");
   const p = PAGINAS[id];
 
   if (p.filtros && !estado.meta.agravos.length) {
-    raiz.innerHTML = htmlCabecalho(id, false) + `<section class="card vazio">${ico("nuvem")}<h2>Ainda não há dados no computador</h2>
+    raiz.innerHTML = htmlCabecalho(id, false) + (estado.meta.publico
+      ? `<section class="card vazio">${ico("nuvem")}<h2>Os dados ainda não foram carregados</h2>
+      <p>O painel é atualizado toda semana. Volte mais tarde.</p></section>`
+      : `<section class="card vazio">${ico("nuvem")}<h2>Ainda não há dados no computador</h2>
       <p>Baixe os dados do SINAN uma vez (precisa de internet). Depois o painel funciona offline.</p>
-      <button class="btn btn-prim" onclick="location.hash='#/atualizar'">${ico("atualizar")}Ir para Atualizar dados</button></section>`;
+      <button class="btn btn-prim" onclick="location.hash='#/atualizar'">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
     return;
   }
   raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas() : "");

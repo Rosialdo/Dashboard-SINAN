@@ -3,7 +3,7 @@
 import { barrasHtml } from "../componentes/barras.js";
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
 import { definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
-import { mostrarKpis } from "../componentes/kpis.js";
+import { mostrarKpis, PRIVADO } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { agravoAtual, query, termo } from "../nucleo/filtros.js";
@@ -30,14 +30,17 @@ export async function montar(raiz, pedido) {
       ${quadro("evolucao", "Evolução", t)}
       ${quadro("criterio", "Critério de confirmação", t)}
       ${quadro("hospitalizado", "Hospitalização", t, 160)}
-    </div>`);
+    </div>
+    <p class="card-sub">Procura outro campo da ficha de notificação? Veja em <a href="#/variaveis">Outras variáveis</a>.</p>`);
   let d;
   try { d = await api(`/api/perfil?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
   if (pedido !== estado.pedido) return;
   mostrarKpis(d.indicadores);
   for (const k of QUADROS) {
     const el = $(`#b-${k}`);
-    if (el) el.innerHTML = d[k].length ? barrasHtml(d[k]) : `<p class="card-sub">Sem informação.</p>`;
+    if (!el) continue;
+    if (d[k] === null) el.innerHTML = `<p class="card-sub">${PRIVADO}</p>`; // site publicado, recorte por município
+    else el.innerHTML = d[k].length ? barrasHtml(d[k]) : `<p class="card-sub">Sem informação.</p>`;
   }
   const desenhar = () => piramide(d.piramide);
   desenhar();

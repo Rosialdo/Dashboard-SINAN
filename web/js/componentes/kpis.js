@@ -4,6 +4,8 @@ import { agravoAtual, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
 
+export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
+
 /** Um quadro. ``ajuda`` aparece no ícone "i". */
 export function kpi(rotulo, valor, ajuda, sub = "", pilula = "") {
   return `<div class="card kpi"><div class="kpi-rotulo">${rotulo}
@@ -15,13 +17,14 @@ export function kpi(rotulo, valor, ajuda, sub = "", pilula = "") {
 export function htmlKpis(ind) {
   const ag = agravoAtual();
   const t = termo();
+  const privado = ind.obitos === null; // site publicado com município escolhido
   const pct = ind.notificacoes ? 100 * ind.confirmados / ind.notificacoes : null;
   const conf = ag.todos_casos
     ? kpi("Casos", fmt(ind.confirmados), "Para este agravo toda notificação é um caso.")
     : kpi("Confirmados", fmt(ind.confirmados), "Notificações com classificação final confirmada.", "",
           pct !== null ? `${fmt(pct, 1)}% das notificações` : "");
   const inc = ind.incidencia === null
-    ? kpi("Incidência", "–", "Não é calculada quando há filtro de sexo ou faixa etária (não há população por esses grupos).")
+    ? kpi("Incidência", "–", "Não é calculada com filtro de sexo ou faixa etária, nem na contagem pelo município de notificação, porque a população não corresponde aos casos.")
     : kpi("Incidência", fmt(ind.incidencia, 1), `${cap(t)} por 100 mil habitantes${ind.n_anos > 1 ? " por ano (média do período)" : ""}. População: IBGE.`,
           ind.n_anos > 1 ? "por 100 mil hab./ano" : "por 100 mil hab.");
   const hosp = ind.hosp_informado
@@ -32,8 +35,10 @@ export function htmlKpis(ind) {
   return `<section class="kpis" aria-label="Indicadores">
     ${kpi("Notificações", fmt(ind.notificacoes), "Total de fichas notificadas no período e área, qualquer que seja a classificação.")}
     ${conf}${inc}
-    ${kpi("Óbitos", fmt(ind.obitos), "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas).")}
-    ${kpi("Letalidade", ind.letalidade === null ? "–" : `${fmt(ind.letalidade, 2)}%`, "Óbitos pelo agravo ÷ casos confirmados × 100.")}
+    ${kpi("Óbitos", fmt(ind.obitos), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas).",
+          privado ? "não mostrado por município" : "")}
+    ${kpi("Letalidade", ind.letalidade === null ? "–" : `${fmt(ind.letalidade, 2)}%`, privado ? PRIVADO : "Óbitos pelo agravo ÷ casos confirmados × 100.",
+          privado ? "não mostrado por município" : "")}
     ${hosp}
   </section>`;
 }
