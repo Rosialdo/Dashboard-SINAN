@@ -1006,7 +1006,7 @@ N10 (acessibilidade por teclado) sai da Fase 0 e abre a Fase 2.
 | 5 | Quem atualiza e quando | Cron semanal (segunda de madrugada). | decidido |
 | 6 | Usuários simultâneos | Um processo do Uvicorn. | decidido |
 | 7 | Régua de impacto e esforço | Aceita; N11 sobe para a Fase 1. | decidido |
-| 8 | Agravos e UFs principais | Dengue, chikungunya e zika de Roraima (padrão do `baixar_dados.py`). | aguarda a vigilância |
+| 8 | Agravos e UFs principais | Dengue, chikungunya e zika de Roraima (padrão do `baixar_dados.py`). | aguarda a vigilância; material em `docs/analise/2026-12-agravos-e-ufs-principais.md`; servidor com 9 anos para o canal |
 | 9 | Impressão e PDF | Sim para N22; N27 continua adiada. | decidido |
 | 10 | Uso no celular | Real, mas basta "não quebrar": parte de celular de N16 e parte de filtros de N15. | decidido |
 | 11 | Diagrama de controle / N14 | Canal endêmico por quartis (mediana, 1º e 3º quartis de 5 a 7 anos, sem os anos epidêmicos). N14 descartada; em seu lugar, link para o InfoDengue do município. | **método aguarda a vigilância local**; D1–D6 implementados (PRs #66, #67, #69 e a correção de D6); material para a validação em `docs/analise/2026-12-validacao-canal-endemico.md` |
@@ -1109,7 +1109,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 |---|---|---|---|
 | 5 | Confirmar com o CEP da UFRR o enquadramento na Resolução CNS 510/2016 | divulgação do estudo | §7.5 |
 | 6 | Vigilância local: método do canal endêmico (método provisório e decisões D1–D6 na [#30](https://github.com/Rosialdo/Dashboard-SINAN/issues/30#issuecomment-7119437797); D1–D6 implementados (PRs #66, #67, #69 e a correção de D6); aguarda a validação, com o material em `docs/analise/2026-12-validacao-canal-endemico.md`) | N12, N13 | §7.2, ponto 11 |
-| 7 | Vigilância local: agravos e UFs principais | atualização agendada, N12, N13 | §7.2, ponto 8 |
+| 7 | Vigilância local: agravos e UFs principais (material em `docs/analise/2026-12-agravos-e-ufs-principais.md`) | atualização agendada, N12, N13 | §7.2, ponto 8 |
 | 8 | Se o servidor estiver em nome de empresa de algum autor, consultar sobre o Marco Civil | guarda de logs | §7.5 |
 
 **P2 — Fase 1**
