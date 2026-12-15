@@ -67,6 +67,10 @@ def main(ano: int = ANO) -> None:
     servicos.CANAL_EPIDEMICO = float("inf")  # só neste processo: nenhum ano é epidêmico
     series.append(painel("painel_sem_exclusao"))
 
+    # ano sem arquivo viraria zero e baixaria a faixa: a série do Ministério só sai com todos os anos cobertos
+    cobertos = servicos.anos_epi_cobertos(cq.anos_notificacao_cobertos(AGRAVO, (UF,)))
+    if falta := sorted(set(anos_nt) - set(cobertos)):
+        sys.exit(f"faltam os arquivos de notificação de {falta} (e de cada ano seguinte) para {UF}; baixe-os antes")
     # anos de notificação até o ano comparado: traz as notificações tardias do último ano da série
     semana = cq.por_semana(cq.Filtro(AGRAVO, min(anos_nt), ano, ufs=(UF,), contagem="provaveis"))
     p = cq._q("SELECT ano, sum(populacao) p FROM pop WHERE cod6 LIKE ? AND ano BETWEEN ? AND ? GROUP BY 1",
