@@ -42,22 +42,26 @@ Cada resposta muda um ponto específico do painel (entre parênteses).
 5. **Contagens dos alertas.** Contar as notificações não descartadas (D5) está certo? A regra dos 60 dias (D6)
    está certa? Fichas de um ano ainda sem nenhuma classificação contam como em aberto? E num agravo cujo campo
    de classificação existe mas nunca é preenchido?
+6. **Série e população do boletim 03/2026.** O título do diagrama de Roraima diz 2021–2025, mas o limite de
+   cima calculado com 2020–2024 fica muito mais perto do gráfico em quase todas as semanas (seção 3). Qual
+   série e qual população foram usadas?
 
 ## 3. Comparação com a faixa publicada
 
-**Recorte:** dengue, Roraima, 2025, casos prováveis (notificações não descartadas), por residência.
-**Fonte principal:** boletim de arboviroses da SES-RR (diagrama de Roraima, série de 5 anos, sem exclusão de
-anos). **Referência de método:** NT 01/2023 da Coordenação-Geral de Vigilância das Arboviroses do Ministério da Saúde. Os números do painel saem de
+**Recorte:** dengue, Roraima, casos prováveis (notificações não descartadas), por residência.
+**Fonte principal:** boletim de arboviroses da SES-RR. O que temos é o Boletim de Monitoramento 03/2026
+(SE 1 a 35 de 2026, dados de 08/09/2026), com o diagrama de Roraima de 2026 sobre a série 2021–2025; a
+comparação com ele está no fim desta seção. As tabelas de 2025 abaixo ficam como comparação de métodos. **Referência de método:** NT 01/2023 da Coordenação-Geral de Vigilância das Arboviroses do Ministério da Saúde. Os números do painel saem de
 `scripts/comparar_canal.py`, que não muda o painel.
 
 ### Diferenças de método
 
 | Ponto | Painel (D1–D3) | Ministério (NT 01/2023) | SES-RR (boletim) |
 |---|---|---|---|
-| Quartis | interpolação linear | `QUARTIL.EXC` da planilha | a confirmar |
-| Semana | cada semana sozinha | janela de cinco semanas (a semana, as duas anteriores e as duas seguintes) | a confirmar |
+| Quartis | interpolação linear | `QUARTIL.EXC` da planilha | `QUARTIL.EXC` (pelo que os números mostram) |
+| Semana | cada semana sozinha | janela de cinco semanas (a semana, as duas anteriores e as duas seguintes) | cada semana sozinha (pelo que os números mostram) |
 | Série | 7 anos, sem os epidêmicos | 7 anos, sem exclusão | 5 anos, sem exclusão |
-| Medida | casos | o passo a passo usa incidência por 100 mil, o texto fala em casos prováveis | a confirmar |
+| Medida | casos | o passo a passo usa incidência por 100 mil, o texto fala em casos prováveis | incidência por 100 mil |
 
 **Escolha nossa, a confirmar no passo a passo da NT:** a janela de cinco semanas foi calculada como média
 móvel em cada ano (nas semanas 1, 2, 51 e 52, só com as semanas que existem dentro do ano) e só depois os
@@ -76,19 +80,19 @@ Os anos de 2018 a 2024 formam o histórico; 2025 é o ano comparado com a faixa.
 "1º q." = 1º quartil; "3º q." = 3º quartil (limite de cima da faixa). O script gera todas as 53 semanas,
 também em incidência.
 
-| Semana | Painel | Painel sem exclusão (2018–2024) | Ministério, 7 anos (2018–2024) | Ministério, 5 anos (2020–2024) | Boletim SES-RR |
-|---|---|---|---|---|---|
-| 1 | sem faixa | 1 – 2 – 4 | 0,7 – 3 – 6 | 1,3 – 3 – 22 | a preencher |
-| 5 | sem faixa | 1,5 – 3 – 8,5 | 0,2 – 3,4 – 11,2 | 1,6 – 3,4 – 30,6 | a preencher |
-| 10 | sem faixa | 0,5 – 1 – 16 | 0,4 – 2 – 13 | 0,6 – 2 – 15,4 | a preencher |
-| 20 | sem faixa | 1 – 2 – 12,5 | 0,8 – 2,8 – 15,4 | 1 – 2,8 – 13,4 | a preencher |
-| 30 | sem faixa | 0,5 – 4 – 11,5 | 2 – 4,2 – 15,2 | 1,8 – 2,2 – 11,9 | a preencher |
-| 40 | sem faixa | 1,5 – 2 – 6,5 | 2 – 5 – 9,8 | 1,3 – 2,2 – 9 | a preencher |
-| 52 | sem faixa | 0 – 1 – 1,5 | 0 – 2,3 – 4 | 0 – 1,3 – 3,3 | a preencher |
+| Semana | Painel | Painel sem exclusão (2018–2024) | Ministério, 7 anos (2018–2024) | Ministério, 5 anos (2020–2024) |
+|---|---|---|---|---|
+| 1 | sem faixa | 1 – 2 – 4 | 0,7 – 3 – 6 | 1,3 – 3 – 22 |
+| 5 | sem faixa | 1,5 – 3 – 8,5 | 0,2 – 3,4 – 11,2 | 1,6 – 3,4 – 30,6 |
+| 10 | sem faixa | 0,5 – 1 – 16 | 0,4 – 2 – 13 | 0,6 – 2 – 15,4 |
+| 20 | sem faixa | 1 – 2 – 12,5 | 0,8 – 2,8 – 15,4 | 1 – 2,8 – 13,4 |
+| 30 | sem faixa | 0,5 – 4 – 11,5 | 2 – 4,2 – 15,2 | 1,8 – 2,2 – 11,9 |
+| 40 | sem faixa | 1,5 – 2 – 6,5 | 2 – 5 – 9,8 | 1,3 – 2,2 – 9 |
+| 52 | sem faixa | 0 – 1 – 1,5 | 0 – 2,3 – 4 | 0 – 1,3 – 3,3 |
 
 Cada célula: 1º q. – mediana – 3º q.
 
-**O que já dá para ver, antes do boletim:**
+**O que dá para ver:**
 - Só a diferença de método já muda o limite de cima. Com os mesmos anos (2018–2024), o `QUARTIL.EXC` e a
   janela de cinco semanas deixam o 3º quartil mais alto que o do painel sem exclusão na maior parte das semanas
   (semana 30: 15,2 contra 11,5), e mais baixo em algumas (semana 10: 13 contra 16).
@@ -98,12 +102,62 @@ Cada célula: 1º q. – mediana – 3º q.
   vai de 22 a 31 casos por semana com 5 anos (2020–2024), contra 6 a 13,4 com 7 anos (2018–2024), embora a
   série de 7 anos tenha até um ano mais alto (2019, com 1.585 casos).
 
-### Diferenças de dados (a preencher com o boletim)
+### Comparação com o boletim 03/2026 da SES-RR
 
-Depois de copiar os valores do boletim para a última coluna, o que sobrar entre "Ministério, 5 anos" e o
-boletim vem dos dados, não do método. Pontos a conferir: a data em que cada um baixou os arquivos (as
-notificações atrasadas mudam os números), residência ou local de notificação e se o boletim conta casos
-prováveis ou notificações.
+**O que foi comparado.** Boletim de Monitoramento 03/2026 (SE 1 a 35 de 2026, Sinan/NCFAD/DVE/CGVS/SESAU-RR,
+acesso em 08/09/2026), Figura 1 (diagrama de controle de Roraima, 2026, série 2021–2025) e Figura 4 (casos
+prováveis por semana). O boletim não traz a tabela da faixa: os limites foram **lidos do gráfico**, com erro de
+uns 0,1 a 0,2 caso por 100 mil. Os números do painel saem de `uv run python scripts/comparar_canal.py 2026`,
+com os arquivos do DATASUS de 10/11/2026.
+
+**Dados: o total bate; a distribuição por semana e por município, não.**
+- Casos prováveis de 2026, SE 1 a 35: **656** no painel contra **654** na Figura 4 (655 no texto; os 31,5% de
+  2.091 do texto dão 659, que é a soma da Figura 2). Semana a semana, as SE 1 a 26 são iguais ou diferem em 1
+  caso. Nas SE 27 a 35 as diferenças vão de 19 casos a menos a 25 a mais e se anulam no total (SE 30: 29 contra
+  48; SE 35: 41 contra 16). O arquivo do painel é dois meses mais novo, o que explica parte disso (fichas
+  atrasadas e reclassificadas); a data usada para a semana ou o município de residência também podem pesar.
+- Por município, Boa Vista tem 361 no painel e 387 no boletim (contando prováveis como total menos
+  descartados); São Luiz tem 108 contra 92.
+- População de 2026: a mesma. 655 casos sobre os 761.012 habitantes do painel dão exatamente os 86,07 por
+  100 mil do boletim.
+
+**Método: o boletim parece usar `QUARTIL.EXC` semana a semana, em incidência, sem a janela de cinco semanas.**
+O limite de cima do gráfico sobe e desce de uma semana para outra, como o quartil semana a semana; com a média
+móvel de cinco semanas da NT ele ficaria bem mais liso. O limite de baixo (0 a 0,3) é compatível com o
+1º quartil.
+
+**Série: os números se parecem mais com 2020–2024 do que com 2021–2025, que é o que diz o título.**
+
+| Semana | Limite de cima lido no boletim | `QUARTIL.EXC`, 2021–2025 | `QUARTIL.EXC`, 2020–2024 |
+|---|---|---|---|
+| 1 | 0,35 | 0,48 | 3,62 |
+| 2 | 4,1 | 0,76 | 3,59 |
+| 6 | 7,15 | 0,82 | 6,2 |
+| 10 | 3,2 | 1,86 | 2,79 |
+| 12 | 1,05 | 1,3 | 0,93 |
+| 16 | 1,5 | 2,53 | 1,36 |
+| 19 | 1,1 | 1,99 | 1 |
+| 21 | 3,15 | 3,19 | 2,82 |
+| 25 | 2,85 | 3,04 | 2,83 |
+| 30 | 1,65 | 1,63 | 1,63 |
+| 35 | 3,5 | 3,31 | 3,31 |
+
+Incidência por 100 mil habitantes.
+
+- Com 2021–2025, as SE 2 a 11 não batem de jeito nenhum: o gráfico vai de 2,6 a 7,15 por 100 mil, e esses
+  valores só aparecem com 2020, ano que teve epidemia no começo (26 a 73 casos por semana nas SE 1 a 9). Também
+  há semanas fora do erro de leitura depois da SE 12 (SE 16: 2,53 contra 1,5; SE 19: 1,99 contra 1,1).
+- Com 2020–2024, o desenho do gráfico se repete em quase todas as semanas, com valores uns 12% a 14% abaixo
+  dos do boletim, sempre para o mesmo lado. Isso sugere uma diferença de escala (outra população ou outra
+  contagem de casos). A exceção é a SE 1 (3,62 contra 0,35).
+- A explicação não está nos dados que temos; é a pergunta 6 da seção 2. Nas SE 27 a 35 as duas séries dão o
+  mesmo valor, porque 2020 teve poucos casos nessa época.
+
+**Semanas acima da faixa em 2026.** Com os casos do painel, a partir da SE 13 as semanas acima do limite são
+quase as mesmas: o painel (2020–2025, sem 2019, tirado como epidêmico) marca as SE 13 a 15 e 17 a 35; o limite
+do boletim marca as mesmas, menos as SE 21 e 24. No começo do ano, o painel marca as SE 2, 3 e 6, e o boletim
+nenhuma (a SE 1 passa do limite lido por uma diferença menor que o erro de leitura). O texto do boletim fala em
+ultrapassagem "a partir da SE 22", com os dados de setembro.
 
 ## 4. O que não está resolvido: contagens pequenas
 

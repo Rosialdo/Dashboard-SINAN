@@ -2,7 +2,10 @@
 
 Análise avulsa: não é importado pelo painel e não muda nada nele. Da raiz do repositório:
 
-    uv run python scripts/comparar_canal.py > /caminho/absoluto/canal_rr_2025.csv
+    uv run python scripts/comparar_canal.py [ano] > /caminho/absoluto/canal_rr_2025.csv
+
+O ano comparado é 2025 se não for informado; com 2026, a série de 5 anos é a do boletim 03/2026
+(2021–2025).
 
 Saída: linhas de comentário começando com "#" ("# motivo (série): ..." quando o painel não dá faixa,
 "# anos (série): ..." quando dá) e depois um CSV por semana epidemiológica (cabeçalho e 53 linhas).
@@ -19,9 +22,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # o projeto não é pacote instalável
 
 AGRAVO, UF, ANO = "DENG", "RR", 2025
-PREFIXO_IBGE = "14"                    # municípios de RR
-ANOS_NT = list(range(ANO - 7, ANO))      # Nota Técnica 01/2023: 7 anos
-ANOS_SES = list(range(ANO - 5, ANO))     # boletim da SES-RR: 5 anos
+PREFIXO_IBGE = "14"  # municípios de RR
 
 
 def faixa_ministerio(semana: pd.DataFrame, anos: list[int], pop: dict[int, float] | None = None) -> pd.DataFrame:
@@ -46,11 +47,13 @@ def _colunas(faixa: pd.DataFrame | None, nome: str) -> pd.DataFrame:
     return faixa[["sem_epi", "q1", "mediana", "q3"]].rename(columns=lambda c: c if c == "sem_epi" else f"{nome}_{c}")
 
 
-def main() -> None:
+def main(ano: int = ANO) -> None:
     from sinan import consultas as cq
     from sinan.api import servicos
 
-    f = cq.Filtro(AGRAVO, ANO, ANO, ufs=(UF,), contagem="provaveis")
+    anos_nt = list(range(ano - 7, ano))   # Nota Técnica 01/2023: 7 anos
+    anos_ses = list(range(ano - 5, ano))  # boletim da SES-RR: 5 anos
+    f = cq.Filtro(AGRAVO, ano, ano, ufs=(UF,), contagem="provaveis")
 
     def painel(nome: str) -> pd.DataFrame:
         canal, motivo = servicos.canal_endemico(f, (UF,))
@@ -64,12 +67,12 @@ def main() -> None:
     servicos.CANAL_EPIDEMICO = float("inf")  # só neste processo: nenhum ano é epidêmico
     series.append(painel("painel_sem_exclusao"))
 
-    # anos de notificação até ANO: traz as notificações tardias do último ano da série
-    semana = cq.por_semana(cq.Filtro(AGRAVO, min(ANOS_NT), ANO, ufs=(UF,), contagem="provaveis"))
+    # anos de notificação até o ano comparado: traz as notificações tardias do último ano da série
+    semana = cq.por_semana(cq.Filtro(AGRAVO, min(anos_nt), ano, ufs=(UF,), contagem="provaveis"))
     p = cq._q("SELECT ano, sum(populacao) p FROM pop WHERE cod6 LIKE ? AND ano BETWEEN ? AND ? GROUP BY 1",
-              [PREFIXO_IBGE + "%", min(ANOS_NT), max(ANOS_NT)])
+              [PREFIXO_IBGE + "%", min(anos_nt), max(anos_nt)])
     pop = dict(zip(p["ano"].astype(int), p["p"].astype(float), strict=True))
-    for nome, anos in (("nt7", ANOS_NT), ("ses5", ANOS_SES)):
+    for nome, anos in (("nt7", anos_nt), ("ses5", anos_ses)):
         series.append(_colunas(faixa_ministerio(semana, anos), f"{nome}_casos"))
         series.append(_colunas(faixa_ministerio(semana, anos, pop), f"{nome}_incidencia"))
 
@@ -80,4 +83,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else ANO)
