@@ -271,7 +271,7 @@ function tabelaMunicipios(d) {
   const sem = d.semana_alerta;
   let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
-  let escolhida = false, medida = estado.medida;
+  let escolhida = false, medida = matchMedia("(max-width: 520px)").matches ? null : estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
                 ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
