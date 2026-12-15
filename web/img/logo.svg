@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 242 242"
+   width="242"
+   height="242"
+   role="img"
+   aria-label="Logo Dashboard SINAN"
+   version="1.1"
+   id="svg15"
+   sodipodi:docname="gemini-svg.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview15"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1">
+    <inkscape:page
+       x="0"
+       y="0"
+       width="242"
+       height="242"
+       id="page2"
+       margin="0"
+       bleed="0" />
+  </sodipodi:namedview>
+  <defs
+     id="defs9">
+    <linearGradient
+       id="grad-navy"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#0E3154"
+         id="stop1" />
+      <stop
+         offset="100%"
+         stop-color="#0A2440"
+         id="stop2" />
+    </linearGradient>
+    <linearGradient
+       id="grad-cyan"
+       x1="106.82215"
+       y1="301.90369"
+       x2="193.77042"
+       y2="301.90369"
+       gradientTransform="scale(1.2076147,0.82807867)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#09B6EA"
+         id="stop3" />
+      <stop
+         offset="100%"
+         stop-color="#009FD9"
+         id="stop4" />
+    </linearGradient>
+    <linearGradient
+       id="grad-teal"
+       x1="220.26894"
+       y1="301.90369"
+       x2="307.21719"
+       y2="301.90369"
+       gradientTransform="scale(1.2076147,0.82807867)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#009790"
+         id="stop5" />
+      <stop
+         offset="100%"
+         stop-color="#008685"
+         id="stop6" />
+    </linearGradient>
+    <linearGradient
+       id="grad-curve"
+       x1="135.43098"
+       y1="367.90735"
+       x2="259.09744"
+       y2="244.24092"
+       gradientTransform="scale(1.2622665,0.79222575)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#06B1E4"
+         id="stop7" />
+      <stop
+         offset="50%"
+         stop-color="#00968E"
+         id="stop8" />
+      <stop
+         offset="100%"
+         stop-color="#008B89"
+         id="stop9" />
+    </linearGradient>
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#grad-navy"
+       id="linearGradient2"
+       x1="232.51822"
+       y1="118.72618"
+       x2="232.51822"
+       y2="196.9566"
+       gradientTransform="scale(0.92035799,1.0865337)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#grad-navy"
+       id="linearGradient3"
+       x1="232.51822"
+       y1="263.22238"
+       x2="232.51822"
+       y2="341.45282"
+       gradientTransform="scale(0.92035799,1.0865337)"
+       gradientUnits="userSpaceOnUse" />
+  </defs>
+  <g
+     id="g15"
+     transform="translate(-129,-129)">
+    <g
+       id="cruz-base">
+      <path
+         d="m 214,214 v -71 a 14,14 0 0 1 14,-14 h 44 a 14,14 0 0 1 14,14 v 29 c -10,24 -30,42 -52,42 z"
+         fill="url(#grad-navy)"
+         id="path9"
+         style="fill:url(#linearGradient2)" />
+      <path
+         d="m 234,214 h -91 a 14,14 0 0 0 -14,14 v 44 a 14,14 0 0 0 14,14 h 23 c 30,0 46,-72 68,-72 z"
+         fill="url(#grad-cyan)"
+         id="path10"
+         style="fill:url(#grad-cyan)" />
+      <path
+         d="m 286,286 v 71 a 14,14 0 0 1 -14,14 h -44 a 14,14 0 0 1 -14,-14 v -29 c 10,-24 30,-42 52,-42 z"
+         fill="url(#grad-navy)"
+         id="path11"
+         style="fill:url(#linearGradient3)" />
+      <path
+         d="m 266,286 h 91 a 14,14 0 0 0 14,-14 v -44 a 14,14 0 0 0 -14,-14 h -23 c -30,0 -46,72 -68,72 z"
+         fill="url(#grad-teal)"
+         id="path12"
+         style="fill:url(#grad-teal)" />
+    </g>
+    <g
+       id="curva-epidemica">
+      <path
+         d="m 142,303 c 13,5 26,6 39,4 27,-5 49,-31 69,-57 22,-29 48,-73 73,-73 13,0 24,7 33,18"
+         fill="none"
+         stroke="url(#grad-curve)"
+         stroke-width="9"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="path13"
+         style="stroke:url(#grad-curve)" />
+      <circle
+         cx="181"
+         cy="307"
+         r="13.5"
+         fill="#06b1e4"
+         id="circle13" />
+      <circle
+         cx="250"
+         cy="250"
+         r="13.5"
+         fill="#00968e"
+         id="circle14" />
+      <circle
+         cx="323"
+         cy="177"
+         r="13.5"
+         fill="#f3643b"
+         id="circle15" />
+    </g>
+  </g>
+</svg>
