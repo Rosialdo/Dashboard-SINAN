@@ -8,8 +8,8 @@
   <script>
     // aplica o tema salvo antes de desenhar a página (evita "piscar")
     try {
-      const t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("tema")
-        || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      // sem escolha salva, abre no claro (não segue o modo escuro do sistema)
+      const t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("tema");
       document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
     } catch (e) {}
   </script>
