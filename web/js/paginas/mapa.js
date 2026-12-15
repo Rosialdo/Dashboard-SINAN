@@ -6,6 +6,7 @@ import { definirRedesenho } from "../componentes/graficos.js";
 import { mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
+import { classe, faixas, tom } from "../nucleo/faixas.js";
 import { areaNome, mudarFiltro, query, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { irPara } from "../nucleo/navegacao.js";
@@ -128,18 +129,14 @@ function desenharMapa(d, geo) {
   const sx = (x) => ((x - minX) * k) / ((maxX - minX) * k) * W;
   const sy = (y) => (maxY - y) / (maxY - minY) * H;
   const valores = feats.map((ft) => porCod[ft.properties.cod6]?.[medida]).filter(Number.isFinite);
-  let vmin = 0, vmax = 1; // sem nenhum valor: escala fixa, todos os municípios saem como "Sem dado"
-  if (valores.length) { vmin = Math.min(...valores); vmax = Math.max(...valores); }
-  if (valores.length && vmax - vmin < 1e-9) { const pad = Math.max(Math.abs(vmax) * 0.02, 0.5); vmin -= pad; vmax += pad; }
-  if (valores.length && !estado.f.mun) vmin = Math.min(0, vmin);
+  const fx = faixas(valores); // sem nenhum valor: nenhuma faixa, todos os municípios saem como "Sem dado"
 
   const caminhos = feats.map((ft) => {
     const cod = ft.properties.cod6, m = porCod[cod] || {};
     const dd = aneis(ft.geometry).map((anel) => "M" + anel.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join("L") + "Z").join("");
-    const v = m[medida];
+    const i = classe(fx, m[medida]);
     // sem dado (ex.: sem população) fica listrado, para não se confundir com zero casos
-    const cor = alerta ? (m.alerta ? COR[m.alerta] : "url(#sem-dado)")
-      : v === null || v === undefined ? "url(#sem-dado)" : rampa((v - vmin) / (vmax - vmin));
+    const cor = alerta ? (m.alerta ? COR[m.alerta] : "url(#sem-dado)") : i < 0 ? "url(#sem-dado)" : rampa(tom(fx, i));
     return `<path class="mun ${estado.mapaSel === cod ? "sel" : ""}" d="${dd}" fill="${cor}" data-cod="${cod}"></path>`;
   }).join("");
   let rotulo = "";
@@ -148,7 +145,7 @@ function desenharMapa(d, geo) {
     const cx = anel.reduce((s, p) => s + sx(p[0]), 0) / anel.length, cy = anel.reduce((s, p) => s + sy(p[1]), 0) / anel.length;
     rotulo = `<text class="rot" x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" style="font-size:${W / 28}px">${esc(porCod[feats[0].properties.cod6]?.municipio || "")}</text>`;
   }
-  const semDado = feats.some((ft) => (porCod[ft.properties.cod6] || {})[medida] == null);
+  const semDado = feats.some((ft) => !Number.isFinite((porCod[ft.properties.cod6] || {})[medida]));
   const sem = d.semana_alerta;
   const legendaAlerta = alerta ? `<div class="escala escala-alerta"><div class="escala-tit">Alerta da semana</div>
       ${["acima", "dentro", "abaixo"].map((n) => `<div class="escala-sem"><i class="amostra" style="background:${COR[n]}"></i>${NIVEIS[n]}</div>`).join("")}
@@ -160,16 +157,19 @@ function desenharMapa(d, geo) {
   nota.hidden = !alerta;
   if (alerta) nota.textContent = `Última semana epidemiológica considerada: ${sem.semana} (${dataCurta(sem.inicio)} a ${dataBR(sem.fim)}). Conta as notificações não descartadas. É um sinal para investigar, não a declaração de uma epidemia.`;
   const pad = 70;
-  const vb0 = { x: -pad, y: -pad, w: W + 2 * pad + 190, h: H + 2 * pad };
-  const ticks = [0, .25, .5, .75, 1].map((t) => vmax - t * (vmax - vmin));
+  const lado = matchMedia("(max-width: 900px)").matches ? 0 : 190; // no celular a legenda vai para baixo do mapa
+  const vb0 = { x: -pad, y: -pad, w: W + 2 * pad + lado, h: H + 2 * pad };
   const inc = medida.startsWith("incidencia");
-  const casas = inc || vmax - vmin < 10 ? 1 : 0;
+  const casas = inc ? 1 : 0;
+  // valor positivo que arredonda para zero não pode parecer a faixa do zero
+  const num = (v) => v > 0 && /^0(,0+)?$/.test(fmt(v, casas)) ? `menos de ${fmt(10 ** -casas, casas)}` : fmt(v, casas);
+  const linhasFaixa = fx.map((f, i) => `<div class="escala-sem escala-faixa"><i class="amostra" style="background:${rampa(tom(fx, i))}"></i>${
+    f.min === f.max ? num(f.min) : `${num(f.min)} a ${num(f.max)}`}</div>`).reverse().join("");
   area.innerHTML = `
     <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por município">${hachura}${caminhos}${rotulo}</svg>
     <div class="zoom"><button data-z="1.4" aria-label="Aproximar">${ico("mais")}</button><button data-z="0.7" aria-label="Afastar">${ico("menos")}</button><button data-z="tela" aria-label="Tela cheia">${ico("tela")}</button></div>
     ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(por 100 mil hab./ano)` : cap(termo())}</div>
-      <div class="escala-corpo"><div class="escala-barra" style="background:linear-gradient(${rampa(1)}, ${rampa(.5)}, ${rampa(0)})"></div>
-      <div class="escala-ticks">${ticks.map((t) => `<span>${fmt(t, casas)}</span>`).join("")}</div></div>
+      ${linhasFaixa}
       ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>Sem dado</div>` : ""}</div>`}
     <div class="mapa-nota">${estado.f.mun ? "Recorte municipal selecionado" : `${feats.length} municípios · clique para ver detalhes`}</div>`;
   ligarInteracao(area, vb0, porCod, d);

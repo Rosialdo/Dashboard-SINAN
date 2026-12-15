@@ -181,6 +181,31 @@ def test_curva_semanal_tem_caixa_de_anos_anteriores():
     assert "Mostrar anos anteriores" in s
 
 
+def test_mapa_colore_por_faixas():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    desenho = mapa.split("function desenharMapa")[1].split("function ligarInteracao")[0]
+    assert 'from "../nucleo/faixas.js"' in mapa
+    assert "faixas(valores)" in desenho and "classe(" in desenho and "tom(" in desenho
+    assert "linear-gradient" not in desenho and "vmax" not in desenho  # sem a rampa contínua
+    assert "escala-faixa" in desenho and "} a ${" in desenho  # linha "X a Y" de cada faixa
+    assert "menos de " in desenho  # faixa que arredonda para zero não parece o zero
+    assert 'matchMedia("(max-width: 900px)")' in desenho  # sem espaço reservado à direita no celular
+
+
+def test_legenda_do_mapa_vai_para_baixo_no_celular():
+    t = (WEB / "css/paginas/mapa.css").read_text(encoding="utf-8")
+    celular = re.search(r"@media \(max-width: 900px\)\s*\{(.*?)(?=@media|\Z)", t, re.S).group(1)
+    assert ".mapa-area:has(.escala)" in celular and ".mapa-area .escala {" in celular
+    assert ":has(.escala-alerta)" not in celular and ".mapa-area .escala-alerta" not in celular  # vale para as duas legendas
+    assert ".escala-barra" not in t and ".escala-ticks" not in t
+
+
+def test_sobre_explica_as_cores_do_mapa():
+    t = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "Cores do mapa" in t and "5 faixas" in t and "mesmo número de municípios" in t
+    assert "o menor e o maior valor de cada faixa" in t
+
+
 def test_mapa_pode_colorir_por_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert 'data-medida="alerta"' in t and "--alerta-acima" in t and "Última semana epidemiológica considerada" in t
