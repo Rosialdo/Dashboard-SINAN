@@ -211,11 +211,19 @@ def test_tabela_no_celular_mostra_so_municipio_e_medida():
     tabela = mapa.split("function tabelaMunicipios")[1]
     assert "so-largo" in tabela and "estado.medida" in tabela and "return desenhar" in tabela
     assert "escolhida" in tabela  # ordem escolhida pela pessoa não é trocada pela medida
-    assert 'matchMedia("(max-width: 520px)").matches ? null' in tabela  # no celular já abre ordenada pela medida visível
+    assert "estreito.matches" in tabela  # no celular, sem ordem escolhida, a tabela segue a medida visível
     assert "redesenharTabela()" in mapa.split("export async function montar")[1].split("function marcarMedida")[0]
     css = (WEB / "css/paginas/mapa.css").read_text(encoding="utf-8")
     assert ".so-largo { display: none; }" in css.split("@media (max-width: 520px)")[1]
-    assert "#tab-mun th { white-space: normal; }" in css.split("@media (max-width: 520px)")[1]  # título longo não empurra os números
+    # texto longo (alerta, nomes de município) quebra linha em vez de forçar rolagem
+    assert "#tab-mun th, #tab-mun td { white-space: normal; }" in css.split("@media (max-width: 520px)")[1]
+
+
+def test_mapa_e_tabela_redesenham_ao_girar_a_tela():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    montar = mapa.split("export async function montar")[1].split("function marcarMedida")[0]
+    assert 'addEventListener("change"' in montar and 'removeEventListener("change"' in montar
+    assert "pedido !== estado.pedido" in montar.split('addEventListener("change"')[0]  # ao sair da tela, solta o ouvinte
 
 
 def test_mapa_pode_colorir_por_alerta():

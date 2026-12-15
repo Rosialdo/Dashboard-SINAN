@@ -29,6 +29,7 @@ function textoNivel(m) {
 }
 
 const dataCurta = (v) => dataBR(v).slice(0, 5);
+const estreito = matchMedia("(max-width: 520px)"); // celular: a tabela mostra só o município e a medida
 
 export async function montar(raiz, pedido) {
   const f = estado.f;
@@ -91,6 +92,14 @@ export async function montar(raiz, pedido) {
   desenharMapa(d, geo);
   desenharLateral(d);
   definirRedesenho(() => desenharMapa(d, geo));
+  // ao girar a tela, a legenda muda de lugar (900 px) e a tabela de colunas (520 px): redesenha os dois
+  const limites = [matchMedia("(max-width: 900px)"), estreito];
+  const aoGirar = () => {
+    if (pedido !== estado.pedido) { limites.forEach((q) => q.removeEventListener("change", aoGirar)); return; }
+    desenharMapa(d, geo);
+    redesenharTabela();
+  };
+  limites.forEach((q) => q.addEventListener("change", aoGirar));
 }
 
 function marcarMedida() {
@@ -271,13 +280,13 @@ function tabelaMunicipios(d) {
   const sem = d.semana_alerta;
   let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
-  let escolhida = false, medida = matchMedia("(max-width: 520px)").matches ? null : estado.medida;
+  let escolhida = false, medida = estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
                 ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
   const desenhar = () => {
-    if (!escolhida && estado.medida !== medida) ordem = { col: estado.medida, desc: true };
+    if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };
     medida = estado.medida;
     // no celular ficam só o município e a coluna da medida que colore o mapa
     const cl = (c, extra) => [extra, c === "municipio" || c === estado.medida ? "" : "so-largo"].filter(Boolean).join(" ");

@@ -49,5 +49,5 @@
 /* celular: a tabela mostra só o município e a medida escolhida */
 @media (max-width: 520px) {
   .so-largo { display: none; }
-  #tab-mun th { white-space: normal; }
+  #tab-mun th, #tab-mun td { white-space: normal; }
 }
