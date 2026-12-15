@@ -5,11 +5,9 @@ import { estado } from "./estado.js";
 import { normalizarFiltros } from "./filtros.js";
 import { $ } from "./util.js";
 
-/** "Vigilância RR" quando há uma UF só; "Vigilância SINAN" nos outros casos. */
+/** Nome do painel no cabeçalho, no título da aba e no rodapé. */
 export function nomeMarca() {
-  const m = estado.meta;
-  if (!m || m.brasil || m.ufs.length !== 1) return "Vigilância SINAN";
-  return `Vigilância ${m.ufs[0]}`;
+  return "SinanLizando";
 }
 
 /** Busca de novo o que existe no computador (depois de baixar ou remover dados). */
