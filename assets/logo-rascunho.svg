@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500" role="img" aria-label="Logo Dashboard SINAN">
+  <defs>
+    <linearGradient id="grad-navy" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0E3154" />
+      <stop offset="100%" stop-color="#0A2440" />
+    </linearGradient>
+
+    <linearGradient id="grad-cyan" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#09B6EA" />
+      <stop offset="100%" stop-color="#009FD9" />
+    </linearGradient>
+
+    <linearGradient id="grad-teal" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#009790" />
+      <stop offset="100%" stop-color="#008685" />
+    </linearGradient>
+
+    <linearGradient id="grad-curve" x1="15%" y1="85%" x2="85%" y2="15%">
+      <stop offset="0%" stop-color="#06B1E4" />
+      <stop offset="50%" stop-color="#00968E" />
+      <stop offset="100%" stop-color="#008B89" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="cruz-base">
+    
+    <path d="M 214 214 L 214 143 A 14 14 0 0 1 228 129 L 272 129 A 14 14 0 0 1 286 143 L 286 172 C 276 196, 256 214, 234 214 Z" fill="url(#grad-navy)" />
+
+    
+    <path d="M 234 214 L 143 214 A 14 14 0 0 0 129 228 L 129 272 A 14 14 0 0 0 143 286 L 166 286 C 196 286, 212 214, 234 214 Z" fill="url(#grad-cyan)" />
+
+    
+    <path d="M 286 286 L 286 357 A 14 14 0 0 1 272 371 L 228 371 A 14 14 0 0 1 214 357 L 214 328 C 224 304, 244 286, 266 286 Z" fill="url(#grad-navy)" />
+
+    
+    <path d="M 266 286 L 357 286 A 14 14 0 0 0 371 272 L 371 228 A 14 14 0 0 0 357 214 L 334 214 C 304 214, 288 286, 266 286 Z" fill="url(#grad-teal)" />
+  </g>
+
+  
+  <g id="curva-epidemica">
+    <path d="M 142 303 C 155 308, 168 309, 181 307 C 208 302, 230 276, 250 250 C 272 221, 298 177, 323 177 C 336 177, 347 184, 356 195" fill="none" stroke="url(#grad-curve)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <circle cx="181" cy="307" r="13.5" fill="#06B1E4" />
+
+    
+    <circle cx="250" cy="250" r="13.5" fill="#00968E" />
+
+    
+    <circle cx="323" cy="177" r="13.5" fill="#F3643B" />
+  </g>
+</svg>
