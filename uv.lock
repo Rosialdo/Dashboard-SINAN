@@ -67,7 +67,7 @@ wheels = [
 
 [[package]]
 name = "dashboard-sinan"
-version = "1.1.0"
+version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "duckdb" },
