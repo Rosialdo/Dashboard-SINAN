@@ -45,3 +45,9 @@
 #nota-alerta { margin-top: 8px; }
 .g-mapa > section { min-width: 0; }
 .g-mapa .segmentado { max-width: 100%; flex-wrap: wrap; }
+
+/* celular: a tabela mostra só o município e a medida escolhida */
+@media (max-width: 520px) {
+  .so-largo { display: none; }
+  #tab-mun th { white-space: normal; }
+}

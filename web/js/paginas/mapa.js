@@ -80,15 +80,16 @@ export async function montar(raiz, pedido) {
   }
   if (!d.semana_alerta && estado.medida === "alerta") estado.medida = d.incidencia ? "incidencia" : "casos";
   marcarMedida();
+  const redesenharTabela = tabelaMunicipios(d);
   $$("[data-medida]").forEach((b) => b.onclick = () => {
     estado.medida = b.dataset.medida;
     marcarMedida();
     desenharMapa(d, geo);
+    redesenharTabela();
   });
   $("#exp-mun").onclick = () => baixar(`/api/exportar?${query({ formato: "municipios" })}`);
   desenharMapa(d, geo);
   desenharLateral(d);
-  tabelaMunicipios(d);
   definirRedesenho(() => desenharMapa(d, geo));
 }
 
@@ -269,11 +270,17 @@ function tabelaMunicipios(d) {
   const el = $("#tab-mun");
   const sem = d.semana_alerta;
   let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
+  // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
+  let escolhida = false, medida = estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
                 ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
   const desenhar = () => {
+    if (!escolhida && estado.medida !== medida) ordem = { col: estado.medida, desc: true };
+    medida = estado.medida;
+    // no celular ficam só o município e a coluna da medida que colore o mapa
+    const cl = (c, extra) => [extra, c === "municipio" || c === estado.medida ? "" : "so-largo"].filter(Boolean).join(" ");
     let linhas = d.municipios.filter((r) => !busca || norm(r.municipio).includes(norm(busca)));
     linhas = [...linhas].sort((a, b) => {
       const v = (r) => ordem.col === "alerta" ? PESO[r.alerta] ?? 0 : r[ordem.col] ?? -1;
@@ -281,13 +288,14 @@ function tabelaMunicipios(d) {
       const c = typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y;
       return (ordem.desc ? -c : c) || a.municipio.localeCompare(b.municipio, "pt-BR") || a.cod6.localeCompare(b.cod6); // desempate: nome e código (há nomes repetidos entre UFs)
     });
-    el.innerHTML = `<div class="tabela-wrap"><table><thead><tr>${cols.map(([c, r, cl]) =>
-      `<th class="ord ${cl || ""}" data-col="${c}" aria-sort="${ordem.col === c ? (ordem.desc ? "descending" : "ascending") : "none"}">${r}${ordem.col === c ? (ordem.desc ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead>
-      <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , cl]) => `<td class="${cl || ""}">${
+    el.innerHTML = `<div class="tabela-wrap"><table><thead><tr>${cols.map(([c, r, x]) =>
+      `<th class="ord ${cl(c, x)}" data-col="${c}" aria-sort="${ordem.col === c ? (ordem.desc ? "descending" : "ascending") : "none"}">${r}${ordem.col === c ? (ordem.desc ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead>
+      <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
           c === "municipio" || c === "uf" ? esc(r[c]) : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
         || `<tr><td colspan="${cols.length}">Nenhum município encontrado.</td></tr>`}</tbody></table></div>`;
     $$("th.ord", el).forEach((th) => th.onclick = () => {
       const col = th.dataset.col;
+      escolhida = true;
       ordem = { col, desc: ordem.col === col ? !ordem.desc : col !== "municipio" && col !== "uf" };
       desenhar();
     });
@@ -295,6 +303,7 @@ function tabelaMunicipios(d) {
   if (d.contagens_ocultas && sem) el.insertAdjacentHTML("afterend", `<p class="card-sub">No site publicado, o número de casos da semana por município não é mostrado, para proteger a privacidade.</p>`);
   $("#busca-mun").oninput = (e) => { busca = e.target.value; desenhar(); };
   desenhar();
+  return desenhar;
 }
 
 /** "12 casos · Acima da faixa histórica"; no site publicado, só o nível. */

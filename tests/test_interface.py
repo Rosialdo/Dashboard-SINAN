@@ -206,6 +206,17 @@ def test_sobre_explica_as_cores_do_mapa():
     assert "o menor e o maior valor de cada faixa" in t
 
 
+def test_tabela_no_celular_mostra_so_municipio_e_medida():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    tabela = mapa.split("function tabelaMunicipios")[1]
+    assert "so-largo" in tabela and "estado.medida" in tabela and "return desenhar" in tabela
+    assert "escolhida" in tabela  # ordem escolhida pela pessoa não é trocada pela medida
+    assert "redesenharTabela()" in mapa.split("export async function montar")[1].split("function marcarMedida")[0]
+    css = (WEB / "css/paginas/mapa.css").read_text(encoding="utf-8")
+    assert ".so-largo { display: none; }" in css.split("@media (max-width: 520px)")[1]
+    assert "#tab-mun th { white-space: normal; }" in css.split("@media (max-width: 520px)")[1]  # título longo não empurra os números
+
+
 def test_mapa_pode_colorir_por_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert 'data-medida="alerta"' in t and "--alerta-acima" in t and "Última semana epidemiológica considerada" in t
