@@ -93,7 +93,7 @@ def _deng_sintetico(tmp_path, monkeypatch, linhas):
         "data_notificacao": [pd.Timestamp(ref - timedelta(days=d)) for _, _, d, _ in linhas],
         "mun_res": [m for *_, m in linhas], "uf_res": "RR", "sexo": "Feminino", "faixa_etaria": "20-29",
         "confirmado": [s == "Confirmado" for _, s, *_ in linhas],
-    }).to_parquet(tmp_path / "parquet" / "DENG" / "x.parquet")
+    }).to_parquet(tmp_path / "parquet" / "DENG" / "DENG_2026.parquet")
     return ref
 
 
@@ -132,3 +132,16 @@ def test_classificacao_sem_fichas(tmp_path, monkeypatch):
 
 def test_classificacao_todos_casos_sem_fichas(dados_teste):
     assert cq.classificacao_disponivel("ACBI", 2010, 2010) is None
+
+
+def test_copia_na_pasta_nao_duplica_fichas(tmp_path, monkeypatch):
+    import shutil
+
+    _deng_sintetico(tmp_path, monkeypatch, [(2025, "Confirmado", 10, "140010")])
+    pasta = tmp_path / "parquet" / "DENG"
+    original = next(pasta.glob("*.parquet"))
+    for nome in ("DENG_backup_2025", "DENG_2025 (1)", "copia"):
+        shutil.copy(original, pasta / f"{nome}.parquet")
+    assert cq.conexao().execute(f"SELECT count(*) FROM {cq._fonte('DENG')}").fetchone()[0] == 1
+    original.unlink()  # só cópias na pasta: o agravo não tem dados
+    assert not cq.tem_dados("DENG") and "DENG" not in cq.agravos_disponiveis()
