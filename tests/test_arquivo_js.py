@@ -28,7 +28,7 @@ def mod(tmp_path_factory):
 @pytest.fixture
 def js(mod):
     def rodar(expr: str):
-        codigo = f'import * as m from "{mod}"; const {{ nomeDoAnexo }} = m; console.log(JSON.stringify({expr}));'
+        codigo = f'import * as m from "{mod}"; const {{ nomeDoAnexo, nomeDaImagem }} = m; console.log(JSON.stringify({expr}));'
         r = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)
         return json.loads(r.stdout)
     return rodar
@@ -52,3 +52,17 @@ def test_nome_do_anexo_quatro_formatos(js, nome):
 def test_nome_do_anexo_sem_cabecalho(js):
     assert js('nomeDoAnexo(null, "exportacao.csv")') == "exportacao.csv"
     assert js('nomeDoAnexo("attachment", "exportacao.csv")') == "exportacao.csv"
+
+
+def test_nome_da_imagem(js):
+    assert js('nomeDaImagem("Casos por semana epidemiológica", "Dengue · Roraima (RR) · 2020 a 2024")') \
+        == "casos-por-semana-epidemiologica-dengue-roraima-rr-2020-a-2024.png"
+
+
+def test_nome_da_imagem_vazio(js):
+    assert js('nomeDaImagem("", "")') == "grafico.png"
+
+
+def test_nome_da_imagem_limita_tamanho(js):
+    nome = js('nomeDaImagem("a".repeat(300), "")')
+    assert len(nome) <= 124 and nome.endswith(".png")  # 120 + ".png"

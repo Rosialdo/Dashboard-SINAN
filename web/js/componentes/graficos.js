@@ -1,6 +1,10 @@
 /* Gráficos com Plotly: estilo padrão, registro para limpar e redesenho ao trocar o tema. */
 
-import { css } from "../nucleo/util.js";
+import { nomeDaImagem } from "../nucleo/arquivo.js";
+import { estado } from "../nucleo/estado.js";
+import { agravoAtual, recorteTexto } from "../nucleo/filtros.js";
+import { ico } from "../nucleo/icones.js";
+import { css, esc } from "../nucleo/util.js";
 
 const CFG = { displayModeBar: false, responsive: true, locale: "pt-BR" };
 const graficos = [];
@@ -19,10 +23,44 @@ export function layoutBase(extra = {}) {
   }, extra);
 }
 
-/** Desenha (ou atualiza) um gráfico em ``el``. */
+/** Botão "Salvar imagem" do gráfico ``id``: nasce escondido e só aparece quando ``plot`` desenha o gráfico. */
+export const botaoImagem = (id) => {
+  const t = "Salvar este gráfico como imagem (PNG)";
+  return `<button class="btn-icone" data-imagem="${id}" hidden title="${t}" aria-label="${t}">${ico("imagem")}</button>`;
+};
+
+/** Desenha (ou atualiza) um gráfico em ``el``. A promessa termina com o gráfico desenhado. */
 export function plot(el, traces, layout) {
-  Plotly.react(el, traces, layout, CFG);
   if (!graficos.includes(el)) graficos.push(el);
+  // gráfico trocado por aviso de privacidade não passa por aqui, então o botão dele continua escondido
+  return Plotly.react(el, traces, layout, CFG)
+    .then(() => document.querySelector(`[data-imagem="${el.id}"]`)?.removeAttribute("hidden"));
+}
+
+/** Salva o gráfico ``el`` como PNG com título, recorte, fonte, data dos dados e legenda. O gráfico da tela não muda. */
+export async function salvarImagem(el, titulo) {
+  if (!el?.data) return;
+  const recorte = recorteTexto();
+  const m = estado.meta;
+  const quando = m.atualizado_em ? ` · Dados atualizados em ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";
+  // cópias profundas: mexer na margem de uma cópia rasa mudaria o gráfico da tela
+  const data = structuredClone(el.data), layout = structuredClone(el.layout);
+  const legenda = data.filter((t) => t.name && t.showlegend !== false).length > 1;
+  const extraB = legenda ? 40 : 0;
+  layout.title = {
+    text: `<b>${esc(titulo)}</b><br><sup>${esc(recorte)}<br>Fonte: ${esc(agravoAtual().fonte || "SINAN / DATASUS")}${quando}</sup>`,
+    x: 0.01, xanchor: "left", font: { ...layout.font, size: 17, color: css("--text") },
+  };
+  layout.paper_bgcolor = layout.plot_bgcolor = css("--card");
+  layout.margin = { ...layout.margin, t: (layout.margin?.t || 0) + 90, b: (layout.margin?.b || 0) + extraB };
+  layout.showlegend = legenda;
+  if (legenda) layout.legend = { orientation: "h", x: 0, y: -0.22, yanchor: "top", font: layout.font };
+  const width = Math.max(el.clientWidth, 900), height = el.clientHeight + 90 + extraB;
+  const url = await Plotly.toImage({ data, layout }, { format: "png", width, height, scale: 2 });
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomeDaImagem(titulo, recorte);
+  a.click();
 }
 
 /** Libera os gráficos da tela anterior. Chamado pelo roteador ao trocar de tela. */

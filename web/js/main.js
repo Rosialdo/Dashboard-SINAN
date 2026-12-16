@@ -10,7 +10,7 @@ Sem framework e sem etapa de build: módulos JavaScript nativos + Plotly local.
 
 import { erroHtml } from "./componentes/blocos.js";
 import { ligarDicas } from "./componentes/dica.js";
-import { redesenhar } from "./componentes/graficos.js";
+import { redesenhar, salvarImagem } from "./componentes/graficos.js";
 import { ligarFechamentoGlobal } from "./componentes/suspenso.js";
 import { definirRender, estado, guardar } from "./nucleo/estado.js";
 import { normalizarFiltros } from "./nucleo/filtros.js";
@@ -42,6 +42,11 @@ async function iniciar() {
   definirRender(render);
   ligarFechamentoGlobal();
   ligarDicas();
+  // "Salvar imagem" de qualquer gráfico: os botões nascem a cada tela, o ouvinte fica um só, no documento
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-imagem]");
+    if (b) salvarImagem(document.getElementById(b.dataset.imagem), b.closest(".card").querySelector("h2").textContent);
+  });
 
   aplicarTema(document.documentElement.dataset.theme || "light");
   $$(".tema button").forEach((b) => b.onclick = () => aplicarTema(b.dataset.tema));

@@ -1,6 +1,10 @@
 /* Lógica dos filtros: valores válidos, URL da API e textos que dependem deles. */
 
 import { estado, guardar, renderizar } from "./estado.js";
+import { cap } from "./util.js";
+
+/** Sexos do filtro: valor gravado na ficha e texto da tela. */
+export const SEXOS = [["Feminino", "Feminino"], ["Masculino", "Masculino"], ["Ignorado", "Não informado"]];
 
 /** Anos que a tela mostra quando ninguém escolheu o período (o servidor guarda mais, para o canal). */
 const ANOS_PADRAO = 6;
@@ -66,4 +70,14 @@ export function periodoTexto() {
 export function termo() {
   if (agravoAtual().todos_casos) return "casos";
   return { confirmados: "casos confirmados", provaveis: "casos prováveis", todas: "notificações" }[estado.f.contagem];
+}
+
+/** Recorte completo em texto, para a imagem dos gráficos e a impressão (a barra de filtros não vai junto). */
+export function recorteTexto() {
+  const f = estado.f;
+  const partes = [agravoAtual().nome, areaNome(), periodoTexto(), cap(termo()),
+    f.local === "not" ? "Por município de notificação" : "Por município de residência"];
+  if (f.sexo.length) partes.push(`Sexo: ${f.sexo.map((s) => SEXOS.find(([v]) => v === s)?.[1] || s).join(", ")}`);
+  if (f.faixa.length) partes.push(`Faixa etária: ${f.faixa.join(", ")} anos`);
+  return partes.join(" · ");
 }

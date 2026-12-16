@@ -360,3 +360,54 @@ def test_todo_baixar_passa_o_botao():
     cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
     mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert '$("#exportar-btn", raiz) : b)' in cab and ', $("#exp-mun"))' in mapa
+
+
+def test_graficos_tem_botao_de_imagem():
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    perfil = (WEB / "js/paginas/perfil.js").read_text(encoding="utf-8")
+    for g in ("g-semana", "g-ano", "g-mes"):
+        assert f'botaoImagem("{g}")' in visao, g
+    assert 'botaoImagem("g-pir")' in perfil
+
+
+def test_botao_imagem_so_aparece_depois_de_desenhar():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    trecho = graf[graf.index("export function plot"):graf.index("export function limparGraficos")]
+    assert "return Plotly.react" in trecho and ".then(" in trecho and 'removeAttribute("hidden")' in trecho
+    botao = graf[graf.index("export const botaoImagem"):]
+    assert re.search(r"<button[^>]*data-imagem[^>]* hidden", botao)  # nasce escondido
+    # sem esta regra, um display: da classe do botão venceria o atributo hidden
+    assert "[hidden] { display: none !important; }" in (WEB / "css/base/base.css").read_text(encoding="utf-8")
+
+
+def test_graficos_ocultos_por_privacidade_nao_chamam_plot():
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    # nos ramos de privacidade o gráfico vira texto; só plot() revela o botão
+    oculto_semana = visao[visao.index("if (d.contagens_ocultas)"):visao.index('plot($("#g-ano")')]
+    assert 'plot($("#g-semana")' not in oculto_semana
+    assert 'if (d.mes) plot($("#g-mes")' in visao
+
+
+def test_imagem_leva_titulo_recorte_fonte_data_e_legenda():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    trecho = graf[graf.index("export async function salvarImagem"):]
+    assert "Plotly.toImage" in trecho and "structuredClone(el.layout)" in trecho and "structuredClone(el.data)" in trecho
+    assert "recorteTexto()" in trecho and "Fonte" in trecho and "atualizado_em" in trecho
+    assert "paper_bgcolor" in trecho and "showlegend" in trecho
+
+
+def test_recorte_tem_todos_os_filtros():
+    filtros = (WEB / "js/nucleo/filtros.js").read_text(encoding="utf-8")
+    trecho = filtros[filtros.index("export function recorteTexto"):]
+    for parte in ("termo()", "residência", "notificação", "Sexo:", "Faixa etária:", "SEXOS"):
+        assert parte in trecho, parte
+
+
+def test_curva_semanal_nomeia_faixa_e_mediana():
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert 'name: "Faixa histórica"' in visao and 'name: "Mediana"' in visao
+
+
+def test_um_unico_ouvinte_de_imagem():
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    assert "[data-imagem]" in main and "salvarImagem" in main

@@ -6,6 +6,19 @@
 .legenda .q.faixa { width: 22px; height: 10px; background: var(--faixa); border: 1px solid var(--faixa-linha); vertical-align: 0; }
 .legenda .q { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 
+/* botão "Salvar imagem" no título do cartão */
+.btn-icone {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; flex-shrink: 0;
+}
+.btn-icone svg { width: 18px; height: 18px; }
+.btn-icone:hover { background: var(--card-2); color: var(--text); }
+.btn-icone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* fica no canto do cartão, sem quebrar linha quando o título é longo */
+.card:has(> .card-titulo > [data-imagem]) { position: relative; }
+.card-titulo:has(> [data-imagem]) { padding-right: 40px; }
+.card-titulo > [data-imagem] { position: absolute; top: 14px; right: 14px; }
+
 .barras { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .barra-linha { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 92px; gap: 12px; align-items: center; font-size: 14px; }
 .barra-rotulo { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
