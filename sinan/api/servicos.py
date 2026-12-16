@@ -28,7 +28,8 @@ AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a pr
 
 def sem_sensiveis(ind: dict) -> dict:
     """Indicadores sem óbitos, letalidade e hospitalização."""
-    return {**ind, "obitos": None, "letalidade": None, "hospitalizados": None, "hosp_informado": 0}
+    # a variação das semanas, com o total anual mostrado, recalcularia a contagem parcial do município
+    return {**ind, "obitos": None, "letalidade": None, "hospitalizados": None, "hosp_informado": 0, "variacao": None}
 
 
 # ------------------------------------------------------------- indicadores
@@ -42,7 +43,42 @@ def indicadores(f: cq.Filtro, area: tuple[str, ...]) -> dict:
     ind["incidencia"] = casos * 1e5 / pop if pop else None
     ind["letalidade"] = 100 * ind["obitos"] / ind["confirmados"] if ind["confirmados"] else None
     ind["n_anos"] = f.ano_fim - f.ano_ini + 1
+    ind["variacao"] = variacao_ano_anterior(f, area)
     return ind
+
+
+def fim_semana_epi(ano: int, semana: int) -> date:
+    """Último dia (sábado) da semana epidemiológica; a semana 1 é a que contém 4 de janeiro."""
+    j4 = date(ano, 1, 4)
+    return j4 - timedelta(days=(j4.weekday() + 1) % 7) + timedelta(days=7 * semana - 1)
+
+
+def variacao_ano_anterior(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
+    """Variação % do último ano do filtro sobre as mesmas semanas epidemiológicas de notificação do anterior.
+
+    Usa o ano de notificação, como os quadros: cada arquivo do DATASUS traz todas as notificações do
+    seu ano, então bastam os dois arquivos. None sem semana de referência no ano, sem os dois
+    arquivos ou com zero no anterior."""
+    y = f.ano_fim
+    d = data_referencia(f.agravo)
+    if d is None:
+        return None
+    s = semana_referencia(d)
+    if s["ano"] < y:  # o ano escolhido ainda não tem semana terminada
+        return None
+    if not {y - 1, y} <= set(cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
+        return None
+    if s["ano"] > y:  # ano encerrado: compara o ano inteiro
+        semana, cortes = 53, [(y - 1, None), (y, None)]
+    else:
+        semana, cortes = s["semana"], [(y - 1, fim_semana_epi(y - 1, s["semana"])), (y, s["fim"])]
+    df = cq.totais_por_ano(replace(filtro_da_serie(f, area), ano_ini=y - 1, ano_fim=y), cortes)
+    tot = df.set_index("ano").reindex([y - 1, y], fill_value=0)
+    out = {"ano": y, "ano_anterior": y - 1, "semana": semana}
+    for col in ("notificacoes", "confirmados", "obitos"):
+        antes, agora = int(tot.at[y - 1, col]), int(tot.at[y, col])
+        out[col] = 100 * (agora - antes) / antes if antes else None
+    return out
 
 
 # ------------------------------------------------------------- municípios
@@ -183,7 +219,9 @@ def data_referencia(agravo: str) -> date | None:
     """A mais antiga entre a data dos arquivos e a última notificação (a que existir)."""
     if not cq.tem_dados(agravo):  # sem arquivo baixado não há semana de referência
         return None
-    return min((d for d in (data_dos_arquivos(agravo), cq.ultima_notificacao(agravo)) if d), default=None)
+    # o max(data_notificacao) lê o agravo inteiro; a chave do cache já muda com o inventário
+    return cache.memo(("data_referencia", agravo), lambda: min(
+        (d for d in (data_dos_arquivos(agravo), cq.ultima_notificacao(agravo)) if d), default=None))
 
 
 def semana_referencia(data: date) -> dict:

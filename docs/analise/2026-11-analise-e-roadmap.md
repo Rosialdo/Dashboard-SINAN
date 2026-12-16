@@ -539,6 +539,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Impacto:** Alto — é a primeira pergunta de quem abre o painel.
 - **Esforço:** M — o "mesmo período" do ano em curso precisa cortar pelas semanas já notificadas.
 - **Dependências técnicas:** dados do ano anterior baixados; quando faltarem, a variação não aparece.
+- **Decisão (16/12/2026):** a variação aparece em notificações, confirmados e óbitos; incidência e letalidade são taxas e hospitalizados troca de assunto conforme o agravo, por isso ficam sem variação. No site publicado com município escolhido, a variação não aparece.
 - **Arquivos afetados:** `sinan/api/servicos.py`, `sinan/consultas.py`, `web/js/componentes/kpis.js`, `web/js/paginas/sobre.js`, `tests/test_consultas.py`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não, mas a definição de "mesmo período" vai para a tela "Sobre os dados".
@@ -889,7 +890,7 @@ Critérios de aceite da Fase 1:
 
 Critérios de aceite da Fase 2:
 
-1. Cada indicador mostra a variação em relação ao mesmo período do ano anterior; o cálculo tem teste e a definição está na tela "Sobre os dados".
+1. Cada indicador mostra a variação em relação ao mesmo período do ano anterior; o cálculo tem teste e a definição está na tela "Sobre os dados". (Decidido em 16/12/2026: a variação aparece em notificações, confirmados e óbitos; incidência e letalidade são taxas e hospitalizados troca de assunto conforme o agravo, por isso ficam sem variação. No site publicado com município escolhido, a variação não aparece.)
 2. A 1366×768 e a 390×844, a curva semanal aparece na primeira tela da Visão geral (captura).
 3. O filtro com dois municípios, ou com uma regional, dá a soma dos municípios escolhidos (teste).
 4. O filtro "semanas 1 a 20" bate com o TabNet para o mesmo agravo, UF e ano (conferência registrada no PR).

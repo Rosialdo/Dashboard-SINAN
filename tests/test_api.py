@@ -29,6 +29,7 @@ def test_paineis(cliente, dados_teste, rota):
     ind = r.json()["indicadores"]
     assert ind["notificacoes"] > 0
     assert ind["incidencia"] is not None
+    assert "variacao" in ind
 
 
 def test_mapa_traz_incidencia_suavizada(cliente, dados_teste):

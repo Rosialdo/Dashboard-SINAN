@@ -315,3 +315,18 @@ def test_atencao_publico_municipio_oculta_pendencias_sem_historico(cliente_publi
     assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] is None
     d = cliente_publico.get("/api/atencao?agravo=ACBI").json()
     assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] == 7
+
+
+def test_publico_com_municipio_sem_variacao(cliente_publico, municipio, monkeypatch):
+    from sinan.api import cache, servicos
+    v = {"ano": 2006, "ano_anterior": 2005, "semana": 53, "notificacoes": 10.0, "confirmados": 5.0, "obitos": 1.0}
+    monkeypatch.setattr(servicos, "variacao_ano_anterior", lambda f, area: v)
+    cache.limpar()
+    try:
+        for rota in ("visao", "mapa", "perfil"):
+            sem = cliente_publico.get(f"/api/{rota}", params={"agravo": "ACBI"}).json()["indicadores"]
+            com = cliente_publico.get(f"/api/{rota}", params={"agravo": "ACBI", "mun": municipio}).json()["indicadores"]
+            assert sem["variacao"] == v
+            assert com["variacao"] is None  # a variação das semanas recalcularia a contagem parcial
+    finally:
+        cache.limpar()

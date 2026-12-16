@@ -6,7 +6,7 @@ import pytest
 
 from sinan import consultas as cq
 from sinan import processar
-from sinan.api import servicos
+from sinan.api import cache, servicos
 from sinan.api.servicos import (
     alerta_municipios,
     anos_do_canal,
@@ -215,12 +215,15 @@ def test_nivel_alerta():
 
 
 def test_data_referencia_usa_a_ultima_notificacao(monkeypatch):
+    cache.limpar()
     monkeypatch.setattr(cq, "tem_dados", lambda a: True)
     monkeypatch.setattr(servicos, "data_dos_arquivos", lambda a: date(2026, 11, 20))
     monkeypatch.setattr(cq, "ultima_notificacao", lambda a: date(2026, 9, 15))
     assert data_referencia("DENG") == date(2026, 9, 15)
+    cache.limpar()  # data_referencia fica no cache por agravo
     monkeypatch.setattr(cq, "ultima_notificacao", lambda a: None)
     assert data_referencia("DENG") == date(2026, 11, 20)
+    cache.limpar()
 
 
 def test_contagem_do_alerta_exclui_so_descartados():
