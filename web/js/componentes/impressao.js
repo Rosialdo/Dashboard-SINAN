@@ -27,8 +27,18 @@ export async function restaurarImpressao() {
   await redimensionarGraficos();
 }
 
+let imprimindo = false; // clique duplo: a segunda chamada abriria a impressão antes de a página estar pronta
+
 /** Botão "Imprimir" e Ctrl+P: prepara tudo e só então abre a impressão. O afterprint restaura. */
 export async function imprimir() {
-  await prepararImpressao();
-  window.print();
+  if (imprimindo) return;
+  imprimindo = true;
+  try {
+    await prepararImpressao();
+    window.print();
+  } catch (e) {
+    await restaurarImpressao().catch(() => {}); // sem impressão não há afterprint: desfaz aqui
+  } finally {
+    imprimindo = false;
+  }
 }
