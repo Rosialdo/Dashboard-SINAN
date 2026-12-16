@@ -12,6 +12,7 @@ import { limparGraficos } from "./componentes/graficos.js";
 import { estado, PAGINAS } from "./nucleo/estado.js";
 import { agravoAtual } from "./nucleo/filtros.js";
 import { ico } from "./nucleo/icones.js";
+import { montarLink } from "./nucleo/link.js";
 import { nomeMarca } from "./nucleo/meta.js";
 import { oculta, paginaAtual } from "./nucleo/navegacao.js";
 import { $ } from "./nucleo/util.js";
@@ -50,13 +51,15 @@ export function montarMenu() {
       secao = p.secao;
       html += `<div class="nav-secao">${secao}</div>`;
     }
-    html += `<a class="nav-item ${id === atual ? "ativo" : ""}" href="#/${id}" ${id === atual ? 'aria-current="page"' : ""}>${ico(p.icone)}<span>${p.menu}</span></a>`;
+    html += `<a class="nav-item ${id === atual ? "ativo" : ""}" href="${montarLink(id, p.filtros ? estado.f : {})}" ${id === atual ? 'aria-current="page"' : ""}>${ico(p.icone)}<span>${p.menu}</span></a>`;
   }
   $("#nav").innerHTML = html;
 }
 
 export async function render() {
   const id = paginaAtual();
+  // endereço sempre igual ao recorte da tela, sem criar entrada no histórico nem disparar hashchange
+  history.replaceState(null, "", montarLink(id, PAGINAS[id].filtros ? estado.f : {}));
   const pedido = ++estado.pedido; // respostas que chegarem depois de trocar de tela são ignoradas
   limparGraficos();
   montarMenu();

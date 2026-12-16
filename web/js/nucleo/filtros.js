@@ -20,6 +20,7 @@ export function normalizarFiltros() {
   if (f.ini > f.fim) [f.ini, f.fim] = [f.fim, f.ini];
   if (f.mun && !m.municipios.some((x) => x.cod6 === f.mun)) f.mun = "";
   f.ufs = f.ufs.filter((u) => m.ufs.includes(u));
+  f.faixa = f.faixa.filter((x) => m.faixas.includes(x));
   if (ag.todos_casos) f.contagem = "todas";
   else if (f.contagem === "provaveis" && !ag.provaveis) f.contagem = "confirmados";
   else if (f.contagem === "todas" && !ag.todos_casos && !f._todasEscolhida) f.contagem = "confirmados";

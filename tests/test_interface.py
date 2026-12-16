@@ -305,3 +305,38 @@ def test_periodo_padrao_e_dos_ultimos_anos():
     js = (WEB / "js" / "nucleo" / "filtros.js").read_text(encoding="utf-8")
     assert "ANOS_PADRAO" in js
     assert "f.ini = anos[0]" not in js  # a tela não pode voltar a começar no primeiro ano baixado
+
+
+def test_endereco_leva_os_filtros():
+    nav = (WEB / "js/nucleo/navegacao.js").read_text(encoding="utf-8")
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    assert "lerLink(location.hash).pagina" in nav
+    assert "history.replaceState" in rot and "montarLink(id" in rot
+    assert "lerLink(location.hash).filtros" in main
+    inicio = main.index("async function iniciar")
+    assert inicio < main.index("aplicarLink()", inicio) < main.index("await recarregarMeta()")
+    assert "aplicarLink()" in main[main.index('"hashchange"'):][:400]  # também no link colado na mesma aba
+
+
+def test_normalizar_descarta_faixa_desconhecida():
+    fil = (WEB / "js/nucleo/filtros.js").read_text(encoding="utf-8")
+    assert "f.faixa = f.faixa.filter" in fil and "m.faixas.includes" in fil
+
+
+def test_cabecalho_tem_copiar_link():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert 'id="copiar-link"' in cab and "Copiar link" in cab and "Link copiado" in cab
+    assert 'aria-live="polite"' in cab and "painel instalado" in cab
+
+
+def test_copiar_link_tem_alternativa():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert "navigator.clipboard" in cab and "window.prompt" in cab
+
+
+def test_menu_leva_os_filtros_no_link():
+    # clicar na tela atual não muda o endereço (antes reabria a tela e perdia o município clicado no mapa)
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    menu = rot[rot.index("export function montarMenu"):rot.index("export async function render")]
+    assert 'href="${montarLink(id' in menu and 'href="#/${id}"' not in menu
