@@ -1,5 +1,6 @@
 """Variação em relação ao mesmo período do ano anterior (N11)."""
 
+import shutil
 from datetime import date
 
 import pandas as pd
@@ -10,17 +11,19 @@ from sinan.api import cache, servicos
 
 
 def _sintetico(tmp_path, monkeypatch, linhas):
-    """Parquet de DENG sem dado real: linhas = (ano, ano_epi, sem_epi, confirmado, obito)."""
+    """Parquet de DENG sem dado real: linhas = (ano do arquivo, data de notificação, confirmado, óbito, ano_epi)."""
     from conftest import _redirecionar
 
     _redirecionar(monkeypatch, tmp_path)
     cache.limpar()
-    (tmp_path / "parquet" / "DENG").mkdir(parents=True)
+    pasta = tmp_path / "parquet" / "DENG"
+    shutil.rmtree(pasta, ignore_errors=True)  # o mesmo teste pode montar dois cenários
+    pasta.mkdir(parents=True)
     df = pd.DataFrame({
-        "ano": [a for a, *_ in linhas], "ano_epi": [e for _, e, *_ in linhas],
-        "sem_epi": [s for _, _, s, *_ in linhas], "confirmado": [c for *_, c, _ in linhas],
-        "obito": [o for *_, o in linhas], "situacao": "Confirmado", "uf_res": "RR", "mun_res": "140010",
-        "sexo": "Feminino", "faixa_etaria": "20-29", "data_notificacao": pd.Timestamp("2024-01-10"),
+        "ano": [a for a, *_ in linhas], "data_notificacao": [pd.Timestamp(d) for _, d, *_ in linhas],
+        "confirmado": [c for _, _, c, *_ in linhas], "obito": [o for *_, o, _ in linhas],
+        "ano_epi": [e for *_, e in linhas], "situacao": "Confirmado", "uf_res": "RR", "mun_res": "140010",
+        "sexo": "Feminino", "faixa_etaria": "20-29",
     })
     for ano, parte in df.groupby("ano"):  # um arquivo por ano, como o processamento grava
         parte.to_parquet(tmp_path / "parquet" / "DENG" / f"DENG_{ano}.parquet")
@@ -29,81 +32,99 @@ def _sintetico(tmp_path, monkeypatch, linhas):
 @pytest.fixture
 def cenario(tmp_path, monkeypatch):
     """Grava as linhas e fixa a data de referência e os anos baixados."""
-    def montar(linhas, data, cobertos):
+    def montar(linhas, data, cobertos, f=None):
         _sintetico(tmp_path, monkeypatch, linhas)
         monkeypatch.setattr(servicos, "data_referencia", lambda agravo: data)
         monkeypatch.setattr(servicos.cq, "anos_notificacao_cobertos", lambda agravo, ufs: cobertos)
-        return servicos.variacao_ano_anterior(cq.Filtro("DENG", 2019, 2024), ("RR",))
+        return servicos.variacao_ano_anterior(f or cq.Filtro("DENG", 2019, 2024), ("RR",))
     yield montar
     cache.limpar()
 
 
-def _n(ano, ano_epi, sem, n, confirmado=True, obito=False):
-    return [(ano, ano_epi, sem, confirmado, obito)] * n
+def _n(ano, data, n, confirmado=True, obito=False, ano_epi=None):
+    return [(ano, data, confirmado, obito, ano_epi or ano)] * n
 
 
-def test_totais_ate_semana_corta_e_separa_anos(tmp_path, monkeypatch):
-    _sintetico(tmp_path, monkeypatch, [(2023, 2023, 5, True, False), (2023, 2023, 30, True, False),
-                                       (2024, 2024, 5, True, True), (2024, 2024, 6, False, False)])
-    df = cq.totais_ate_semana(cq.Filtro("DENG", 2023, 2025, contagem="confirmados"), (2023, 2024), 20)
+def test_fim_da_semana_epidemiologica():
+    assert servicos.fim_semana_epi(2024, 20) == date(2024, 5, 18)
+    assert servicos.fim_semana_epi(2023, 20) == date(2023, 5, 20)
+    assert servicos.fim_semana_epi(2025, 1) == date(2025, 1, 4)  # a semana 1 de 2025 começa em 29/12/2024
+
+
+def test_totais_por_ano_corta_pela_data_e_separa_anos(tmp_path, monkeypatch):
+    _sintetico(tmp_path, monkeypatch, _n(2023, "2023-02-01", 1) + _n(2023, "2023-08-01", 1)
+               + _n(2024, "2024-02-01", 1, obito=True) + _n(2024, "2024-02-02", 1, confirmado=False))
+    df = cq.totais_por_ano(cq.Filtro("DENG", 2023, 2024, contagem="confirmados"),
+                           [(2023, date(2023, 5, 20)), (2024, date(2024, 5, 18))])
     assert df.to_dict("records") == [
-        {"ano_epi": 2023, "notificacoes": 1, "confirmados": 1, "obitos": 0},
-        {"ano_epi": 2024, "notificacoes": 2, "confirmados": 1, "obitos": 1}]
+        {"ano": 2023, "notificacoes": 1, "confirmados": 1, "obitos": 0},
+        {"ano": 2024, "notificacoes": 2, "confirmados": 1, "obitos": 1}]
 
 
-def test_totais_ate_semana_conta_dezembro_notificado_em_janeiro(tmp_path, monkeypatch):
-    _sintetico(tmp_path, monkeypatch, [(2024, 2023, 52, True, False), (2023, 2023, 10, True, False)])
-    df = cq.totais_ate_semana(cq.Filtro("DENG", 2022, 2024), (2022, 2023), 53)
-    assert df.to_dict("records") == [{"ano_epi": 2023, "notificacoes": 2, "confirmados": 2, "obitos": 0}]
+def test_totais_por_ano_sem_corte_conta_o_ano_inteiro(tmp_path, monkeypatch):
+    _sintetico(tmp_path, monkeypatch, _n(2023, "2023-12-30", 2) + _n(2023, None, 1))
+    df = cq.totais_por_ano(cq.Filtro("DENG", 2023, 2023), [(2023, None)])
+    assert df["notificacoes"].tolist() == [3]  # sem data de notificação também conta, como no quadro
+
+
+def test_usa_o_ano_de_notificacao_como_os_quadros(cenario):
+    # notificada em janeiro de 2024 com sintomas em dezembro (ano epidemiológico 2023): é de 2024,
+    # como no quadro de notificações e no gráfico por ano
+    v = cenario(_n(2023, "2023-03-01", 4) + _n(2024, "2024-03-01", 4) + _n(2024, "2024-01-02", 2, ano_epi=2023),
+                date(2024, 5, 25), [2023, 2024])
+    assert v["notificacoes"] == 50.0
 
 
 def test_corta_o_ano_anterior_na_semana_de_referencia(cenario):
-    v = cenario(_n(2023, 2023, 10, 4) + _n(2023, 2023, 40, 50) + _n(2024, 2024, 10, 6),
+    v = cenario(_n(2023, "2023-03-10", 4) + _n(2023, "2023-10-01", 50) + _n(2024, "2024-03-08", 6),
                 date(2024, 5, 25), [2023, 2024])
     assert v["ano"] == 2024 and v["ano_anterior"] == 2023 and v["semana"] == 20
     assert v["notificacoes"] == 50.0  # 6 contra 4, não 6 contra 54
     assert v["confirmados"] == 50.0
 
 
-def test_ano_fechado_compara_o_ano_inteiro(cenario):
-    v = cenario(_n(2023, 2023, 40, 4) + _n(2024, 2024, 50, 2), date(2025, 3, 1), [2023, 2024, 2025])
+def test_ultimo_dia_da_semana_entra_e_o_seguinte_nao(cenario):
+    # semana 20: até 18/05/2024 e, em 2023, até 20/05/2023
+    v = cenario(_n(2023, "2023-05-20", 2) + _n(2023, "2023-05-21", 9) + _n(2024, "2024-05-18", 3)
+                + _n(2024, "2024-05-19", 9), date(2024, 5, 25), [2023, 2024])
+    assert v["notificacoes"] == 50.0
+
+
+def test_ano_fechado_compara_o_ano_inteiro_sem_o_arquivo_seguinte(cenario):
+    # todas as notificações de 2024 estão no arquivo de 2024: o de 2025 não é preciso
+    v = cenario(_n(2023, "2023-10-01", 4) + _n(2024, "2024-12-28", 2), date(2025, 3, 1), [2023, 2024])
     assert v["semana"] == 53 and v["notificacoes"] == -50.0
 
 
-def test_ano_fechado_sem_ano_seguinte_baixado_nao_ha_variacao(cenario):
-    assert cenario(_n(2023, 2023, 40, 4) + _n(2024, 2024, 50, 2), date(2025, 3, 1), [2023, 2024]) is None
+def test_arquivos_vizinhos_nao_mudam_a_variacao(cenario):
+    # ficha de ano epidemiológico 2024 guardada no arquivo de 2026, e ficha de 2023 no de 2022:
+    # são notificações de 2026 e de 2022, fora da comparação (e fora dos quadros de 2023 e 2024)
+    base = _n(2023, "2023-10-01", 4) + _n(2024, "2024-10-01", 6)
+    vizinhos = _n(2026, "2026-01-05", 5, ano_epi=2024) + _n(2022, "2022-12-30", 5, ano_epi=2023)
+    sem = cenario(base, date(2025, 3, 1), [2023, 2024])
+    com = cenario(base + vizinhos, date(2025, 3, 1), [2022, 2023, 2024, 2026], f=cq.Filtro("DENG", 2019, 2024))
+    assert sem == com and sem["notificacoes"] == 50.0
 
 
 def test_sem_ano_anterior_baixado_nao_ha_variacao(cenario):
-    assert cenario(_n(2024, 2024, 10, 6), date(2024, 5, 25), [2024]) is None
-
-
-def test_semana_de_referencia_nao_baixada_nao_ha_variacao(tmp_path, monkeypatch):
-    linhas = _n(2024, 2024, 10, 4) + _n(2025, 2025, 10, 6)
-    _sintetico(tmp_path, monkeypatch, linhas)
-    monkeypatch.setattr(servicos, "data_referencia", lambda agravo: date(2026, 1, 2))  # semana 2025/52
-    f = cq.Filtro("DENG", 2020, 2025)
-    monkeypatch.setattr(servicos.cq, "anos_notificacao_cobertos", lambda agravo, ufs: [2024, 2025])
-    assert servicos.variacao_ano_anterior(f, ("RR",)) is None  # fichas da semana chegam no arquivo de 2026
-    monkeypatch.setattr(servicos.cq, "anos_notificacao_cobertos", lambda agravo, ufs: [2024, 2025, 2026])
-    assert servicos.variacao_ano_anterior(f, ("RR",))["semana"] == 52
+    assert cenario(_n(2024, "2024-03-01", 6), date(2024, 5, 25), [2024]) is None
 
 
 def test_semana_de_referencia_antes_do_ano_nao_ha_variacao(cenario):
-    assert cenario(_n(2023, 2023, 10, 4), date(2024, 1, 3), [2023, 2024]) is None
+    assert cenario(_n(2023, "2023-03-01", 4), date(2024, 1, 3), [2023, 2024]) is None
 
 
 def test_sem_data_de_referencia_nao_ha_variacao(cenario):
-    assert cenario(_n(2023, 2023, 10, 4), None, [2023, 2024]) is None
+    assert cenario(_n(2023, "2023-03-01", 4), None, [2023, 2024]) is None
 
 
 def test_anterior_zero_vira_none(cenario):
-    v = cenario(_n(2023, 2023, 10, 4) + _n(2024, 2024, 10, 2, obito=True), date(2024, 5, 25), [2023, 2024])
+    v = cenario(_n(2023, "2023-03-01", 4) + _n(2024, "2024-03-01", 2, obito=True), date(2024, 5, 25), [2023, 2024])
     assert v["obitos"] is None and v["notificacoes"] == -50.0
 
 
 def test_ano_sem_fichas_conta_zero(cenario):
-    v = cenario(_n(2023, 2023, 10, 4) + _n(2024, 2024, 30, 1), date(2024, 5, 25), [2023, 2024])
+    v = cenario(_n(2023, "2023-03-01", 4) + _n(2024, "2024-08-01", 1), date(2024, 5, 25), [2023, 2024])
     assert v["notificacoes"] == -100.0
 
 
@@ -116,7 +137,7 @@ def test_sem_sensiveis_tira_a_variacao():
 
 
 def test_data_referencia_fica_no_cache(tmp_path, monkeypatch):
-    _sintetico(tmp_path, monkeypatch, _n(2024, 2024, 10, 1))
+    _sintetico(tmp_path, monkeypatch, _n(2024, "2024-03-01", 1))
     chamadas = []
     monkeypatch.setattr(servicos, "data_dos_arquivos", lambda agravo: None)
     monkeypatch.setattr(servicos.cq, "ultima_notificacao", lambda agravo: chamadas.append(1) or date(2024, 5, 25))

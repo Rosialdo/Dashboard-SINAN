@@ -47,9 +47,18 @@ def indicadores(f: cq.Filtro, area: tuple[str, ...]) -> dict:
     return ind
 
 
+def fim_semana_epi(ano: int, semana: int) -> date:
+    """Último dia (sábado) da semana epidemiológica; a semana 1 é a que contém 4 de janeiro."""
+    j4 = date(ano, 1, 4)
+    return j4 - timedelta(days=(j4.weekday() + 1) % 7) + timedelta(days=7 * semana - 1)
+
+
 def variacao_ano_anterior(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
-    """Variação % do último ano do filtro sobre as mesmas semanas epidemiológicas do anterior;
-    None sem semana de referência no ano, sem os arquivos dos dois anos ou com zero no anterior."""
+    """Variação % do último ano do filtro sobre as mesmas semanas epidemiológicas de notificação do anterior.
+
+    Usa o ano de notificação, como os quadros: cada arquivo do DATASUS traz todas as notificações do
+    seu ano, então bastam os dois arquivos. None sem semana de referência no ano, sem os dois
+    arquivos ou com zero no anterior."""
     y = f.ano_fim
     d = data_referencia(f.agravo)
     if d is None:
@@ -57,16 +66,14 @@ def variacao_ano_anterior(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
     s = semana_referencia(d)
     if s["ano"] < y:  # o ano escolhido ainda não tem semana terminada
         return None
-    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
-    if s["ano"] > y:  # ano fechado: as fichas de dezembro chegam no arquivo do ano seguinte
-        semana, ok = 53, {y - 1, y} <= set(anos_epi_cobertos(baixados))
-    else:
-        semana, ok = s["semana"], {y - 1, y} <= set(baixados) and semana_coberta(s, d, baixados)
-    if not ok:
+    if not {y - 1, y} <= set(cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
         return None
-    # Y-2 traz a semana 1 de Y-1 quando ela começa em dezembro; Y+1, o fim de dezembro de Y
-    df = cq.totais_ate_semana(replace(filtro_da_serie(f, area), ano_ini=y - 2, ano_fim=y + 1), (y - 1, y), semana)
-    tot = df.set_index("ano_epi").reindex([y - 1, y], fill_value=0)
+    if s["ano"] > y:  # ano encerrado: compara o ano inteiro
+        semana, cortes = 53, [(y - 1, None), (y, None)]
+    else:
+        semana, cortes = s["semana"], [(y - 1, fim_semana_epi(y - 1, s["semana"])), (y, s["fim"])]
+    df = cq.totais_por_ano(replace(filtro_da_serie(f, area), ano_ini=y - 1, ano_fim=y), cortes)
+    tot = df.set_index("ano").reindex([y - 1, y], fill_value=0)
     out = {"ano": y, "ano_anterior": y - 1, "semana": semana}
     for col in ("notificacoes", "confirmados", "obitos"):
         antes, agora = int(tot.at[y - 1, col]), int(tot.at[y, col])

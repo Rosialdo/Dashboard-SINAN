@@ -63,10 +63,16 @@ def test_sem_valor(js):
 
 def test_dica_do_ano_em_curso_avisa_do_atraso(js):
     d = js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20})')
-    assert d.startswith("Semanas epidemiológicas 1 a 20 de 2024 e de 2023") and "atraso" in d
+    assert d.startswith("Fichas notificadas nas semanas epidemiológicas 1 a 20 de 2024 e de 2023") and "atraso" in d
 
 
 def test_dica_do_ano_fechado_tambem_avisa_do_atraso(js):
     # ano recém-fechado: fichas de dezembro e classificações ainda chegam no começo do ano seguinte
     d = js('dicaVariacao({ano: 2026, ano_anterior: 2025, semana: 53})')
     assert d.startswith("Ano inteiro de 2026 comparado com 2025") and "atraso" in d
+
+
+
+def test_dica_fala_das_semanas_de_notificacao(js):
+    assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20})').startswith(
+        "Fichas notificadas nas semanas epidemiológicas 1 a 20 de 2024 e de 2023")

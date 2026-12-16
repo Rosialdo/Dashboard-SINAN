@@ -199,14 +199,19 @@ def indicadores(f: Filtro) -> dict:
     return df.iloc[0].to_dict()
 
 
-def totais_ate_semana(f: Filtro, anos_epi: tuple[int, int], semana: int) -> pd.DataFrame:
-    """Notificações, confirmados e óbitos por ano epidemiológico até a ``semana``; ano sem ficha não aparece."""
+def totais_por_ano(f: Filtro, cortes: list[tuple[int, date | None]]) -> pd.DataFrame:
+    """Notificações, confirmados e óbitos por ano de notificação, cada ano até a data do corte
+    (None: o ano inteiro); ano sem ficha não aparece."""
     w, p = Filtro(**{**f.__dict__, "contagem": "todas"}).where()  # como indicadores: ignora a contagem
-    return _q(f"""SELECT ano_epi, count(*) notificacoes,
+    partes, pp = [], []
+    for ano, ate in cortes:
+        partes.append("(ano = ?" + (" AND data_notificacao <= ?)" if ate else ")"))
+        pp += [ano, ate] if ate else [ano]
+    return _q(f"""SELECT ano, count(*) notificacoes,
                          count(*) FILTER (WHERE confirmado) confirmados,
                          count(*) FILTER (WHERE obito AND confirmado) obitos
-                  FROM {_fonte(f.agravo)} WHERE {w} AND ano_epi IN (?, ?) AND sem_epi <= ?
-                  GROUP BY 1 ORDER BY 1""", p + [*anos_epi, semana])
+                  FROM {_fonte(f.agravo)} WHERE {w} AND ({' OR '.join(partes)})
+                  GROUP BY 1 ORDER BY 1""", p + pp)
 
 
 # (id, campos originais obrigatórios, coluna inicial, coluna final, limite em dias)

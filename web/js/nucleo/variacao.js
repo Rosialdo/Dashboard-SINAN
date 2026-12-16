@@ -13,7 +13,7 @@ export function textoVariacao(pct, anoAnterior) {
 export function dicaVariacao(v) {
   const periodo = v.semana === 53
     ? `Ano inteiro de ${v.ano} comparado com ${v.ano_anterior}`
-    : `Semanas epidemiológicas 1 a ${v.semana} de ${v.ano} e de ${v.ano_anterior}`;
+    : `Fichas notificadas nas semanas epidemiológicas 1 a ${v.semana} de ${v.ano} e de ${v.ano_anterior}`;
   return `${periodo}, só na área dos arquivos baixados. As últimas semanas ainda recebem notificações `
     + "e muitos casos ainda não foram classificados: uma queda pode ser só atraso.";
 }
