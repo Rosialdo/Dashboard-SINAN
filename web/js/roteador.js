@@ -51,7 +51,7 @@ export function montarMenu() {
       secao = p.secao;
       html += `<div class="nav-secao">${secao}</div>`;
     }
-    html += `<a class="nav-item ${id === atual ? "ativo" : ""}" href="#/${id}" ${id === atual ? 'aria-current="page"' : ""}>${ico(p.icone)}<span>${p.menu}</span></a>`;
+    html += `<a class="nav-item ${id === atual ? "ativo" : ""}" href="${montarLink(id, p.filtros ? estado.f : {})}" ${id === atual ? 'aria-current="page"' : ""}>${ico(p.icone)}<span>${p.menu}</span></a>`;
   }
   $("#nav").innerHTML = html;
 }

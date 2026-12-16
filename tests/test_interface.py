@@ -333,3 +333,10 @@ def test_cabecalho_tem_copiar_link():
 def test_copiar_link_tem_alternativa():
     cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
     assert "navigator.clipboard" in cab and "window.prompt" in cab
+
+
+def test_menu_leva_os_filtros_no_link():
+    # clicar na tela atual não muda o endereço (antes reabria a tela e perdia o município clicado no mapa)
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    menu = rot[rot.index("export function montarMenu"):rot.index("export async function render")]
+    assert 'href="${montarLink(id' in menu and 'href="#/${id}"' not in menu
