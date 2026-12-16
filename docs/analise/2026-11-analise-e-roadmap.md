@@ -688,7 +688,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Impacto:** Médio — tarefa recorrente de quem faz boletim.
 - **Esforço:** P — o Plotly já salva imagem; a impressão é uma regra `@media print`.
 - **Dependências técnicas:** nenhuma.
-- **Arquivos afetados:** `web/js/componentes/graficos.js`, `web/js/nucleo/api.js`, novo: `web/css/base/impressao.css`, `web/css/main.css`
+- **Arquivos afetados:** `web/js/componentes/graficos.js`, `web/js/nucleo/api.js`, novo: `web/css/impressao.css` (importado por último, fora de `base/`), `web/css/main.css`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
 - **Branch:** `feature/imagem-impressao`, criada a partir da `develop`

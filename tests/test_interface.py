@@ -373,7 +373,8 @@ def test_graficos_tem_botao_de_imagem():
 def test_botao_imagem_so_aparece_depois_de_desenhar():
     graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
     trecho = graf[graf.index("export function plot"):graf.index("export function limparGraficos")]
-    assert "return Plotly.react" in trecho and ".then(" in trecho and 'removeAttribute("hidden")' in trecho
+    assert "el._desenho = Plotly.react" in trecho and "return el._desenho" in trecho
+    assert ".then(" in trecho and 'removeAttribute("hidden")' in trecho
     botao = graf[graf.index("export const botaoImagem"):]
     assert re.search(r"<button[^>]*data-imagem[^>]* hidden", botao)  # nasce escondido
     # sem esta regra, um display: da classe do botão venceria o atributo hidden
@@ -411,3 +412,65 @@ def test_curva_semanal_nomeia_faixa_e_mediana():
 def test_um_unico_ouvinte_de_imagem():
     main = (WEB / "js/main.js").read_text(encoding="utf-8")
     assert "[data-imagem]" in main and "salvarImagem" in main
+
+
+def test_impressao_importada_por_ultimo():
+    linhas = [li for li in (WEB / "css/main.css").read_text(encoding="utf-8").splitlines() if li.startswith("@import")]
+    assert linhas[-1] == '@import url("impressao.css");'
+
+
+def test_impressao_esconde_o_que_nao_e_conteudo():
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert "@media print" in css and "@page" in css and "html.imprimindo" in css
+    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]",
+                ".btn", ".zoom", ".busca", ".alerta .fechar"):
+        assert sel in css, sel
+    assert "print-color-adjust: exact" in css
+
+
+def test_impressao_nao_prende_tabelas_longas():
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert ".card:has(.js-plotly-plot)" in css and "break-inside: avoid" in css
+    assert "thead { display: table-header-group; }" in css and "tr { break-inside: avoid; }" in css
+    assert not re.search(r"(^|[\s,])\.card\s*\{[^}]*break-inside:\s*avoid", css)  # cartão genérico pode quebrar
+
+
+def test_tema_escuro_nao_vale_no_papel():
+    tema = (WEB / "css/base/tema.css").read_text(encoding="utf-8")
+    assert re.search(r'@media screen\s*\{\s*\[data-theme="dark"\]', tema)
+
+
+def test_cabecalho_tem_imprimir_e_recorte_completo():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert "imprimir()" in cab and "Imprimir" in cab and "recorteTexto()" in cab
+
+
+def test_rodape_impresso_tem_fonte_nota_e_data():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    trecho = cab[cab.index("export function htmlRodape"):]
+    assert "so-impressao" in trecho and "Fonte:" in trecho
+    assert "esquerda || quando" not in trecho  # a nota do mapa não pode apagar a data dos dados
+
+
+def test_redesenhar_espera_os_graficos():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    assert "el._desenho = " in graf
+    trecho = graf[graf.index("export async function redesenhar"):]
+    assert "await Promise.all(graficos.map((g) => g._desenho))" in trecho
+    assert "Plotly.Plots.resize" in graf
+
+
+def test_impressao_prepara_antes_de_imprimir():
+    imp = (WEB / "js/componentes/impressao.js").read_text(encoding="utf-8")
+    trecho = imp[imp.index("export async function imprimir"):]
+    assert trecho.index("await prepararImpressao()") < trecho.index("window.print()")
+    prep = imp[imp.index("export async function prepararImpressao"):imp.index("export async function restaurarImpressao")]
+    assert "await redesenhar()" in prep and "await redimensionarGraficos()" in prep
+    assert '"light"' in prep and "aplicarTema" not in prep and "localStorage" not in prep
+
+
+def test_ctrl_p_e_menu_do_navegador():
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    assert "preventDefault" in main and '"p"' in main and "metaKey" in main
+    assert "beforeprint" in main and "afterprint" in main and "restaurarImpressao" in main
+    assert "shortcut:" in main  # o limite do menu do navegador fica registrado

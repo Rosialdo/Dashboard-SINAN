@@ -33,8 +33,9 @@ export const botaoImagem = (id) => {
 export function plot(el, traces, layout) {
   if (!graficos.includes(el)) graficos.push(el);
   // gráfico trocado por aviso de privacidade não passa por aqui, então o botão dele continua escondido
-  return Plotly.react(el, traces, layout, CFG)
+  el._desenho = Plotly.react(el, traces, layout, CFG)
     .then(() => document.querySelector(`[data-imagem="${el.id}"]`)?.removeAttribute("hidden"));
+  return el._desenho;
 }
 
 /** Salva o gráfico ``el`` como PNG com título, recorte, fonte, data dos dados e legenda. O gráfico da tela não muda. */
@@ -72,4 +73,11 @@ export function limparGraficos() {
 
 /** A tela registra como se redesenhar quando o tema (claro/escuro) muda. */
 export function definirRedesenho(fn) { _redesenhar = fn; }
-export function redesenhar() { if (_redesenhar) _redesenhar(); }
+/** Redesenha a tela e espera todos os gráficos terminarem (a impressão precisa disso antes de abrir). */
+export async function redesenhar() {
+  if (_redesenhar) _redesenhar();
+  await Promise.all(graficos.map((g) => g._desenho));
+}
+
+/** Ajusta cada gráfico à largura atual do cartão (ao preparar e ao desfazer a impressão). */
+export const redimensionarGraficos = () => Promise.all(graficos.map((g) => Plotly.Plots.resize(g)));
