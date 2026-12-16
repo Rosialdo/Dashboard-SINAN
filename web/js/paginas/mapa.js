@@ -88,7 +88,7 @@ export async function montar(raiz, pedido) {
     desenharMapa(d, geo);
     redesenharTabela();
   });
-  $("#exp-mun").onclick = () => baixar(`/api/exportar?${query({ formato: "municipios" })}`);
+  $("#exp-mun").onclick = () => baixar(`/api/exportar?${query({ formato: "municipios" })}`, $("#exp-mun"));
   desenharMapa(d, geo);
   desenharLateral(d);
   definirRedesenho(() => desenharMapa(d, geo));

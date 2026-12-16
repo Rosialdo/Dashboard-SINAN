@@ -340,3 +340,23 @@ def test_menu_leva_os_filtros_no_link():
     rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
     menu = rot[rot.index("export function montarMenu"):rot.index("export async function render")]
     assert 'href="${montarLink(id' in menu and 'href="#/${id}"' not in menu
+
+
+# ---------------------------------------------------------------- exportação, imagem e impressão (N22)
+
+
+def test_ficha_completa_baixa_direto():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert '"csv_completo"' in cab and "window.location" in cab  # arquivo grande não passa pela memória
+
+
+def test_cabecalho_tem_area_de_aviso():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert 'class="aviso-exportar" role="alert"' in cab
+
+
+def test_todo_baixar_passa_o_botao():
+    # sem botão, não há onde mostrar o aviso
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert '$("#exportar-btn", raiz) : b)' in cab and ', $("#exp-mun"))' in mapa

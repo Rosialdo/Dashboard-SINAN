@@ -28,6 +28,7 @@ export function htmlCabecalho(id, comExportar) {
         <button class="menu-opcao" data-exportar="municipios">CSV – resumo por município<small>Casos, incidência e óbitos</small></button>
       </div>
     </div>
+    <p class="aviso-exportar" role="alert" aria-live="assertive"></p>
     </div>` : "";
   return `
   <header class="cabecalho">
@@ -57,7 +58,11 @@ export function ligarExportar(raiz) {
   if (el) suspenso(el, $("#exportar-btn", raiz), false);
   $$("[data-exportar]", raiz).forEach((b) => b.onclick = () => {
     fecharSuspensos();
-    baixar(`/api/exportar?${query({ formato: b.dataset.exportar })}`);
+    const url = `/api/exportar?${query({ formato: b.dataset.exportar })}`;
+    // shortcut: ficha completa baixa direto, sem aviso de andamento (pode não caber na memória do navegador); com streaming no servidor, passar por baixar()
+    if (b.dataset.exportar === "csv_completo") window.location = url;
+    // opção do menu mostra o andamento no botão "Exportar", que continua visível depois que o menu fecha
+    else baixar(url, b.closest("#exportar") ? $("#exportar-btn", raiz) : b);
   });
 }
 
