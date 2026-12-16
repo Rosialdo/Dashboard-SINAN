@@ -17,12 +17,17 @@ export function htmlCabecalho(id, comExportar) {
         <button class="menu-opcao" data-exportar="xlsx">Planilha Excel (.xlsx)<small>Registros + resumos por município, semana e ano</small></button>
         <button class="menu-opcao" data-exportar="csv">CSV – colunas principais<small>Uma linha por notificação</small></button>
         <button class="menu-opcao" data-exportar="csv_completo">CSV – ficha completa<small>Todas as colunas originais do SINAN</small></button>`;
+  const dica = "Copia o endereço desta tela com os filtros escolhidos, para mandar a outra pessoa"
+    + (estado.meta?.publico ? "" : " (só abre em computadores com o painel instalado)");
   const exp = comExportar ? `
+    <div class="cabecalho-acoes">
+    <button class="btn" id="copiar-link" title="${dica}">${ico("link")}<span aria-live="polite">Copiar link</span></button>
     <div class="suspenso" id="exportar">
       <button class="btn" id="exportar-btn">${ico("baixar")}Exportar ${ico("seta", 'style="width:16px;height:16px"')}</button>
       <div class="suspenso-menu">${fichas}
         <button class="menu-opcao" data-exportar="municipios">CSV – resumo por município<small>Casos, incidência e óbitos</small></button>
       </div>
+    </div>
     </div>` : "";
   return `
   <header class="cabecalho">
@@ -33,8 +38,21 @@ export function htmlCabecalho(id, comExportar) {
   </header>`;
 }
 
-/** Liga os botões [data-exportar] de ``raiz`` (menu do cabeçalho e botões soltos). */
+/** Copia o endereço da tela (com os filtros); sem área de transferência (site sem HTTPS), mostra o link numa caixa. */
+function copiarLink(btn) {
+  const rotulo = $("span", btn);
+  const mostrar = () => window.prompt("Copie o link abaixo:", location.href);
+  if (!navigator.clipboard) return mostrar();
+  navigator.clipboard.writeText(location.href).then(() => {
+    rotulo.textContent = "Link copiado";
+    setTimeout(() => { rotulo.textContent = "Copiar link"; }, 2000);
+  }, mostrar);
+}
+
+/** Liga os botões [data-exportar] de ``raiz`` (menu do cabeçalho e botões soltos) e o "Copiar link". */
 export function ligarExportar(raiz) {
+  const copiar = $("#copiar-link", raiz);
+  if (copiar) copiar.onclick = () => copiarLink(copiar);
   const el = $("#exportar", raiz);
   if (el) suspenso(el, $("#exportar-btn", raiz), false);
   $$("[data-exportar]", raiz).forEach((b) => b.onclick = () => {

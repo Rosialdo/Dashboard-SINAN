@@ -322,3 +322,14 @@ def test_endereco_leva_os_filtros():
 def test_normalizar_descarta_faixa_desconhecida():
     fil = (WEB / "js/nucleo/filtros.js").read_text(encoding="utf-8")
     assert "f.faixa = f.faixa.filter" in fil and "m.faixas.includes" in fil
+
+
+def test_cabecalho_tem_copiar_link():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert 'id="copiar-link"' in cab and "Copiar link" in cab and "Link copiado" in cab
+    assert 'aria-live="polite"' in cab and "painel instalado" in cab
+
+
+def test_copiar_link_tem_alternativa():
+    cab = (WEB / "js/componentes/cabecalho.js").read_text(encoding="utf-8")
+    assert "navigator.clipboard" in cab and "window.prompt" in cab
