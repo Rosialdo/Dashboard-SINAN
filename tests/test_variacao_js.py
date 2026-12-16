@@ -28,7 +28,7 @@ def mod(tmp_path_factory):
 @pytest.fixture
 def js(mod):
     def rodar(expr: str):
-        codigo = f'import {{ textoVariacao }} from "{mod}"; console.log(JSON.stringify({expr}));'
+        codigo = f'import {{ textoVariacao, dicaVariacao }} from "{mod}"; console.log(JSON.stringify({expr}));'
         r = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)
         return json.loads(r.stdout)
     return rodar
@@ -59,3 +59,14 @@ def test_milhar_no_formato_brasileiro(js):
 def test_sem_valor(js):
     assert js("textoVariacao(null, 2023)") is None
     assert js("textoVariacao(undefined, 2023)") is None
+
+
+def test_dica_do_ano_em_curso_avisa_do_atraso(js):
+    d = js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20})')
+    assert d.startswith("Semanas epidemiológicas 1 a 20 de 2024 e de 2023") and "atraso" in d
+
+
+def test_dica_do_ano_fechado_tambem_avisa_do_atraso(js):
+    # ano recém-fechado: fichas de dezembro e classificações ainda chegam no começo do ano seguinte
+    d = js('dicaVariacao({ano: 2026, ano_anterior: 2025, semana: 53})')
+    assert d.startswith("Ano inteiro de 2026 comparado com 2025") and "atraso" in d

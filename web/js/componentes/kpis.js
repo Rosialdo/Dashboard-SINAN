@@ -3,7 +3,7 @@
 import { agravoAtual, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
-import { textoVariacao } from "../nucleo/variacao.js";
+import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
 export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
 
@@ -22,14 +22,11 @@ export function htmlKpis(ind) {
   const pct = ind.notificacoes ? 100 * ind.confirmados / ind.notificacoes : null;
   const v = ind.variacao;
   const htmlVar = (chave) => {
-    const t = v && textoVariacao(v[chave], v.ano_anterior);
-    if (!t) return "";
-    const dica = v.semana === 53
-      ? `Ano inteiro de ${v.ano} comparado com ${v.ano_anterior}, só na área dos arquivos baixados.`
-      : `Semanas epidemiológicas 1 a ${v.semana} de ${v.ano} e de ${v.ano_anterior}, só na área dos arquivos baixados. `
-        + "As últimas semanas ainda recebem notificações e muitos casos ainda não foram classificados: uma queda pode ser só atraso.";
-    return `<div class="kpi-var" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${t.texto}. ${dica}`)}">${v.ano}: `
-      + `${t.seta ? `<span aria-hidden="true">${t.seta}</span> ` : ""}${esc(t.texto)}</div>`;
+    const tv = v && textoVariacao(v[chave], v.ano_anterior);
+    if (!tv) return "";
+    const dica = dicaVariacao(v);
+    return `<div class="kpi-var" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${tv.texto}. ${dica}`)}">${v.ano}: `
+      + `${tv.seta ? `<span aria-hidden="true">${tv.seta}</span> ` : ""}${esc(tv.texto)}</div>`;
   };
   const conf = ag.todos_casos
     ? kpi("Casos", fmt(ind.confirmados), "Para este agravo toda notificação é um caso.", "", "", htmlVar("confirmados"))

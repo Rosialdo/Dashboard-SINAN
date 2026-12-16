@@ -8,3 +8,12 @@ export function textoVariacao(pct, anoAnterior) {
   const num = new Intl.NumberFormat("pt-BR").format(Math.abs(n));
   return { seta: n > 0 ? "▲" : "▼", texto: `${n > 0 ? "+" : "−"}${num}% em relação a ${anoAnterior}` };
 }
+
+/** Dica do mouse: quais semanas foram comparadas e o aviso de atraso (vale também para o ano recém-fechado). */
+export function dicaVariacao(v) {
+  const periodo = v.semana === 53
+    ? `Ano inteiro de ${v.ano} comparado com ${v.ano_anterior}`
+    : `Semanas epidemiológicas 1 a ${v.semana} de ${v.ano} e de ${v.ano_anterior}`;
+  return `${periodo}, só na área dos arquivos baixados. As últimas semanas ainda recebem notificações `
+    + "e muitos casos ainda não foram classificados: uma queda pode ser só atraso.";
+}
