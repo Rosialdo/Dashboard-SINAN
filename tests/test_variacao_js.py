@@ -72,6 +72,10 @@ def test_dica_do_ano_fechado_tambem_avisa_do_atraso(js):
     assert d.startswith("Ano inteiro de 2026 comparado com 2025") and "atraso" in d
 
 
+@pytest.mark.parametrize("pct, texto", [(0.5, "+1%"), (-0.5, "−1%"), (1.5, "+2%"), (-1.5, "−2%")])
+def test_arredondamento_simetrico(js, pct, texto):
+    assert js(f"textoVariacao({pct}, 2023)")["texto"] == f"{texto} em relação a 2023"
+
 
 def test_dica_fala_das_semanas_de_notificacao(js):
     assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20})').startswith(
