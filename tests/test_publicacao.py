@@ -34,6 +34,33 @@ def test_publico_aceita_host_local_do_proxy(cliente_publico):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.parametrize("host, origem", [
+    (DOMINIO, f"http://{DOMINIO}"),                  # o próprio domínio, mas sem HTTPS
+    ("127.0.0.1:8501", "http://127.0.0.1:8501"),     # endereço interno do painel, atrás do proxy
+    ("localhost", "http://localhost"),
+    (DOMINIO, f"https://{DOMINIO}.atacante.br"),     # parecido com o domínio, mas é outro
+    (DOMINIO, "null"),                               # página aberta de arquivo ou de um iframe isolado
+])
+def test_publico_so_aceita_origem_https_do_dominio(cliente_publico, host, origem):
+    # o site publicado só existe em https://: qualquer outra origem é outra página tentando usar a API
+    r = cliente_publico.get("/api/meta", headers={"Host": host, "Origin": origem})
+    assert r.status_code == 403, origem
+    assert r.json()["erro"] == "Origem não permitida."
+
+
+def test_publico_aceita_pedido_sem_origem(cliente_publico):
+    # o navegador não manda Origin em GET da própria página; o healthcheck do Docker também não
+    assert cliente_publico.get("/api/meta").status_code == 200
+    assert cliente_publico.get("/api/meta", headers={"Host": "127.0.0.1:8501"}).status_code == 200
+
+
+def test_local_continua_aceitando_a_propria_pagina(dados_teste, monkeypatch):
+    monkeypatch.delenv("SINAN_MODO", raising=False)
+    with TestClient(criar_app(), base_url="http://localhost:8501") as c:
+        assert c.get("/api/meta", headers={"Origin": "http://localhost:8501"}).status_code == 200
+        assert c.get("/api/meta", headers={"Origin": "https://localhost:8501"}).status_code == 403
+
+
 def test_publico_recusa_post(cliente_publico):
     assert cliente_publico.post("/api/meta", json={}).status_code == 403
 
