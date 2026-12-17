@@ -474,3 +474,11 @@ def test_ctrl_p_e_menu_do_navegador():
     assert "preventDefault" in main and '"p"' in main and "metaKey" in main
     assert "beforeprint" in main and "afterprint" in main and "restaurarImpressao" in main
     assert "shortcut:" in main  # o limite do menu do navegador fica registrado
+
+
+def test_impressao_tabelas_cabem_na_folha():
+    # tabela larga (tela Dados, 12 colunas) não pode ficar cortada à direita no PDF
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    impressao = css.split("@media print", 1)[1]
+    assert re.search(r"\.tabela-wrap\s*\{[^}]*overflow:\s*visible", impressao)
+    assert re.search(r"th,\s*td\s*\{[^}]*white-space:\s*normal", impressao)
