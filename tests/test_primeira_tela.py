@@ -7,7 +7,6 @@ tela não ficar sem conferência.
 from __future__ import annotations
 
 import os
-import shutil
 import socket
 import threading
 import time
@@ -15,8 +14,6 @@ import time
 import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
-CHROME = shutil.which("google-chrome") or shutil.which("chrome")
-pytestmark = pytest.mark.skipif(not CHROME and not os.environ.get("CI"), reason="Chrome não instalado")
 
 NOTEBOOK = {"width": 1366, "height": 650}  # área útil de uma tela 1366×768, sem abas e barra do navegador
 CELULAR = {"width": 390, "height": 844 - 94}
@@ -45,7 +42,12 @@ def endereco(dados_teste):
 @pytest.fixture(scope="module")
 def navegador():
     with sync_api.sync_playwright() as p:
-        nav = p.chromium.launch(channel="chrome")
+        try:  # no Windows o Chrome não costuma estar no PATH: o próprio Playwright o encontra
+            nav = p.chromium.launch(channel="chrome")
+        except sync_api.Error as e:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chrome não encontrado: {e.message.splitlines()[0]}")
         yield nav
         nav.close()
 
@@ -201,7 +203,7 @@ PIOR_CASO = """() => {
 }"""
 
 
-@pytest.mark.parametrize("largura", [1366, 900, 390])
+@pytest.mark.parametrize("largura", [1366, 1280, 1050, 900, 390])
 def test_valores_cabem_no_quadro(abrir, largura):
     pg = abrir(tamanho={"width": largura, "height": 800})
     assert pg.evaluate(PIOR_CASO) == []
@@ -269,3 +271,18 @@ def test_campos_seguem_na_arvore_de_acessibilidade_no_notebook(abrir):
     for nome in ("Agravo", "Município", "Contar por"):
         assert pg.get_by_role("combobox", name=nome).is_visible(), nome
     assert pg.get_by_role("button", name="Mais filtros").is_visible()
+
+
+@pytest.mark.parametrize("largura", [1280, 1050, 900, 390])
+def test_nenhum_quadro_sozinho_na_linha(abrir, largura):
+    pg = abrir(tamanho={"width": largura, "height": 800})
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
+    linhas = {t: topos.count(t) for t in topos}
+    assert len(set(linhas.values())) == 1, linhas
+
+
+def test_impressao_tres_mais_tres(abrir):
+    pg = abrir(tamanho={"width": 794, "height": 1123})
+    pg.emulate_media(media="print")
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
+    assert sorted({t: topos.count(t) for t in topos}.values()) == [3, 3]

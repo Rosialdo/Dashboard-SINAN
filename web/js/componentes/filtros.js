@@ -19,7 +19,7 @@ export function htmlFiltros() {
   const aberto = !!estado.filtrosAberto;
   return `
   <section class="card filtros${aberto ? " aberta" : ""}" aria-label="Filtros">
-    <button type="button" class="filtros-resumo" aria-expanded="${aberto}" aria-controls="filtros-campos">${ico("funil")}Mostrar filtros${selo}</button>
+    <button type="button" class="filtros-resumo" aria-expanded="${aberto}" aria-controls="filtros-campos">${ico("funil")}Filtros${selo}</button>
     <div id="filtros-campos" class="filtros-campos">
     <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select" title="${esc(ag.nome)}">${opcAg}</select></div>
     <div class="campo campo-periodo"><span class="rotulo">Período</span>
