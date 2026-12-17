@@ -56,10 +56,9 @@ def abrir(navegador, endereco):
     paginas = []
 
     def _abrir(tela="visao-geral", tamanho=CELULAR, tema="claro"):
-        ctx = navegador.new_context(viewport=tamanho, color_scheme="dark" if tema == "escuro" else "light")
+        ctx = navegador.new_context(viewport=tamanho)
         pg = ctx.new_page()
-        pg.add_init_script(f"localStorage.setItem('tema', JSON.stringify('{tema}'))")
-        pg.goto(f"{endereco}/#/{tela}")
+        pg.goto(f"{endereco}/?tema={'dark' if tema == 'escuro' else 'light'}#/{tela}")
         pg.wait_for_selector("#kpis .kpi, #kpis .erro", timeout=20000)
         if tela == "visao-geral":
             pg.wait_for_selector("#g-semana .main-svg", timeout=20000)
@@ -93,6 +92,7 @@ CELULAR_ALTO = pytest.mark.xfail(strict=True, reason="curva começa por volta de
 @pytest.mark.parametrize("tema", ["claro", "escuro"])
 def test_curva_aparece_na_primeira_tela(abrir, tamanho, tema):
     pg = abrir(tamanho=tamanho, tema=tema)
+    assert pg.evaluate("document.documentElement.dataset.theme") == ("dark" if tema == "escuro" else "light")
     assert pg.evaluate("scrollY") == 0
     assert area_do_grafico_visivel(pg) >= 120
     assert sem_rolagem_lateral(pg)
@@ -236,3 +236,36 @@ def test_esqueleto_tem_a_altura_dos_indicadores(navegador, endereco, tamanho):
     depois = pg.evaluate("document.querySelector('#kpis').getBoundingClientRect().height")
     ctx.close()
     assert abs(depois - antes) <= 8, (antes, depois)
+
+
+# ------------------------------------------------------------ impressão, nomes longos e acessibilidade
+
+def test_impressao_sem_filtros_e_indicadores_inteiros(abrir):
+    pg = abrir(tamanho={"width": 794, "height": 1123})  # folha A4 a 96 dpi
+    pg.emulate_media(media="print")
+    assert not pg.is_visible(".filtros") and not pg.is_visible(".filtros-resumo")
+    assert pg.evaluate(PIOR_CASO) == []
+    assert sem_rolagem_lateral(pg)
+
+
+def test_nomes_longos_nao_criam_rolagem_lateral_no_celular(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    pg.evaluate("""() => {
+      document.querySelector('#f-agravo option:checked').textContent = 'Acidente de trabalho com exposição a material biológico';
+      document.querySelector('#f-mun option:checked').textContent = 'São Luiz do Anauá de Cima e Baixo do Norte (RR)';
+    }""")
+    assert sem_rolagem_lateral(pg)
+    caixa = pg.locator(".filtros").bounding_box()
+    for sel in ("#f-agravo", "#f-mun"):
+        b = pg.locator(sel).bounding_box()
+        assert b["x"] >= caixa["x"] and b["x"] + b["width"] <= caixa["x"] + caixa["width"], sel
+    assert "Acidente" in pg.get_attribute("#f-agravo", "title")
+
+
+def test_campos_seguem_na_arvore_de_acessibilidade_no_notebook(abrir):
+    """display: contents no invólucro não pode esconder os campos de quem usa leitor de tela."""
+    pg = abrir(tamanho=NOTEBOOK)
+    for nome in ("Agravo", "Município", "Contar por"):
+        assert pg.get_by_role("combobox", name=nome).is_visible(), nome
+    assert pg.get_by_role("button", name="Mais filtros").is_visible()
