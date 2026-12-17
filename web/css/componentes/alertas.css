@@ -1,7 +1,7 @@
 /* Avisos (preliminar, informação e erro). */
 
 .alerta {
-  display: flex; align-items: center; gap: 12px; padding: 10px 16px; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px; margin-bottom: 12px;
   background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 8px; color: var(--warn-text); font-size: 14.5px;
 }
 .alerta svg { color: var(--warn-icon); width: 22px; height: 22px; }

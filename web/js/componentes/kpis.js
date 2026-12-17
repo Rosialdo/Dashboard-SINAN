@@ -7,6 +7,9 @@ import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
 export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
 
+/** Seis quadros vazios no lugar dos indicadores, com o mesmo tamanho, para a tela não pular quando chegam. */
+export const ESQUELETO_KPIS = `<section class="kpis" aria-hidden="true">${'<div class="card kpi esqueleto esqueleto-kpi"></div>'.repeat(6)}</section>`;
+
 /** Um quadro. ``ajuda`` aparece no ícone "i"; ``variacao`` é HTML pronto, posto depois do valor. */
 export function kpi(rotulo, valor, ajuda, sub = "", pilula = "", variacao = "") {
   return `<div class="card kpi"><div class="kpi-rotulo">${rotulo}

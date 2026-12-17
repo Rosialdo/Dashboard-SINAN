@@ -83,10 +83,12 @@ def sem_rolagem_lateral(pg) -> bool:
     return pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-AINDA_ALTA = pytest.mark.xfail(strict=True, reason="indicadores ainda altos (próximo passo da N15)")
+# no celular o cabeçalho (título, recorte e três botões) e os seis indicadores em três linhas
+# ainda deixam a curva abaixo da primeira tela; a decisão 10 do roadmap pede só "não quebrar"
+CELULAR_ALTO = pytest.mark.xfail(strict=True, reason="curva começa por volta de 920px no celular")
 
 
-@pytest.mark.parametrize("tamanho", [pytest.param(NOTEBOOK, marks=AINDA_ALTA), pytest.param(CELULAR, marks=AINDA_ALTA), COMPUTADOR],
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, pytest.param(CELULAR, marks=CELULAR_ALTO), COMPUTADOR],
                          ids=["notebook", "celular", "computador"])
 @pytest.mark.parametrize("tema", ["claro", "escuro"])
 def test_curva_aparece_na_primeira_tela(abrir, tamanho, tema):
@@ -188,3 +190,49 @@ def test_no_notebook_filtros_sempre_a_vista(abrir):
     fim = pg.locator(".filtros-fim").bounding_box()
     agravo = pg.locator(".campo-agravo").bounding_box()
     assert fim["x"] > agravo["x"]
+
+
+# ------------------------------------------------------------ faixa de indicadores
+
+PIOR_CASO = """() => {
+  const valores = ["123.456", "123.456", "1.234,5", "12.345", "100,00%", "31/12/2006"];
+  document.querySelectorAll(".kpi-valor").forEach((v, i) => { v.textContent = valores[i % valores.length]; });
+  return [...document.querySelectorAll(".kpi-valor")].filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent);
+}"""
+
+
+@pytest.mark.parametrize("largura", [1366, 900, 390])
+def test_valores_cabem_no_quadro(abrir, largura):
+    pg = abrir(tamanho={"width": largura, "height": 800})
+    assert pg.evaluate(PIOR_CASO) == []
+
+
+def test_seis_indicadores_numa_linha_no_notebook(abrir):
+    pg = abrir(tamanho=NOTEBOOK)
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => k.getBoundingClientRect().top)")
+    assert len(topos) == 6 and len(set(topos)) == 1
+
+
+def test_quatro_quadros_da_qualidade_cabem(abrir):
+    pg = abrir(tela="qualidade", tamanho=NOTEBOOK)
+    assert pg.locator(".kpis.quatro .kpi").count() == 4
+    assert pg.evaluate(PIOR_CASO) == []
+
+
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
+def test_esqueleto_tem_a_altura_dos_indicadores(navegador, endereco, tamanho):
+    """A curva não pode pular quando os números chegam."""
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    presos = []
+    pg.route("**/api/visao?*", lambda rota: presos.append(rota))
+    pg.goto(f"{endereco}/#/visao-geral")
+    pg.wait_for_selector("#kpis .esqueleto-kpi")
+    antes = pg.evaluate("document.querySelector('#kpis').getBoundingClientRect().height")
+    while not presos:
+        pg.wait_for_timeout(20)
+    presos[0].continue_()
+    pg.wait_for_selector("#kpis .kpi-valor")
+    depois = pg.evaluate("document.querySelector('#kpis').getBoundingClientRect().height")
+    ctx.close()
+    assert abs(depois - antes) <= 8, (antes, depois)

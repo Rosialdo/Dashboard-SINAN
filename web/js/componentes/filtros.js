@@ -21,7 +21,7 @@ export function htmlFiltros() {
   <section class="card filtros${aberto ? " aberta" : ""}" aria-label="Filtros">
     <button type="button" class="filtros-resumo" aria-expanded="${aberto}" aria-controls="filtros-campos">${ico("funil")}Mostrar filtros${selo}</button>
     <div id="filtros-campos" class="filtros-campos">
-    <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select">${opcAg}</select></div>
+    <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select" title="${esc(ag.nome)}">${opcAg}</select></div>
     <div class="campo campo-periodo"><span class="rotulo">Período</span>
       <div class="suspenso" id="periodo">
         <button class="select" id="periodo-btn" aria-haspopup="true">${f.ini === f.fim ? f.ini : `${f.ini} – ${f.fim}`}</button>
