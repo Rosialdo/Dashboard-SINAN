@@ -42,7 +42,7 @@ globalThis.fetch = (caminho) => {
   if (R === "REJEITA") return Promise.reject(new TypeError("Failed to fetch"));
   return Promise.resolve({ ok: R.status < 400, status: R.status,
     headers: { get: (k) => (k.toLowerCase() === "content-disposition" ? R.nome ?? null : null) },
-    blob: async () => ({}),
+    blob: async () => { if (R.corpoFalha) throw new TypeError("network error"); return {}; },
     json: async () => { if (!R.json) throw new SyntaxError("sem JSON"); return R.json; } });
 };
 const CAMINHO = "/api/exportar?formato=csv";
@@ -120,3 +120,11 @@ def test_baixar_depois_de_erro_libera_novo_pedido(rodar):
 def test_baixar_limpa_aviso_antigo(rodar):
     r = rodar(OK_CSV, "await baixar(CAMINHO, b1)", aviso_inicial="erro anterior")
     assert r["aviso"] == ""
+
+
+def test_baixar_conexao_cai_durante_o_corpo(rodar):
+    # fetch resolve com os cabeçalhos e a leitura do corpo falha: a mensagem continua em português
+    r = rodar({"status": 200, "corpoFalha": True}, "await baixar(CAMINHO, b1)")
+    assert r["aviso"] == "A conexão caiu enquanto o arquivo era baixado. Tente de novo."
+    assert r["cliques"] == 0
+    assert all(not b["disabled"] and b["innerHTML"] == "ORIGINAL" for b in r["botoes"])

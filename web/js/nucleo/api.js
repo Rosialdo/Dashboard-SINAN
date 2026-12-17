@@ -36,7 +36,9 @@ export async function baixar(caminho, botao) {
       const { erro } = await r.json().catch(() => ({}));
       throw new Error(erro ? `Não foi possível preparar o arquivo: ${erro}` : "O servidor encontrou um erro ao preparar a exportação.");
     }
-    const url = URL.createObjectURL(await r.blob());
+    // a conexão pode cair depois dos cabeçalhos: a leitura do corpo falha com mensagem do navegador, em inglês
+    const corpo = await r.blob().catch(() => { throw new Error("A conexão caiu enquanto o arquivo era baixado. Tente de novo."); });
+    const url = URL.createObjectURL(corpo);
     const a = document.createElement("a");
     a.href = url;
     a.download = nomeDoAnexo(r.headers.get("Content-Disposition"), "exportacao");
