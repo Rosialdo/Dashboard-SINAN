@@ -71,7 +71,15 @@ def test_proxy_nao_guarda_ip():
 def test_porta_80_so_redireciona_com_os_mesmos_tempos_limite():
     # o redirecionamento automático do Caddy ignora as opções "servers"; um site http:// explícito as recebe
     http = _bloco_caddy(_caddyfile(), "http://{$SINAN_HOSTS}")
-    assert [lin.strip() for lin in http.strip().splitlines()] == ["redir https://{host}{uri} permanent"]
+    linhas = [lin.split("#")[0].strip() for lin in http.strip().splitlines()]
+    assert [lin for lin in linhas if lin] == ["header -Server", "redir https://{host}{uri} permanent"]
+
+
+def test_nenhuma_resposta_mostra_o_nome_do_proxy():
+    # o site HTTPS e o redirecionamento da porta 80 tiram o cabeçalho "Server: Caddy"
+    texto = _caddyfile()
+    assert "header -Server" in _bloco_caddy(texto, "http://{$SINAN_HOSTS}")
+    assert "-Server" in _bloco_caddy(_bloco_caddy(texto, "\n{$SINAN_HOSTS}"), "header").split()
 
 def test_limite_api_continua():
     zona = _bloco_caddy(_caddyfile(), "zone api")
