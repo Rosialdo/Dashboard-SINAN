@@ -1,6 +1,6 @@
 /* Gráficos com Plotly: estilo padrão, registro para limpar e redesenho ao trocar o tema. */
 
-import { nomeDaImagem } from "../nucleo/arquivo.js";
+import { nomeDaImagem, quebrarLinhas } from "../nucleo/arquivo.js";
 import { estado } from "../nucleo/estado.js";
 import { agravoAtual, recorteTexto } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
@@ -48,15 +48,20 @@ export async function salvarImagem(el, titulo) {
   const data = structuredClone(el.data), layout = structuredClone(el.layout);
   const legenda = data.filter((t) => t.name && t.showlegend !== false).length > 1;
   const extraB = legenda ? 40 : 0;
+  const width = Math.max(el.clientWidth, 900);
+  // recorte longo (várias UFs ou faixas) em várias linhas: ~6,5 px por letra no tamanho <sup>
+  const linhas = quebrarLinhas(recorte, Math.floor((width - 40) / 6.5));
+  // título preso ao topo (o Plotly sobe títulos de várias linhas: 30 px dão ~14 de respiro); margem = respiro + linha do título + ~22 px por linha do <sup> (recorte e fonte)
+  const extraT = 50 + 22 * (linhas.length + 1);
+  const height = el.clientHeight + extraT + extraB;
   layout.title = {
-    text: `<b>${esc(titulo)}</b><br><sup>${esc(recorte)}<br>Fonte: ${esc(agravoAtual().fonte || "SINAN / DATASUS")}${quando}</sup>`,
-    x: 0.01, xanchor: "left", font: { ...layout.font, size: 17, color: css("--text") },
+    text: `<b>${esc(titulo)}</b><br><sup>${linhas.map(esc).join("<br>")}<br>Fonte: ${esc(agravoAtual().fonte || "SINAN / DATASUS")}${quando}</sup>`,
+    x: 0.01, xanchor: "left", y: 1 - 30 / height, yref: "container", yanchor: "top", font: { ...layout.font, size: 17, color: css("--text") },
   };
   layout.paper_bgcolor = layout.plot_bgcolor = css("--card");
-  layout.margin = { ...layout.margin, t: (layout.margin?.t || 0) + 90, b: (layout.margin?.b || 0) + extraB };
+  layout.margin = { ...layout.margin, t: (layout.margin?.t || 0) + extraT, b: (layout.margin?.b || 0) + extraB };
   layout.showlegend = legenda;
   if (legenda) layout.legend = { orientation: "h", x: 0, y: -0.22, yanchor: "top", font: layout.font };
-  const width = Math.max(el.clientWidth, 900), height = el.clientHeight + 90 + extraB;
   const url = await Plotly.toImage({ data, layout }, { format: "png", width, height, scale: 2 });
   const a = document.createElement("a");
   a.href = url;

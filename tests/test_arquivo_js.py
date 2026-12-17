@@ -28,7 +28,8 @@ def mod(tmp_path_factory):
 @pytest.fixture
 def js(mod):
     def rodar(expr: str):
-        codigo = f'import * as m from "{mod}"; const {{ nomeDoAnexo, nomeDaImagem }} = m; console.log(JSON.stringify({expr}));'
+        codigo = (f'import * as m from "{mod}"; const {{ nomeDoAnexo, nomeDaImagem, quebrarLinhas }} = m; '
+                  f'console.log(JSON.stringify({expr}));')
         r = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)
         return json.loads(r.stdout)
     return rodar
@@ -66,3 +67,19 @@ def test_nome_da_imagem_vazio(js):
 def test_nome_da_imagem_limita_tamanho(js):
     nome = js('nomeDaImagem("a".repeat(300), "")')
     assert len(nome) <= 124 and nome.endswith(".png")  # 120 + ".png"
+
+
+def test_quebrar_linhas_texto_curto_fica_inteiro(js):
+    assert js('quebrarLinhas("Dengue · Roraima", 40)') == ["Dengue · Roraima"]
+
+
+def test_quebrar_linhas_respeita_o_limite_sem_perder_palavras(js):
+    texto = "Dengue · Roraima (RR) · 2020 a 2024 · Casos notificados · Por município de residência · " \
+            "Sexo: Masculino, Feminino · Faixa etária: 0-4, 5-9, 10-14, 15-19, 20-39, 40-59 anos"
+    linhas = js(f'quebrarLinhas({json.dumps(texto)}, 50)')
+    assert len(linhas) > 1 and all(len(linha) <= 50 for linha in linhas)
+    assert " ".join(linhas).split() == texto.split()
+
+
+def test_quebrar_linhas_palavra_maior_que_o_limite(js):
+    assert js('quebrarLinhas("abc " + "x".repeat(30), 10)') == ["abc", "x" * 30]
