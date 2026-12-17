@@ -1,8 +1,12 @@
 /* Barra de filtros do topo das telas de análise. */
 
-.filtros { display: flex; align-items: flex-end; gap: 16px 20px; padding: 14px 18px 16px; margin-bottom: 16px; flex-wrap: wrap; }
-.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.campo label, .rotulo { font-size: 13.5px; color: var(--text-2); }
+.filtros { display: flex; align-items: flex-end; gap: 12px 16px; padding: 10px 16px 12px; margin-bottom: 12px; flex-wrap: wrap; }
+/* no computador o invólucro não existe para o layout: os campos seguem filhos do flex de .filtros */
+.filtros-campos { display: contents; }
+/* botão que abre os filtros: só no celular */
+.filtros-resumo { display: none; }
+.campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.campo label, .rotulo { font-size: 13px; color: var(--text-2); }
 .campo-agravo, .campo-periodo, .campo-local { flex: 1 1 150px; max-width: 215px; }
 .campo-mun { flex: 1 1 170px; max-width: 230px; }
 .select, select.select {
@@ -26,6 +30,21 @@ select.select option { background: var(--card); color: var(--text); }
   .filtros-fim { margin-left: 0; }
 }
 @media (max-width: 900px) {
+  .filtros { display: block; padding: 0; }
+  .filtros-resumo {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px;
+    border: 0; border-radius: inherit; background: transparent; color: var(--text); font-size: 15px; font-weight: 600;
+  }
+  .filtros-resumo svg { width: 20px; height: 20px; color: var(--text-2); }
+  .filtros-resumo::after {
+    content: ""; margin-left: auto; width: 8px; height: 8px;
+    border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: translateY(-2px) rotate(45deg);
+  }
+  .filtros-resumo[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+  .filtros-campos { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; padding: 4px 16px 14px; }
+  .filtros:not(.aberta) .filtros-campos { display: none; }
+  /* o selo já está no botão de cima; repetido aqui o leitor de tela diria o número duas vezes */
+  #mais-btn .badge { display: none; }
   .campo-agravo, .campo-periodo, .campo-mun, .campo-local { flex: 1 1 calc(50% - 10px); max-width: none; }
 }
 @media (max-width: 520px) {

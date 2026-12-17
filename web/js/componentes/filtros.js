@@ -14,9 +14,13 @@ export function htmlFiltros() {
   const variasUf = new Set(muns.map((x) => x.uf)).size > 1;
   const opcMun = `<option value="">Todos</option>` + muns.map((x) =>
     `<option value="${x.cod6}" ${x.cod6 === f.mun ? "selected" : ""}>${esc(x.municipio)}${variasUf || f.mun === x.cod6 ? ` (${x.uf})` : ""}</option>`).join("");
-  const extras = f.sexo.length + f.faixa.length + f.ufs.length;
+  const extras = [f.sexo, f.faixa, f.ufs].filter((l) => l.length).length; // grupos com escolha, não opções
+  const selo = extras ? ` <span class="badge" aria-label="${extras} filtro${extras > 1 ? "s" : ""} a mais">${extras}</span>` : "";
+  const aberto = !!estado.filtrosAberto;
   return `
-  <section class="card filtros" aria-label="Filtros">
+  <section class="card filtros${aberto ? " aberta" : ""}" aria-label="Filtros">
+    <button type="button" class="filtros-resumo" aria-expanded="${aberto}" aria-controls="filtros-campos">${ico("funil")}Mostrar filtros${selo}</button>
+    <div id="filtros-campos" class="filtros-campos">
     <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select">${opcAg}</select></div>
     <div class="campo campo-periodo"><span class="rotulo">Período</span>
       <div class="suspenso" id="periodo">
@@ -42,7 +46,7 @@ export function htmlFiltros() {
         <option value="not" ${f.local === "not" ? "selected" : ""}>Notificação</option>
       </select></div>
     <div class="suspenso" id="mais">
-      <button class="btn" id="mais-btn">${ico("funil")}Mais filtros${extras ? ` <span class="badge">${extras}</span>` : ""}</button>
+      <button class="btn" id="mais-btn">${ico("funil")}Mais filtros${selo}</button>
       <div class="suspenso-menu esq painel-filtros">
         ${m.ufs.length > 1 ? `<div class="grupo"><span class="rotulo">UF</span><div class="chips">${m.ufs.map((u) =>
           `<button class="chip" data-uf="${u}" aria-pressed="${f.ufs.includes(u)}">${u}</button>`).join("")}</div></div>` : ""}
@@ -54,6 +58,7 @@ export function htmlFiltros() {
       </div>
     </div>
     ${htmlContagem(ag, f)}
+    </div>
   </section>`;
 }
 
@@ -85,6 +90,12 @@ export function ligarFiltros(raiz) {
   $$("[data-uf]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ ufs: alternar(f.ufs, b.dataset.uf), mun: "" }));
   const limpar = $("#limpar-extras", raiz);
   if (limpar) limpar.onclick = () => mudarFiltro({ sexo: [], faixa: [], ufs: [] });
+  const resumo = $(".filtros-resumo", raiz);
+  resumo.onclick = () => {
+    estado.filtrosAberto = !estado.filtrosAberto;
+    resumo.closest(".filtros").classList.toggle("aberta", estado.filtrosAberto);
+    resumo.setAttribute("aria-expanded", estado.filtrosAberto);
+  };
   suspenso($("#periodo", raiz), $("#periodo-btn", raiz));
   suspenso($("#mais", raiz), $("#mais-btn", raiz));
 }
