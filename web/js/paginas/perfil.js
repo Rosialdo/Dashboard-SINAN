@@ -2,7 +2,7 @@
 
 import { barrasHtml } from "../componentes/barras.js";
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
-import { definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
 import { mostrarKpis, PRIVADO } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
@@ -20,7 +20,7 @@ export async function montar(raiz, pedido) {
     <div id="kpis">${esqueleto(120)}</div>
     <div class="grade g2">
       <section class="card card-corpo"><div class="card-titulo"><h2>Pirâmide etária</h2>
-        <div class="legenda"><span><span class="q" style="background:var(--serie-1)"></span>Masculino</span><span><span class="q" style="background:var(--serie-2)"></span>Feminino</span></div></div>
+        <div class="legenda"><span><span class="q" style="background:var(--serie-1)"></span>Masculino</span><span><span class="q" style="background:var(--serie-2)"></span>Feminino</span></div>${botaoImagem("g-pir")}</div>
         <p class="card-sub">${t} por faixa etária (anos) e sexo</p><div id="g-pir" style="height:380px"></div></section>
       ${quadro("raca", "Raça/cor", t, 300)}
     </div>

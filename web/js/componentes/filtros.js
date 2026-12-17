@@ -1,12 +1,10 @@
 /* Barra de filtros do topo das telas de análise. */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, mudarFiltro } from "../nucleo/filtros.js";
+import { agravoAtual, mudarFiltro, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 import { suspenso } from "./suspenso.js";
-
-const SEXOS = [["Feminino", "Feminino"], ["Masculino", "Masculino"], ["Ignorado", "Não informado"]];
 
 export function htmlFiltros() {
   const m = estado.meta, f = estado.f, ag = agravoAtual();

@@ -1,7 +1,7 @@
 /* Tela "Visão geral": indicadores e curvas por semana epidemiológica, ano e mês. */
 
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
-import { definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
 import { mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
@@ -14,12 +14,12 @@ export async function montar(raiz, pedido) {
     <section class="card card-corpo" style="margin-bottom:14px">
       <div class="card-titulo"><div><h2 id="t-semana">Casos por semana epidemiológica</h2>
         <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). As últimas semanas costumam estar incompletas por atraso de notificação.</p></div>
-        <div class="legenda" id="leg-semana"></div></div>
+        <div class="legenda" id="leg-semana"></div>${botaoImagem("g-semana")}</div>
       <div id="g-semana" class="grafico" style="height:300px"></div>
     </section>
     <div class="grade g2">
-      <section class="card card-corpo"><h2 id="t-ano">Casos por ano de notificação</h2><div id="g-ano" class="grafico" style="height:240px"></div></section>
-      <section class="card card-corpo"><h2 id="t-mes">Casos por mês de início dos sintomas</h2><div id="g-mes" class="grafico" style="height:240px"></div></section>
+      <section class="card card-corpo"><div class="card-titulo"><h2 id="t-ano">Casos por ano de notificação</h2>${botaoImagem("g-ano")}</div><div id="g-ano" class="grafico" style="height:240px"></div></section>
+      <section class="card card-corpo"><div class="card-titulo"><h2 id="t-mes">Casos por mês de início dos sintomas</h2>${botaoImagem("g-mes")}</div><div id="g-mes" class="grafico" style="height:240px"></div></section>
     </div>`);
   let d;
   try { d = await api(`/api/visao?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
@@ -64,10 +64,10 @@ function curvaSemanal(semana, titulo, canal, motivo) {
     { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.q1), type: "scatter", mode: "lines",
       line: { width: 0 }, hoverinfo: "skip", showlegend: false },
     { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.q3), type: "scatter", mode: "lines",
-      line: { width: 0 }, fill: "tonexty", fillcolor: css("--faixa"), showlegend: false,
+      line: { width: 0 }, fill: "tonexty", fillcolor: css("--faixa"), name: "Faixa histórica",
       customdata: canal.semanas.map((r) => `${fmt(r.q1, 1)} a ${fmt(r.q3, 1)}`), hovertemplate: "Faixa histórica: de %{customdata}<extra></extra>" },
     { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.mediana), type: "scatter", mode: "lines",
-      line: { color: css("--faixa-linha"), width: 1.4, dash: "dash" }, hoverinfo: "skip", showlegend: false },
+      line: { color: css("--faixa-linha"), width: 1.4, dash: "dash" }, hoverinfo: "skip", name: "Mediana" },
   ] : [];
   const todos = !canal || estado.anosAnteriores;
   const visiveis = anos.filter((a) => todos || a === canal.ano);

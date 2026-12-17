@@ -31,3 +31,4 @@
 @media (max-width: 520px) {
   .segmentado button { padding: 8px 12px; }
 }
+.btn[aria-busy="true"] { cursor: progress; opacity: .75; }

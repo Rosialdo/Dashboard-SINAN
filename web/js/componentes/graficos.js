@@ -1,6 +1,10 @@
 /* Gráficos com Plotly: estilo padrão, registro para limpar e redesenho ao trocar o tema. */
 
-import { css } from "../nucleo/util.js";
+import { nomeDaImagem, quebrarLinhas } from "../nucleo/arquivo.js";
+import { estado } from "../nucleo/estado.js";
+import { agravoAtual, recorteTexto } from "../nucleo/filtros.js";
+import { ico } from "../nucleo/icones.js";
+import { css, esc } from "../nucleo/util.js";
 
 const CFG = { displayModeBar: false, responsive: true, locale: "pt-BR" };
 const graficos = [];
@@ -19,10 +23,50 @@ export function layoutBase(extra = {}) {
   }, extra);
 }
 
-/** Desenha (ou atualiza) um gráfico em ``el``. */
+/** Botão "Salvar imagem" do gráfico ``id``: nasce escondido e só aparece quando ``plot`` desenha o gráfico. */
+export const botaoImagem = (id) => {
+  const t = "Salvar este gráfico como imagem (PNG)";
+  return `<button class="btn-icone" data-imagem="${id}" hidden title="${t}" aria-label="${t}">${ico("imagem")}</button>`;
+};
+
+/** Desenha (ou atualiza) um gráfico em ``el``. A promessa termina com o gráfico desenhado. */
 export function plot(el, traces, layout) {
-  Plotly.react(el, traces, layout, CFG);
   if (!graficos.includes(el)) graficos.push(el);
+  // gráfico trocado por aviso de privacidade não passa por aqui, então o botão dele continua escondido
+  el._desenho = Plotly.react(el, traces, layout, CFG)
+    .then(() => document.querySelector(`[data-imagem="${el.id}"]`)?.removeAttribute("hidden"));
+  return el._desenho;
+}
+
+/** Salva o gráfico ``el`` como PNG com título, recorte, fonte, data dos dados e legenda. O gráfico da tela não muda. */
+export async function salvarImagem(el, titulo) {
+  if (!el?.data) return;
+  const recorte = recorteTexto();
+  const m = estado.meta;
+  const quando = m.atualizado_em ? ` · Dados atualizados em ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";
+  // cópias profundas: mexer na margem de uma cópia rasa mudaria o gráfico da tela
+  const data = structuredClone(el.data), layout = structuredClone(el.layout);
+  const legenda = data.filter((t) => t.name && t.showlegend !== false).length > 1;
+  const extraB = legenda ? 40 : 0;
+  const width = Math.max(el.clientWidth, 900);
+  // recorte longo (várias UFs ou faixas) em várias linhas: ~6,5 px por letra no tamanho <sup>
+  const linhas = quebrarLinhas(recorte, Math.floor((width - 40) / 6.5));
+  // título preso ao topo (o Plotly sobe títulos de várias linhas: 30 px dão ~14 de respiro); margem = respiro + linha do título + ~22 px por linha do <sup> (recorte e fonte)
+  const extraT = 50 + 22 * (linhas.length + 1);
+  const height = el.clientHeight + extraT + extraB;
+  layout.title = {
+    text: `<b>${esc(titulo)}</b><br><sup>${linhas.map(esc).join("<br>")}<br>Fonte: ${esc(agravoAtual().fonte || "SINAN / DATASUS")}${quando}</sup>`,
+    x: 0.01, xanchor: "left", y: 1 - 30 / height, yref: "container", yanchor: "top", font: { ...layout.font, size: 17, color: css("--text") },
+  };
+  layout.paper_bgcolor = layout.plot_bgcolor = css("--card");
+  layout.margin = { ...layout.margin, t: (layout.margin?.t || 0) + extraT, b: (layout.margin?.b || 0) + extraB };
+  layout.showlegend = legenda;
+  if (legenda) layout.legend = { orientation: "h", x: 0, y: -0.22, yanchor: "top", font: layout.font };
+  const url = await Plotly.toImage({ data, layout }, { format: "png", width, height, scale: 2 });
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomeDaImagem(titulo, recorte);
+  a.click();
 }
 
 /** Libera os gráficos da tela anterior. Chamado pelo roteador ao trocar de tela. */
@@ -34,4 +78,11 @@ export function limparGraficos() {
 
 /** A tela registra como se redesenhar quando o tema (claro/escuro) muda. */
 export function definirRedesenho(fn) { _redesenhar = fn; }
-export function redesenhar() { if (_redesenhar) _redesenhar(); }
+/** Redesenha a tela e espera todos os gráficos terminarem (a impressão precisa disso antes de abrir). */
+export async function redesenhar() {
+  if (_redesenhar) _redesenhar();
+  await Promise.all(graficos.map((g) => g._desenho));
+}
+
+/** Ajusta cada gráfico à largura atual do cartão (ao preparar e ao desfazer a impressão). */
+export const redimensionarGraficos = () => Promise.all(graficos.map((g) => Plotly.Plots.resize(g)));

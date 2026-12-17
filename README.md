@@ -120,6 +120,7 @@ web/                 interface: HTML, CSS e módulos JavaScript nativos (sem bui
   js/componentes/    filtros, indicadores, gráficos, cabeçalho, avisos...
   js/paginas/        uma tela por arquivo
   css/main.css       importa os estilos na ordem: base/ (cores do tema, estrutura), componentes/, paginas/
+                     e, por último, impressao.css (regras de impressão e PDF de todas as telas)
 tests/               testes automáticos (pytest), com uma amostra real de .dbc em tests/fixtures
 referencia/          municípios, população, mapa e rótulos (já vêm prontos)
 scripts/gerar_referencias.py   regenera a pasta referencia/

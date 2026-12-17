@@ -2,16 +2,17 @@
 
 import { baixar } from "../nucleo/api.js";
 import { estado, PAGINAS } from "../nucleo/estado.js";
-import { agravoAtual, areaNome, periodoTexto, query } from "../nucleo/filtros.js";
+import { agravoAtual, query, recorteTexto } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { nomeMarca } from "../nucleo/meta.js";
 import { $, $$, esc } from "../nucleo/util.js";
+import { imprimir } from "./impressao.js";
 import { fecharSuspensos, suspenso } from "./suspenso.js";
 
 export function htmlCabecalho(id, comExportar) {
   const p = PAGINAS[id];
   const sub = p.filtros && estado.meta.agravos.length
-    ? `<div class="subtitulo">${esc(agravoAtual().nome)} · ${esc(areaNome())} · ${periodoTexto()}</div>` : "";
+    ? `<div class="subtitulo">${esc(recorteTexto())}</div>` : "";
   // no site publicado as fichas individuais não saem do servidor: só o resumo por município
   const fichas = estado.meta?.publico ? "" : `
         <button class="menu-opcao" data-exportar="xlsx">Planilha Excel (.xlsx)<small>Registros + resumos por município, semana e ano</small></button>
@@ -21,6 +22,7 @@ export function htmlCabecalho(id, comExportar) {
     + (estado.meta?.publico ? "" : " (só abre em computadores com o painel instalado)");
   const exp = comExportar ? `
     <div class="cabecalho-acoes">
+    <button class="btn" id="imprimir" title="Imprime a tela ou salva em PDF">${ico("imprimir")}Imprimir</button>
     <button class="btn" id="copiar-link" title="${dica}">${ico("link")}<span aria-live="polite">Copiar link</span></button>
     <div class="suspenso" id="exportar">
       <button class="btn" id="exportar-btn">${ico("baixar")}Exportar ${ico("seta", 'style="width:16px;height:16px"')}</button>
@@ -28,6 +30,7 @@ export function htmlCabecalho(id, comExportar) {
         <button class="menu-opcao" data-exportar="municipios">CSV – resumo por município<small>Casos, incidência e óbitos</small></button>
       </div>
     </div>
+    <p class="aviso-exportar" role="alert" aria-live="assertive"></p>
     </div>` : "";
   return `
   <header class="cabecalho">
@@ -53,16 +56,24 @@ function copiarLink(btn) {
 export function ligarExportar(raiz) {
   const copiar = $("#copiar-link", raiz);
   if (copiar) copiar.onclick = () => copiarLink(copiar);
+  const imp = $("#imprimir", raiz);
+  if (imp) imp.onclick = () => imprimir();
   const el = $("#exportar", raiz);
   if (el) suspenso(el, $("#exportar-btn", raiz), false);
   $$("[data-exportar]", raiz).forEach((b) => b.onclick = () => {
     fecharSuspensos();
-    baixar(`/api/exportar?${query({ formato: b.dataset.exportar })}`);
+    const url = `/api/exportar?${query({ formato: b.dataset.exportar })}`;
+    // shortcut: ficha completa baixa direto, sem aviso de andamento (pode não caber na memória do navegador); com streaming no servidor, passar por baixar()
+    if (b.dataset.exportar === "csv_completo") window.location = url;
+    // opção do menu mostra o andamento no botão "Exportar", que continua visível depois que o menu fecha
+    else baixar(url, b.closest("#exportar") ? $("#exportar-btn", raiz) : b);
   });
 }
 
 export function htmlRodape(esquerda) {
   const m = estado.meta;
   const quando = m.atualizado_em ? `${m.publico ? "Dados atualizados em" : "Dados baixados em"} ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";
-  return `<footer class="rodape"><span>${esquerda || quando}</span><span><b>${esc(nomeMarca())}</b> · Monitoramento para decisões em saúde</span></footer>`;
+  // a fonte fica no menu lateral, que não vai para o papel
+  const fonte = `<span class="so-impressao"> · Fonte: ${esc(agravoAtual()?.fonte || "SINAN / DATASUS")}</span>`;
+  return `<footer class="rodape"><span>${[esquerda, quando].filter(Boolean).join(" · ")}${fonte}</span><span><b>${esc(nomeMarca())}</b> · Monitoramento para decisões em saúde</span></footer>`;
 }
