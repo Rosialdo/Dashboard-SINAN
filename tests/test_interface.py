@@ -47,6 +47,26 @@ def test_index_carrega_main_como_modulo():
     assert "app.js" not in html
 
 
+def test_index_aplica_o_tema_antes_do_css():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    tema = '<script src="/static/js/tema-inicial.js"></script>'
+    assert tema in html
+    assert html.index(tema) < html.index('<link rel="stylesheet"')  # senão a página "pisca" no tema errado
+
+
+_ATRIBUTO_EVENTO = re.compile(r"""\son[a-z]+\s*=\s*["'`]""", re.I)
+
+
+@pytest.mark.parametrize("arquivo", [WEB / "index.html", *MODULOS], ids=lambda p: p.relative_to(WEB).as_posix())
+def test_sem_codigo_embutido(arquivo):
+    # o site publicado só roda scripts de arquivo (Content-Security-Policy "script-src 'self'" no Caddyfile):
+    # <script> sem src, onclick="..." ou javascript: funcionariam no computador e quebrariam só no site
+    texto = arquivo.read_text(encoding="utf-8")
+    assert not _ATRIBUTO_EVENTO.search(texto), "use addEventListener em vez de onclick=\"...\""
+    assert "javascript:" not in texto.lower()
+    assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", texto), "<script> embutido: coloque o código num arquivo"
+
+
 def test_servidor_entrega_os_modulos(cliente):
     for arquivo in MODULOS:
         caminho = "/static/" + arquivo.relative_to(WEB).as_posix()

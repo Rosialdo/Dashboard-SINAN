@@ -75,7 +75,9 @@ export async function render() {
       <p>O painel é atualizado toda semana. Volte mais tarde.</p></section>`
       : `<section class="card vazio">${ico("nuvem")}<h2>Ainda não há dados no computador</h2>
       <p>Baixe os dados do SINAN uma vez (precisa de internet). Depois o painel funciona offline.</p>
-      <button class="btn btn-prim" onclick="location.hash='#/atualizar'">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
+      <button class="btn btn-prim" id="ir-atualizar">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
+    // evento ligado aqui, não como atributo no HTML: o site publicado proíbe código embutido (CSP)
+    $("#ir-atualizar")?.addEventListener("click", () => { location.hash = "#/atualizar"; });
     return;
   }
   raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas() : "");
