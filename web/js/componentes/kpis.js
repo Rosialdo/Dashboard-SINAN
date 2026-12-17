@@ -1,5 +1,6 @@
 /* Quadros de indicadores do topo (notificações, confirmados, incidência...). */
 
+import { estado } from "../nucleo/estado.js";
 import { agravoAtual, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
@@ -7,8 +8,25 @@ import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
 export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
 
-/** Seis quadros vazios (telas de ``mostrarKpis``; a Qualidade tem quatro) no lugar dos indicadores, com o mesmo tamanho, para a tela não pular quando chegam. */
-export const ESQUELETO_KPIS = `<section class="kpis" aria-hidden="true">${'<div class="card kpi esqueleto esqueleto-kpi"></div>'.repeat(6)}</section>`;
+/**
+ * Os seis quadros (telas de ``mostrarKpis``; a Qualidade tem quatro) vazios enquanto os números carregam.
+ * Montados pelo próprio ``htmlKpis`` com o conteúdo provável (variação, percentuais), para terem a
+ * altura dos quadros de verdade em qualquer largura e a curva não pular quando os números chegam.
+ */
+export function esqueletoKpis() {
+  const ag = agravoAtual(), f = estado.f;
+  const privado = estado.meta.publico && !!f.mun; // o servidor não manda óbitos nem variação
+  // o servidor só calcula a variação com o ano anterior baixado (servicos.variacao_ano_anterior)
+  const variacao = !privado && ag.anos.includes(f.fim - 1)
+    ? { ano: f.fim, ano_anterior: f.fim - 1, semana: 1, notificacoes: 88, confirmados: 88, obitos: 88 } : null;
+  const semIncidencia = f.sexo.length || f.faixa.length || f.local === "not";
+  // shortcut: hospitalização é suposta presente nos agravos com confirmação; erra a altura se faltar o campo
+  const ind = { notificacoes: 88888, confirmados: 44444, incidencia: semIncidencia ? null : 888.8, n_anos: f.fim - f.ini + 1,
+    obitos: privado ? null : 88, letalidade: privado ? null : 0.88, hospitalizados: 8, hosp_informado: ag.todos_casos ? 0 : 88,
+    ultima_notificacao: "2000-12-31", variacao };
+  return htmlKpis(ind).replace('<section class="kpis"', '<section class="kpis esqueleto-kpis" aria-hidden="true"')
+    .replaceAll('class="card kpi"', 'class="card kpi esqueleto"');
+}
 
 /** Um quadro. ``ajuda`` aparece no ícone "i"; ``variacao`` é HTML pronto, posto depois do valor. */
 export function kpi(rotulo, valor, ajuda, sub = "", pilula = "", variacao = "") {
