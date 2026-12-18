@@ -587,3 +587,11 @@ def test_link_para_pular_o_menu():
     assert ".pular" in css and not re.search(r"outline:\s*(none|0)", css)
     imp = (WEB / "css/impressao.css").read_text(encoding="utf-8")
     assert imp.count(".pular") == 2
+
+
+def test_aria_label_so_com_papel():
+    # aria-label em <span>/<div> sem role é proibido (o Lighthouse reprova): o ícone "i" é imagem, a variação é nota
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
+    filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
+    assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros
