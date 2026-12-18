@@ -48,7 +48,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 - **Indicadores:** notificações, casos confirmados, incidência por 100 mil habitantes, óbitos,
   letalidade e hospitalizações.
 - **📈 Evolução no tempo:** curva epidêmica por semana epidemiológica comparando os anos, mais os
-  totais por ano e por mês.
+  totais por ano e por mês. Para dengue, chikungunya e zika com um município escolhido, um link
+  leva à página do município no InfoDengue (nível de alerta e estimativa das últimas semanas).
 - **🗺️ Mapa e municípios:** mapa de incidência, de incidência suavizada (que aproxima da média os municípios pequenos) ou de número de casos e ranking dos municípios.
 - **👥 Perfil dos casos:** pirâmide etária, raça/cor, classificação final, evolução e critério de
   confirmação.

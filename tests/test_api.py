@@ -104,6 +104,25 @@ def test_exportar_municipios_igual_ao_mapa(cliente, dados_teste):
         pytest.approx(list(api["incidencia_suavizada"].astype(float).round(6)), nan_ok=True)
 
 
+def test_meta_traz_cod7(cliente):
+    # o link do InfoDengue usa o código IBGE de 7 dígitos
+    muns = cliente.get("/api/meta").json()["municipios"]
+    assert muns
+    for m in muns:
+        assert isinstance(m["cod7"], str) and len(m["cod7"]) == 7 and m["cod7"].isdigit()
+        assert m["cod7"].startswith(m["cod6"])
+    assert len({m["cod7"] for m in muns}) == len(muns)
+
+
+def test_mapa_e_csv_sem_cod7(cliente, dados_teste):
+    import io
+
+    assert all("cod7" not in m for m in cliente.get("/api/mapa?agravo=ACBI").json()["municipios"])
+    r = cliente.get("/api/exportar?agravo=ACBI&formato=municipios")
+    csv = pd.read_csv(io.BytesIO(r.content), sep=";", decimal=",", encoding="utf-8-sig", dtype=str)
+    assert not any("cod7" in c.lower() or csv[c].str.fullmatch(r"\d{7}").all() for c in csv.columns)
+
+
 def test_registros_paginados(cliente, dados_teste):
     p0 = cliente.get("/api/registros?agravo=ACBI&pagina=0").json()
     p1 = cliente.get("/api/registros?agravo=ACBI&pagina=1").json()

@@ -1122,7 +1122,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 11 | N11 — Variação em relação ao ano anterior | `feature/variacao-ano-anterior` | – |
 | 12 | N22 — Imagem dos gráficos, impressão e aviso "Preparando o arquivo..." | `feature/imagem-impressao` | – |
 | 13 | N15 — Primeira tela mais compacta | `feature/primeira-tela` | – |
-| 14 | Link para o InfoDengue do município (no lugar da N14) | `feature/link-infodengue` | – |
+| 14 | ~~Link para o InfoDengue do município (no lugar da N14)~~ **feito** (ISSUE #38): link na Visão geral para dengue, chikungunya e zika com município escolhido | `feature/link-infodengue` | – |
 
 **P3 — Fase 2**
 
