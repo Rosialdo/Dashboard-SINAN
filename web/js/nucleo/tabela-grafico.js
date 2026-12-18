@@ -3,8 +3,9 @@
 
 /** Uma linha por categoria (semana, ano, faixa etária) e uma coluna por série com nome.
     Trace sem ``name`` (o limite invisível da faixa) fica de fora; ``customdata`` vence o eixo (pirâmide, faixa em texto);
-    valor que falta vira null, para a tela mostrar "sem dado" e não zero. */
-export function dadosDaTabela(traces) {
+    valor que falta vira null, para a tela mostrar "sem dado" e não zero. Com ``zeros`` (contagens que só vêm
+    quando há casos, como as semanas), o que falta até a última categoria da série vale 0 e só o fim fica null. */
+export function dadosDaTabela(traces, { zeros = false } = {}) {
   const comNome = traces.filter((t) => t.name);
   const eixos = comNome.map((t) => t.orientation === "h" ? { cat: t.y, val: t.x } : { cat: t.x, val: t.y });
   let categorias = [...new Set(eixos.flatMap((e) => e.cat || []))];
@@ -12,7 +13,8 @@ export function dadosDaTabela(traces) {
   const series = comNome.map((t, i) => {
     const { cat = [], val = [] } = eixos[i];
     const valor = new Map(cat.map((c, j) => [c, (t.customdata || val)[j] ?? null]));
-    return { nome: t.name, valores: categorias.map((c) => valor.has(c) ? valor.get(c) : null) };
+    const ultima = zeros ? Math.max(-1, ...cat.map((c) => categorias.indexOf(c))) : -1;
+    return { nome: t.name, valores: categorias.map((c, k) => valor.has(c) ? valor.get(c) : k < ultima ? 0 : null) };
   });
   return { categorias, series };
 }

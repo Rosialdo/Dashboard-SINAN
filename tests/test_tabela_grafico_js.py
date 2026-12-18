@@ -72,3 +72,17 @@ def test_curva_semanal_no_formato_de_visao_js(js):
 
 def test_vazio(js):
     assert js("dadosDaTabela([])") == {"categorias": [], "series": []}
+
+
+def test_zeros_completa_semana_sem_casos_e_deixa_o_fim_sem_dado(js):
+    # a consulta semanal só devolve semanas com casos: a semana 2 de 2025 teve zero, não "sem dado"
+    r = js('dadosDaTabela([{name:"2025",x:[1,3,4],y:[4,6,2]},{name:"2026",x:[1,2],y:[7,8]}], {zeros:true})')
+    assert r["categorias"] == [1, 2, 3, 4]
+    assert r["series"][0]["valores"] == [4, 0, 6, 2]
+    assert r["series"][1]["valores"] == [7, 8, None, None]  # depois da última notificação do ano
+
+
+def test_zeros_nao_mexe_em_customdata_nem_no_comeco(js):
+    r = js('dadosDaTabela([{name:"F",x:[1,3],y:[1,1],customdata:["a","b"]},{name:"2025",x:[2,3],y:[5,6]}], {zeros:true})')
+    assert r["series"][0]["valores"] == ["a", 0, "b"]
+    assert r["series"][1]["valores"] == [0, 5, 6]  # semana 1 sem casos antes da primeira notificação também é zero
