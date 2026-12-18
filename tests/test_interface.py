@@ -502,3 +502,19 @@ def test_impressao_tabelas_cabem_na_folha():
     impressao = css.split("@media print", 1)[1]
     assert re.search(r"\.tabela-wrap\s*\{[^}]*overflow:\s*visible", impressao)
     assert re.search(r"th,\s*td\s*\{[^}]*white-space:\s*normal", impressao)
+
+
+def test_dicas_abrem_com_o_foco_e_fecham_com_esc():
+    dica = (WEB / "js/componentes/dica.js").read_text(encoding="utf-8")
+    for t in ('"focusin"', '"focusout"', '"Escape"', "alvoDaDica", "juntarId", "tirarId", "setTimeout"):
+        assert t in dica, t
+    assert 'role="tooltip"' in (WEB / "index.html").read_text(encoding="utf-8")
+    css = (WEB / "css/componentes/blocos.css").read_text(encoding="utf-8")
+    assert ".tooltip.interativa" in css and "pointer-events: auto" in css
+
+
+def test_todo_data_tip_recebe_foco():
+    # hoje passa (.info e .kpi-var têm tabindex="0"); protege as dicas futuras
+    for arq in MODULOS:
+        for tag in re.findall(r"<[^<>]*\sdata-tip=[^<>]*>", arq.read_text(encoding="utf-8")):
+            assert re.match(r"<(button|a|input)\b", tag) or 'tabindex="0"' in tag, f"{arq.name}: {tag[:60]}"
