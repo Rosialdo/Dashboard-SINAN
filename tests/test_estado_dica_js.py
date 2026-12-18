@@ -33,10 +33,6 @@ def test_modulo_nao_importa_nada():
     assert not re.search(r"^\s*import\b", FONTE.read_text(encoding="utf-8"), re.M)
 
 
-def test_modulo_nao_importa_nada():
-    assert not re.search(r"^\s*import\b", FONTE.read_text(encoding="utf-8"), re.M)
-
-
 def test_foco_abre(js):
     assert js('alvoDaDica({foco:"a",mouse:null,dispensada:false})') == "a"
 
