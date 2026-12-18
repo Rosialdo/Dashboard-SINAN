@@ -200,6 +200,58 @@ def test_validacao_em_portugues(cliente, url):
     assert r.json()["erro"].startswith("Parâmetro inválido.")
 
 
+@pytest.mark.parametrize("url, esperado", [
+    ("/api/visao?agravo=ACBI&contagem=xyz",
+     "Parâmetro inválido. contagem: precisa ser um destes valores: 'confirmados', 'provaveis' ou 'todas'"),
+    ("/api/registros?agravo=ACBI&pagina=-1", "Parâmetro inválido. pagina: precisa ser maior ou igual a 0"),
+    ("/api/variavel?agravo=ACBI&id=abc", "Parâmetro inválido. id: precisa ser um número inteiro"),
+    ("/api/visao?agravo=ACBI&ini=2020.5", "Parâmetro inválido. ini: precisa ser um número inteiro"),
+])
+def test_validacao_traduzida(cliente, url, esperado):
+    assert cliente.get(url).json()["erro"] == esperado
+
+
+@pytest.mark.parametrize("corpo, esperado", [
+    ('{"anos": ["dois mil"]}', "Parâmetro inválido. anos (item 1): precisa ser um número inteiro"),
+    ('{"anos": "x"}', "Parâmetro inválido. anos: precisa ser uma lista"),
+    ("{quebrado", "Parâmetro inválido. O conteúdo enviado não é um JSON válido"),
+    ("[1, 2]", "Parâmetro inválido. O conteúdo enviado precisa ser um objeto JSON"),
+])
+def test_corpo_invalido_traduzido(cliente, corpo, esperado):
+    r = cliente.post("/api/dados/atualizar", content=corpo, headers={"Content-Type": "application/json"})
+    assert r.status_code == 400 and r.json()["erro"] == esperado
+
+
+def test_validacao_mantem_mensagem_dos_validadores(cliente):
+    # os validadores do próprio painel já escrevem em português: a mensagem passa inteira, sem "Value error"
+    r = cliente.post("/api/dados/atualizar", json={"agravos": ["DENG"], "anos": [2024], "ufs": ["XX"]})
+    assert r.status_code == 400
+    assert r.json()["erro"] == "Parâmetro inválido. ufs: UF desconhecida: XX"
+
+
+@pytest.mark.parametrize("url", ["/nao-existe", "/api/nao-existe", "/static/nao-existe.js"])
+def test_endereco_inexistente_em_portugues(cliente, url):
+    r = cliente.get(url)
+    assert r.status_code == 404
+    assert r.json() == {"erro": "Endereço não encontrado."}
+
+
+def test_metodo_nao_aceito_em_portugues(cliente):
+    r = cliente.put("/api/meta", json={})
+    assert r.status_code == 405
+    assert r.json() == {"erro": "Este endereço não aceita esse tipo de pedido."}
+    assert r.headers["allow"] == "GET"  # o cabeçalho que diz o que é aceito continua
+
+
+def test_nenhum_erro_em_ingles(cliente):
+    respostas = [cliente.get(u) for u in ("/x", "/api/visao?agravo=ACBI&local=outro", "/api/exportar?agravo=ACBI&formato=pdf")]
+    respostas.append(cliente.delete("/api/meta"))
+    for r in respostas:
+        texto = r.json()["erro"]
+        for ingles in ("Input should", "Not Found", "Method Not Allowed", "detail", " or '"):
+            assert ingles not in texto, texto
+
+
 def test_corpo_invalido_no_post(cliente):
     r = cliente.post("/api/dados/atualizar", json={"agravos": ["DENG"], "anos": ["dois mil"], "ufs": ["RR"]})
     assert r.status_code == 400 and "anos" in r.json()["erro"]
