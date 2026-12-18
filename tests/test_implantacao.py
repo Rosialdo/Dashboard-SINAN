@@ -73,6 +73,37 @@ def test_porta_80_so_redireciona_com_os_mesmos_tempos_limite():
     http = _bloco_caddy(_caddyfile(), "http://{$SINAN_HOSTS}")
     assert [lin.strip() for lin in http.strip().splitlines()] == ["redir https://{host}{uri} permanent"]
 
+def _cabecalho_caddy(nome: str) -> str:
+    """Valor de um cabeçalho do bloco ``header`` do site HTTPS."""
+    site = _bloco_caddy(_caddyfile(), "\n{$SINAN_HOSTS}")
+    for linha in _bloco_caddy(site, "header").splitlines():
+        partes = linha.strip().split(None, 1)
+        if partes and partes[0] == nome:
+            return partes[1].strip('"')
+    raise AssertionError(f"cabeçalho {nome} ausente no Caddyfile")
+
+
+def test_proxy_politica_de_conteudo_so_aceita_codigo_do_painel():
+    csp = {d.split()[0]: d.split()[1:] for d in _cabecalho_caddy("Content-Security-Policy").split(";") if d.strip()}
+    # scripts: só arquivos do próprio painel; nada embutido, nada de fora, sem eval
+    assert csp["script-src"] == ["'self'"]
+    assert csp["default-src"] == ["'self'"]
+    for diretiva in ("connect-src", "font-src"):
+        assert csp[diretiva] == ["'self'"], diretiva
+    assert csp["object-src"] == ["'none'"] and csp["frame-ancestors"] == ["'none'"]
+    assert csp["base-uri"] == ["'none'"]
+    # imagens dos gráficos (Plotly.toImage) e ícones em data:
+    assert set(csp["img-src"]) == {"'self'", "data:", "blob:"}
+    todas = " ".join(" ".join(v) for v in csp.values())
+    assert "http" not in todas and "*" not in todas  # nenhum site de fora liberado
+
+
+def test_proxy_desliga_recursos_do_navegador_sem_uso():
+    politica = _cabecalho_caddy("Permissions-Policy")
+    for recurso in ("camera", "microphone", "geolocation"):
+        assert f"{recurso}=()" in politica
+
+
 def test_limite_api_continua():
     zona = _bloco_caddy(_caddyfile(), "zone api")
     assert "path /api/*" in zona and "key {remote_host}" in zona

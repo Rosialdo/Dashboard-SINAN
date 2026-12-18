@@ -36,6 +36,11 @@ http://{$SINAN_HOSTS} {
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
 		Strict-Transport-Security "max-age=31536000"
+		# só roda código servido pelo próprio painel: nada embutido, nada de fora, sem eval.
+		# style 'unsafe-inline': o Plotly e a interface usam style="" e <style>; imagens data:/blob: são o
+		# ícone, o fundo dos campos e o PNG dos gráficos (Plotly.toImage)
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
 	}
 

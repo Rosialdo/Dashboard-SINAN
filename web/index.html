@@ -5,14 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vigilância Epidemiológica</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300899c' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'/%3E%3C/svg%3E">
-  <script>
-    // aplica o tema salvo antes de desenhar a página (evita "piscar")
-    try {
-      // sem escolha salva, abre no claro (não segue o modo escuro do sistema)
-      const t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("tema");
-      document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
-    } catch (e) {}
-  </script>
+  <script src="/static/js/tema-inicial.js"></script>
   <link rel="stylesheet" href="/static/css/main.css">
   <script src="/vendor/plotly.min.js"></script>
 </head>
