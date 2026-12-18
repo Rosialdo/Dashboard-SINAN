@@ -113,7 +113,7 @@ def suavizada_disponivel(f: cq.Filtro) -> bool:
 def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     """Todos os municípios da área (inclusive os sem casos), com casos e incidência."""
     dados = cq.por_municipio(f)
-    base = cq.municipios_da_uf(list(area)).drop(columns="cod7")  # cod7 só serve ao link do InfoDengue
+    base = cq.municipios_da_uf(list(area)).drop(columns="cod7", errors="ignore")  # cod7 só serve ao link do InfoDengue
     if f.municipios:
         base = base[base["cod6"].isin(f.municipios)]
     t = base.merge(dados.drop(columns=["municipio", "uf", "populacao", "incidencia"]), on="cod6", how="left")
