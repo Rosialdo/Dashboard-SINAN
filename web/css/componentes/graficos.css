@@ -19,6 +19,12 @@
 .card-titulo:has(> [data-imagem]) { padding-right: 40px; }
 .card-titulo > [data-imagem] { position: absolute; top: 14px; right: 14px; }
 
+/* "Ver em tabela": números do gráfico para leitor de tela e para conferir; rolagem própria, para não esticar o cartão */
+.tabela-grafico { margin-top: 8px; font-size: 14px; }
+.tabela-grafico > summary { cursor: pointer; color: var(--accent-text); width: fit-content; }
+.tabela-grafico .tabela-wrap { max-height: 360px; overflow: auto; }
+.tabela-grafico caption { text-align: left; padding: 8px 16px; color: var(--text-2); }
+
 .barras { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .barra-linha { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 92px; gap: 12px; align-items: center; font-size: 14px; }
 .barra-rotulo { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

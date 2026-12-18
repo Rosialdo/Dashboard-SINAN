@@ -442,7 +442,7 @@ def test_impressao_importada_por_ultimo():
 def test_impressao_esconde_o_que_nao_e_conteudo():
     css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
     assert "@media print" in css and "@page" in css and "html.imprimindo" in css
-    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]",
+    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]", ".tabela-grafico > summary",
                 ".btn", ".zoom", ".busca", ".alerta .fechar"):
         assert sel in css, sel
     assert "print-color-adjust: exact" in css
@@ -550,3 +550,27 @@ def test_municipio_escolhido_sem_mouse():
     lista = mapa.split("function listaMunicipios")[1].split("\nfunction ")[0]
     assert "cod6.localeCompare" in lista  # desempate: há nomes repetidos entre UFs
     assert "escolha-mun" in (WEB / "css/impressao.css").read_text(encoding="utf-8")
+
+
+def test_cada_grafico_tem_ver_em_tabela():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    trecho = graf[graf.index("export function plot"):graf.index("export async function salvarImagem")]
+    for t in ("dadosDaTabela", "<details", "Ver em tabela", "<caption", 'scope="col"', 'scope="row"',
+              '"role", "img"', '"afterend"', "esc(s.nome)"):
+        assert t in trecho, t  # tabela é irmã do gráfico, fora do role="img"
+    assert "tabela = " not in trecho  # toda chamada diz o nome da primeira coluna
+    for arq in ("visao.js", "perfil.js"):
+        js = (WEB / "js/paginas" / arq).read_text(encoding="utf-8")
+        assert js.count("plot($(") == js.count("categoria:"), arq
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert visao.count("name: t") == 2  # ano e mês entram na tabela
+    assert "zeros: true" in visao  # semanas sem casos não viram "sem dado"
+
+
+def test_impressao_mostra_tabela_aberta_e_esconde_o_botao():
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert css.count(".tabela-grafico > summary") == 2
+    assert not re.search(r"\.tabela-grafico\s*[,{]", css)  # o details inteiro nunca é escondido
+    assert ":not(:has(details[open]))" in css  # cartão com tabela longa pode quebrar a página
+    assert ".js-plotly-plot { break-inside: avoid; }" in css  # o gráfico em si não se parte
+    assert ".tabela-grafico .tabela-wrap { max-height: none; }" in css  # sem corte no papel

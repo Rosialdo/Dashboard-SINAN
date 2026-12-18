@@ -62,5 +62,6 @@ function piramide(linhas) {
       marker: { color: css("--serie-2"), cornerradius: 3 }, hovertemplate: "Feminino, %{y}: %{customdata:,.0f}<extra></extra>" },
   ], layoutBase({ barmode: "relative", bargap: 0.14, margin: { l: 56, r: 12, t: 6, b: 30 },
     xaxis: { ...layoutBase().xaxis, tickvals: ticks, ticktext: ticks.map((v) => fmt(Math.abs(v))), range: [-lim * 1.05, lim * 1.05] },
-    yaxis: { ...layoutBase().yaxis, showgrid: false, rangemode: undefined } }));
+    yaxis: { ...layoutBase().yaxis, showgrid: false, rangemode: undefined } }),
+    { categoria: "Faixa etária (anos)" });
 }
