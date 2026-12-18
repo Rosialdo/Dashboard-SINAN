@@ -72,3 +72,18 @@ def test_ordenar_e_escolher_municipio_so_com_teclado(abrir):  # noqa: F811
     assert pg.inner_text("#lateral h2") == escolhido.rsplit(" (", 1)[0]
     assert pg.locator("path.mun.sel").count() == 1
     assert pg.evaluate("document.activeElement.id") == "sel-mun"
+
+
+def test_dica_do_mapa_nao_apaga_a_do_foco_e_fecha_com_esc(abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.focus("#kpis .info")
+    texto_foco = pg.inner_text("#tooltip")
+    # mesma instância do módulo que a página usa (mesmo endereço)
+    pg.evaluate('import("/static/js/componentes/dica.js").then((m) => m.mostrarDica("<b>Município</b>", 50, 50))')
+    pg.wait_for_timeout(300)  # o temporizador de saída do mouse não pode trazer a dica do foco por cima
+    assert pg.inner_text("#tooltip") == "Município"
+    pg.keyboard.press("Escape")  # 1.4.13: a dica do mapa também se dispensa
+    assert not pg.evaluate(DICA_ABERTA)
+    pg.evaluate('import("/static/js/componentes/dica.js")'
+                '.then((m) => { m.mostrarDica("<b>Município</b>", 50, 50); m.esconderDica(); })')
+    assert pg.evaluate(DICA_ABERTA) and pg.inner_text("#tooltip") == texto_foco  # o mouse saiu do mapa: volta a do foco

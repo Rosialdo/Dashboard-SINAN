@@ -8,10 +8,12 @@ export const dica = () => $("#tooltip");
 // quem pede a dica de um [data-tip]: o mouse, o foco do teclado, ou ninguém depois do Esc
 const s = { foco: null, mouse: null, dispensada: false };
 let aberto = null, saida = null;
+let noMapa = false; // dica de município visível: a do foco espera o mouse sair do mapa
 
 /** Mostra ``html`` perto do ponto (x, y) da tela (municípios do mapa: segue o cursor, não recebe o mouse). */
 export function mostrarDica(html, x, y) {
   fechar();
+  noMapa = true;
   const tip = dica();
   tip.innerHTML = html;
   tip.style.display = "block";
@@ -19,7 +21,13 @@ export function mostrarDica(html, x, y) {
   tip.style.top = y + "px";
 }
 
-export function esconderDica() { if (!aberto) dica().style.display = "none"; }
+/** Esconde a dica do município; se havia uma dica pedida pelo foco, ela volta. */
+export function esconderDica() {
+  if (aberto) return;
+  noMapa = false;
+  dica().style.display = "none";
+  atualizar();
+}
 
 function abrir(alvo) {
   const tip = dica();
@@ -47,6 +55,7 @@ function fechar() {
 }
 
 function atualizar() {
+  if (noMapa) return; // a dica do município tem a vez enquanto o mouse está no mapa
   const alvo = alvoDaDica(s);
   if (alvo === aberto) return;
   fechar();
@@ -66,6 +75,7 @@ const cancelarSaida = () => { clearTimeout(saida); saida = null; };
 export function reiniciarDica() {
   cancelarSaida();
   Object.assign(s, { foco: null, mouse: null, dispensada: false });
+  noMapa = false;
   fechar();
   dica().style.display = "none";
 }
@@ -82,6 +92,7 @@ export function ligarDicas() {
   document.addEventListener("focusin", (e) => trocar("foco", e.target.closest?.("[data-tip]") || null));
   document.addEventListener("focusout", () => trocar("foco", null));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && aberto) { s.dispensada = true; atualizar(); }
+    if (e.key !== "Escape") return;
+    if (aberto) { s.dispensada = true; atualizar(); } else if (noMapa) { noMapa = false; dica().style.display = "none"; } // 1.4.13: a do mapa também se dispensa
   });
 }
