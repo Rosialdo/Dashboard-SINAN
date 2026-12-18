@@ -442,7 +442,7 @@ def test_impressao_importada_por_ultimo():
 def test_impressao_esconde_o_que_nao_e_conteudo():
     css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
     assert "@media print" in css and "@page" in css and "html.imprimindo" in css
-    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]",
+    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]", ".tabela-grafico > summary",
                 ".btn", ".zoom", ".busca", ".alerta .fechar"):
         assert sel in css, sel
     assert "print-color-adjust: exact" in css
@@ -502,3 +502,96 @@ def test_impressao_tabelas_cabem_na_folha():
     impressao = css.split("@media print", 1)[1]
     assert re.search(r"\.tabela-wrap\s*\{[^}]*overflow:\s*visible", impressao)
     assert re.search(r"th,\s*td\s*\{[^}]*white-space:\s*normal", impressao)
+
+
+def test_dicas_abrem_com_o_foco_e_fecham_com_esc():
+    dica = (WEB / "js/componentes/dica.js").read_text(encoding="utf-8")
+    for t in ('"focusin"', '"focusout"', '"Escape"', "alvoDaDica", "juntarId", "tirarId", "setTimeout"):
+        assert t in dica, t
+    assert 'role="tooltip"' in (WEB / "index.html").read_text(encoding="utf-8")
+    css = (WEB / "css/componentes/blocos.css").read_text(encoding="utf-8")
+    assert ".tooltip.interativa" in css and "pointer-events: auto" in css
+
+
+def test_todo_data_tip_recebe_foco():
+    # hoje passa (.info e .kpi-var têm tabindex="0"); protege as dicas futuras
+    for arq in MODULOS:
+        for tag in re.findall(r"<[^<>]*\sdata-tip=[^<>]*>", arq.read_text(encoding="utf-8")):
+            assert re.match(r"<(button|a|input)\b", tag) or 'tabindex="0"' in tag, f"{arq.name}: {tag[:60]}"
+
+
+def test_titulos_da_tabela_ordenam_pelo_teclado():
+    tabela = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
+    assert '<button type="button" class="botao-ord"' in tabela
+    assert '"none"' not in tabela  # aria-sort só na coluna ordenada
+    assert 'aria-hidden="true"' in tabela  # a seta não é lida, quem informa é o aria-sort
+    assert ".focus()" in tabela  # o foco volta ao título depois de redesenhar
+    assert '<caption class="so-leitor">' in tabela  # avisa que os títulos ordenam
+    assert 'aria-live="polite"' in tabela and "em ordem" in tabela
+    css = (WEB / "css/componentes/tabelas.css").read_text(encoding="utf-8")
+    assert ".botao-ord" in css
+    assert ".so-leitor" in (WEB / "css/base/base.css").read_text(encoding="utf-8")
+    assert "botao-ord" not in (WEB / "css/impressao.css").read_text(encoding="utf-8")  # título continua impresso
+
+
+def test_trocar_de_tela_fecha_a_dica():
+    # o elemento com foco some no innerHTML sem garantia de focusout: a dica ficaria aberta na tela nova
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    assert "reiniciarDica();" in rot.split("limparGraficos();")[1].split("raiz.innerHTML")[0]
+
+
+def test_municipio_escolhido_sem_mouse():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert '<select id="sel-mun"' in mapa and 'for="sel-mun"' in mapa and "Ver detalhes do município" in mapa
+    assert mapa.count("selecionarMunicipio(") >= 3  # definição + clique no mapa + lista
+    sel = mapa.split("function selecionarMunicipio")[1].split("\nfunction ")[0]
+    assert "estado.f" not in sel and "desenhar()" not in sel and "desenharMapa" not in sel
+    assert "tabela" in mapa.split('role="img"')[1].split(">")[0]  # a descrição do mapa aponta para a tabela
+    lista = mapa.split("function listaMunicipios")[1].split("\nfunction ")[0]
+    assert "cod6.localeCompare" in lista  # desempate: há nomes repetidos entre UFs
+    assert "escolha-mun" in (WEB / "css/impressao.css").read_text(encoding="utf-8")
+
+
+def test_cada_grafico_tem_ver_em_tabela():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    trecho = graf[graf.index("export function plot"):graf.index("export async function salvarImagem")]
+    for t in ("dadosDaTabela", "<details", "Ver em tabela", "<caption", 'scope="col"', 'scope="row"',
+              '"role", "img"', '"afterend"', "esc(s.nome)", "`. ${traco}`"):
+        assert t in trecho, t  # tabela é irmã do gráfico, fora do role="img"
+    assert "tabela = " not in trecho  # toda chamada diz o nome da primeira coluna
+    for arq in ("visao.js", "perfil.js"):
+        js = (WEB / "js/paginas" / arq).read_text(encoding="utf-8")
+        assert js.count("plot($(") == js.count("categoria:"), arq
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert visao.count("name: t") == 2  # ano e mês entram na tabela
+    assert "zeros: true" in visao  # semanas sem casos não viram "sem dado"
+
+
+def test_impressao_mostra_tabela_aberta_e_esconde_o_botao():
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert css.count(".tabela-grafico > summary") == 2
+    assert not re.search(r"\.tabela-grafico\s*[,{]", css)  # o details inteiro nunca é escondido
+    assert ":not(:has(details[open]))" in css  # cartão com tabela longa pode quebrar a página
+    assert ".js-plotly-plot { break-inside: avoid; }" in css  # o gráfico em si não se parte
+    assert ".tabela-grafico .tabela-wrap { max-height: none; }" in css  # sem corte no papel
+
+
+def test_link_para_pular_o_menu():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert html.index('class="pular"') < html.index('id="sidebar"')
+    assert 'href="#pagina"' in html and '<div id="pagina" tabindex="-1"></div>' in html  # pula também o botão do menu
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    linha = main.split('$(".pular")')[1].split("\n")[0]
+    assert "preventDefault" in linha and '"#pagina"' in linha and "focus()" in linha  # sem troca de tela
+    css = (WEB / "css/base/estrutura.css").read_text(encoding="utf-8")
+    assert ".pular" in css and not re.search(r"outline:\s*(none|0)", css)
+    imp = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert imp.count(".pular") == 2
+
+
+def test_aria_label_so_com_papel():
+    # aria-label em <span>/<div> sem role é proibido (o Lighthouse reprova): o ícone "i" é imagem, a variação é nota
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
+    filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
+    assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros

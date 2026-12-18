@@ -15,6 +15,7 @@
   box-shadow: 0 6px 18px rgba(0,0,0,.2);
 }
 .tooltip b { font-weight: 700; }
+.tooltip.interativa { pointer-events: auto; } /* dicas dos ícones: o mouse pode passar sobre elas (WCAG 1.4.13) */
 .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .passo { display: flex; gap: 12px; }
 .passo .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; display: flex; align-items: center; justify-content: center; }

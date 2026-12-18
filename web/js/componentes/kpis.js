@@ -31,7 +31,7 @@ export function esqueletoKpis() {
 /** Um quadro. ``ajuda`` aparece no ícone "i"; ``variacao`` é HTML pronto, posto depois do valor. */
 export function kpi(rotulo, valor, ajuda, sub = "", pilula = "", variacao = "") {
   return `<div class="card kpi"><div class="kpi-rotulo">${rotulo}
-    <span class="info" data-tip="${esc(ajuda)}" tabindex="0" aria-label="${esc(ajuda)}">${ico("info")}</span></div>
+    <span class="info" role="img" data-tip="${esc(ajuda)}" tabindex="0" aria-label="${esc(ajuda)}">${ico("info")}</span></div>
     <div class="kpi-valor">${valor}</div>${variacao}${sub ? `<div class="kpi-sub">${sub}</div>` : ""}${pilula ? `<span class="pilula">${pilula}</span>` : ""}</div>`;
 }
 
@@ -46,7 +46,7 @@ export function htmlKpis(ind) {
     const tv = v && textoVariacao(v[chave], v.ano_anterior);
     if (!tv) return "";
     const dica = dicaVariacao(v);
-    return `<div class="kpi-var" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${tv.texto}. ${dica}`)}">${v.ano}: `
+    return `<div class="kpi-var" role="note" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${tv.texto}. ${dica}`)}">${v.ano}: `
       + `${tv.seta ? `<span aria-hidden="true">${tv.seta}</span> ` : ""}${esc(tv.texto)}</div>`;
   };
   const conf = ag.todos_casos

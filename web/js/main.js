@@ -58,6 +58,8 @@ async function iniciar() {
 
   aplicarTema(document.documentElement.dataset.theme || "light");
   $$(".tema button").forEach((b) => b.onclick = () => aplicarTema(b.dataset.tema));
+  // o roteador usa o #: sem preventDefault, o link de pular trocaria de tela
+  $(".pular").onclick = (e) => { e.preventDefault(); $("#pagina").focus(); };
   $("#menu-abrir").onclick = () => $("#sidebar").classList.add("aberta");
   $("#menu-fechar").onclick = () => $("#sidebar").classList.remove("aberta");
   $("#sidebar-fundo").onclick = () => $("#sidebar").classList.remove("aberta");
