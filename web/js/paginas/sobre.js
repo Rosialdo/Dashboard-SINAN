@@ -47,7 +47,7 @@ export function montar(raiz) {
     <h2 style="margin-top:22px">Cuidados na interpretação</h2>
     <ul>
       <li>Os anos mais recentes são <b>preliminares</b> e mudam a cada atualização do DATASUS.</li>
-      <li>As últimas semanas sempre parecem menores por causa do atraso entre o início dos sintomas e o registro. O painel não corrige esse atraso. Para dengue, chikungunya e zika, com um município escolhido, a Visão geral traz um link para o <a href="https://info.dengue.mat.br" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">InfoDengue</a> (Fiocruz/FGV). Lá, a estimativa das últimas semanas corrigida pelo atraso e o nível de alerta são calculados pelo InfoDengue, com método próprio, e não por este painel.</li>
+      <li>As últimas semanas sempre parecem menores por causa do atraso entre o início dos sintomas e o registro. O painel não corrige esse atraso. Para dengue, chikungunya e zika, com um município escolhido, a Visão geral traz um link para o <a href="https://info.dengue.mat.br" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">InfoDengue</a>, da Fundação Oswaldo Cruz e da Fundação Getulio Vargas. Lá, a estimativa das últimas semanas corrigida pelo atraso e o nível de alerta são calculados pelo InfoDengue, com método próprio, e não por este painel.</li>
       <li>Municípios pequenos têm incidências instáveis: poucos casos mudam muito a taxa. Para compará-los, use a incidência suavizada no mapa.</li>
       <li>Os arquivos de dengue do DATASUS não trazem os casos descartados.</li>
       <li>Na Amazônia Legal, a malária é notificada no SIVEP-Malária, não no SINAN.</li>
