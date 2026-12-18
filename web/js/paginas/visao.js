@@ -6,14 +6,15 @@ import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { query, termo } from "../nucleo/filtros.js";
-import { $, cap, css, fmt } from "../nucleo/util.js";
+import { urlInfoDengue } from "../nucleo/infodengue.js";
+import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
 export async function montar(raiz, pedido) {
   raiz.insertAdjacentHTML("beforeend", `
     <div id="kpis">${esqueletoKpis()}</div>
     <section class="card card-corpo" style="margin-bottom:14px">
       <div class="card-titulo"><div><h2 id="t-semana">Casos por semana epidemiológica</h2>
-        <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). As últimas semanas costumam estar incompletas por atraso de notificação.</p></div>
+        <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). As últimas semanas costumam estar incompletas por atraso de notificação.</p>${linkInfoDengue()}</div>
         <div class="legenda" id="leg-semana"></div>${botaoImagem("g-semana")}</div>
       <div id="g-semana" class="grafico" style="height:300px"></div>
     </section>
@@ -52,6 +53,14 @@ export async function montar(raiz, pedido) {
   };
   desenhar();
   definirRedesenho(desenhar);
+}
+
+/** Link para a página do município no InfoDengue; aparece também com a curva oculta no site publicado. */
+function linkInfoDengue() {
+  const mu = estado.meta.municipios.find((x) => x.cod6 === estado.f.mun);
+  const url = mu && urlInfoDengue(estado.f.agravo, mu.cod7);
+  return url ? `
+    <p class="card-sub" id="link-infodengue"><a href="${url}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Veja o nível de alerta e a estimativa das últimas semanas de ${esc(mu.municipio)} no InfoDengue</a></p>` : "";
 }
 
 /** Uma linha por ano; o último e o penúltimo em destaque, os demais em cinza. */
