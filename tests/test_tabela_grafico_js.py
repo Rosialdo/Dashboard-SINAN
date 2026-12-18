@@ -86,3 +86,10 @@ def test_zeros_nao_mexe_em_customdata_nem_no_comeco(js):
     r = js('dadosDaTabela([{name:"F",x:[1,3],y:[1,1],customdata:["a","b"]},{name:"2025",x:[2,3],y:[5,6]}], {zeros:true})')
     assert r["series"][0]["valores"] == ["a", 0, "b"]
     assert r["series"][1]["valores"] == [0, 5, 6]  # semana 1 sem casos antes da primeira notificação também é zero
+
+
+def test_zeros_sem_faixa_mostra_todas_as_semanas(js):
+    # sem faixa histórica (menos de 5 anos baixados) nenhuma outra série cobre as semanas do meio
+    r = js('dadosDaTabela([{name:"2024",x:[3,5],y:[1,2]}], {zeros:true})')
+    assert r["categorias"] == [1, 2, 3, 4, 5]
+    assert r["series"][0]["valores"] == [0, 0, 1, 0, 2]

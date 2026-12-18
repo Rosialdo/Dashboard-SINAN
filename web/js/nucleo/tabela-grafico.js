@@ -9,7 +9,13 @@ export function dadosDaTabela(traces, { zeros = false } = {}) {
   const comNome = traces.filter((t) => t.name);
   const eixos = comNome.map((t) => t.orientation === "h" ? { cat: t.y, val: t.x } : { cat: t.x, val: t.y });
   let categorias = [...new Set(eixos.flatMap((e) => e.cat || []))];
-  if (categorias.length && categorias.every((c) => typeof c === "number")) categorias.sort((a, b) => a - b);
+  if (categorias.length && categorias.every((c) => typeof c === "number")) {
+    categorias.sort((a, b) => a - b);
+    // contagens que só vêm quando há casos: as semanas do meio existem, com zero, mesmo sem outra série que as traga
+    // (semanas epidemiológicas: começa na 1, que também pode ter tido zero casos)
+    const ini = Math.min(1, categorias[0]);
+    if (zeros) categorias = Array.from({ length: categorias.at(-1) - ini + 1 }, (_, i) => ini + i);
+  }
   const series = comNome.map((t, i) => {
     const { cat = [], val = [] } = eixos[i];
     const valor = new Map(cat.map((c, j) => [c, (t.customdata || val)[j] ?? null]));
