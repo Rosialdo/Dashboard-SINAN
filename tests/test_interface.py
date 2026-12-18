@@ -532,3 +532,9 @@ def test_titulos_da_tabela_ordenam_pelo_teclado():
     assert ".botao-ord" in css
     assert ".so-leitor" in (WEB / "css/base/base.css").read_text(encoding="utf-8")
     assert "botao-ord" not in (WEB / "css/impressao.css").read_text(encoding="utf-8")  # título continua impresso
+
+
+def test_trocar_de_tela_fecha_a_dica():
+    # o elemento com foco some no innerHTML sem garantia de focusout: a dica ficaria aberta na tela nova
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    assert "reiniciarDica();" in rot.split("limparGraficos();")[1].split("raiz.innerHTML")[0]

@@ -62,6 +62,14 @@ function trocar(campo, el) {
 
 const cancelarSaida = () => { clearTimeout(saida); saida = null; };
 
+/** Esquece alvos e fecha a dica. O roteador chama ao trocar de tela: o elemento com foco some sem garantia de focusout. */
+export function reiniciarDica() {
+  cancelarSaida();
+  Object.assign(s, { foco: null, mouse: null, dispensada: false });
+  fechar();
+  dica().style.display = "none";
+}
+
 /** Liga as dicas dos elementos com [data-tip]. Chamado uma vez ao iniciar. */
 export function ligarDicas() {
   document.addEventListener("mouseover", (e) => {

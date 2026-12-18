@@ -279,3 +279,12 @@ def test_link_para_pular_o_menu():
 - **A9:** o link de pular não troca de tela nem muda o endereço (Console).
 
 **Fora do escopo:** mover o mapa com as setas do teclado (aproximar e afastar já são botões), foco em cada forma do mapa (substituído pela lista, ver o desvio registrado) e contraste do `--muted` (N09, outra ficha).
+
+## Ajustes depois da revisão do plano
+
+- Tarefa 1: o roteador chama `reiniciarDica()` ao trocar de tela (o elemento com foco some sem `focusout` garantido).
+- Tarefa 3: a lista é preenchida depois da resposta da API, junto de `tabelaMunicipios(d)`, com desempate por nome, UF e código. O teste `botao-mun not in` sai.
+- Tarefa 4: `dadosDaTabela(traces, { zeros })`. Com `zeros: true`, a categoria que falta antes da última de cada série vale 0 (a consulta semanal só devolve semanas com casos) e a que vem depois fica `null`. Na curva semanal, o traço (–) passa a querer dizer "depois da última notificação do ano".
+- Tarefa 5: `plot(el, traces, layout, tabela)` com `tabela` obrigatória. Nomes de série e rótulos também passam por `esc`. As casas decimais são decididas por série. Na impressão, `.js-plotly-plot { break-inside: avoid; }`.
+- Tarefa 6: `.pular` nas duas listas de impressão.
+- Tarefa 7: dados temporários com `SINAN_DADOS=<pasta>` no `baixar_dados.py` e no servidor. O `aria-label` dos `.info`/`.kpi-var` (span/div sem `role`) é conferido no Lighthouse e corrigido se reprovar.

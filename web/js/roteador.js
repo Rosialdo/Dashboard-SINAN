@@ -7,6 +7,7 @@ Para criar uma tela nova:
 
 import { htmlAlertas, ligarAlertas } from "./componentes/alertas.js";
 import { htmlCabecalho, htmlRodape, ligarExportar } from "./componentes/cabecalho.js";
+import { reiniciarDica } from "./componentes/dica.js";
 import { htmlFiltros, ligarFiltros } from "./componentes/filtros.js";
 import { limparGraficos } from "./componentes/graficos.js";
 import { estado, PAGINAS } from "./nucleo/estado.js";
@@ -62,6 +63,7 @@ export async function render() {
   history.replaceState(null, "", montarLink(id, PAGINAS[id].filtros ? estado.f : {}));
   const pedido = ++estado.pedido; // respostas que chegarem depois de trocar de tela são ignoradas
   limparGraficos();
+  reiniciarDica();
   montarMenu();
   $("#sidebar").classList.remove("aberta");
   document.title = `${PAGINAS[id].menu} · ${nomeMarca()}`;
