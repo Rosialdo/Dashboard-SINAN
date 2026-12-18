@@ -518,3 +518,17 @@ def test_todo_data_tip_recebe_foco():
     for arq in MODULOS:
         for tag in re.findall(r"<[^<>]*\sdata-tip=[^<>]*>", arq.read_text(encoding="utf-8")):
             assert re.match(r"<(button|a|input)\b", tag) or 'tabindex="0"' in tag, f"{arq.name}: {tag[:60]}"
+
+
+def test_titulos_da_tabela_ordenam_pelo_teclado():
+    tabela = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
+    assert '<button type="button" class="botao-ord"' in tabela
+    assert '"none"' not in tabela  # aria-sort só na coluna ordenada
+    assert 'aria-hidden="true"' in tabela  # a seta não é lida, quem informa é o aria-sort
+    assert ".focus()" in tabela  # o foco volta ao título depois de redesenhar
+    assert '<caption class="so-leitor">' in tabela  # avisa que os títulos ordenam
+    assert 'aria-live="polite"' in tabela and "em ordem" in tabela
+    css = (WEB / "css/componentes/tabelas.css").read_text(encoding="utf-8")
+    assert ".botao-ord" in css
+    assert ".so-leitor" in (WEB / "css/base/base.css").read_text(encoding="utf-8")
+    assert "botao-ord" not in (WEB / "css/impressao.css").read_text(encoding="utf-8")  # título continua impresso

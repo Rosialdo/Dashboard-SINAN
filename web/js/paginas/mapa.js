@@ -297,18 +297,22 @@ function tabelaMunicipios(d) {
       const c = typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y;
       return (ordem.desc ? -c : c) || a.municipio.localeCompare(b.municipio, "pt-BR") || a.cod6.localeCompare(b.cod6); // desempate: nome e código (há nomes repetidos entre UFs)
     });
-    el.innerHTML = `<div class="tabela-wrap"><table><thead><tr>${cols.map(([c, r, x]) =>
-      `<th class="ord ${cl(c, x)}" data-col="${c}" aria-sort="${ordem.col === c ? (ordem.desc ? "descending" : "ascending") : "none"}">${r}${ordem.col === c ? (ordem.desc ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead>
+    // padrão de tabela ordenável: botão no título, aria-sort só na coluna ordenada, seta só visual
+    el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">Municípios. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
+      `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
       <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
           c === "municipio" || c === "uf" ? esc(r[c]) : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
         || `<tr><td colspan="${cols.length}">Nenhum município encontrado.</td></tr>`}</tbody></table></div>`;
-    $$("th.ord", el).forEach((th) => th.onclick = () => {
-      const col = th.dataset.col;
+    $$("th.ord button", el).forEach((b) => b.onclick = () => {
+      const col = b.parentElement.dataset.col;
       escolhida = true;
       ordem = { col, desc: ordem.col === col ? !ordem.desc : col !== "municipio" && col !== "uf" };
       desenhar();
+      $(`th[data-col="${col}"] button`, el).focus(); // a tabela foi redesenhada: o foco volta ao mesmo título
+      $("#ordem-mun").textContent = `Tabela ordenada por ${cols.find(([c]) => c === col)[1]}, em ordem ${ordem.desc ? "decrescente" : "crescente"}.`;
     });
   };
+  el.insertAdjacentHTML("afterend", `<p class="so-leitor" id="ordem-mun" aria-live="polite"></p>`);
   if (d.contagens_ocultas && sem) el.insertAdjacentHTML("afterend", `<p class="card-sub">No site publicado, o número de casos da semana por município não é mostrado, para proteger a privacidade.</p>`);
   $("#busca-mun").oninput = (e) => { busca = e.target.value; desenhar(); };
   desenhar();
