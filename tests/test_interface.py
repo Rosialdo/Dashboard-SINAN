@@ -556,7 +556,7 @@ def test_cada_grafico_tem_ver_em_tabela():
     graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
     trecho = graf[graf.index("export function plot"):graf.index("export async function salvarImagem")]
     for t in ("dadosDaTabela", "<details", "Ver em tabela", "<caption", 'scope="col"', 'scope="row"',
-              '"role", "img"', '"afterend"', "esc(s.nome)"):
+              '"role", "img"', '"afterend"', "esc(s.nome)", "`. ${traco}`"):
         assert t in trecho, t  # tabela é irmã do gráfico, fora do role="img"
     assert "tabela = " not in trecho  # toda chamada diz o nome da primeira coluna
     for arq in ("visao.js", "perfil.js"):

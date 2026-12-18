@@ -53,7 +53,7 @@ function verEmTabela(el, traces, { categoria, rotulo = String, zeros = false }) 
   const cel = (v, i) => v === null ? "–" : typeof v === "number" ? fmt(v, casas[i]) : esc(v);
   const falta = series.some((s) => s.valores.includes(null));
   const traco = zeros ? "O traço (–) indica semana depois da última notificação do ano." : "O traço (–) indica valor sem dado, não é zero.";
-  const html = `<table><caption>${esc(titulo)}${falta ? ` ${traco}` : ""}</caption>
+  const html = `<table><caption>${esc(titulo)}${falta ? `. ${traco}` : ""}</caption>
     <thead><tr><th scope="col">${esc(categoria)}</th>${series.map((s) => `<th scope="col" class="num">${esc(s.nome)}</th>`).join("")}</tr></thead>
     <tbody>${categorias.map((c, k) => `<tr><th scope="row">${esc(rotulo(c))}</th>${
       series.map((s, i) => `<td class="num">${cel(s.valores[k], i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
