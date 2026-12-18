@@ -1,8 +1,8 @@
 /* Tela "Visão geral": indicadores e curvas por semana epidemiológica, ano e mês. */
 
-import { erroHtml, esqueleto } from "../componentes/blocos.js";
+import { erroHtml } from "../componentes/blocos.js";
 import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
-import { mostrarKpis } from "../componentes/kpis.js";
+import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { query, termo } from "../nucleo/filtros.js";
@@ -10,7 +10,7 @@ import { $, cap, css, fmt } from "../nucleo/util.js";
 
 export async function montar(raiz, pedido) {
   raiz.insertAdjacentHTML("beforeend", `
-    <div id="kpis">${esqueleto(120)}</div>
+    <div id="kpis">${esqueletoKpis()}</div>
     <section class="card card-corpo" style="margin-bottom:14px">
       <div class="card-titulo"><div><h2 id="t-semana">Casos por semana epidemiológica</h2>
         <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). As últimas semanas costumam estar incompletas por atraso de notificação.</p></div>

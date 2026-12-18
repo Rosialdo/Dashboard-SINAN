@@ -3,7 +3,7 @@
 import { barrasHtml } from "../componentes/barras.js";
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
 import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
-import { mostrarKpis, PRIVADO } from "../componentes/kpis.js";
+import { esqueletoKpis, mostrarKpis, PRIVADO } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { agravoAtual, query, termo } from "../nucleo/filtros.js";
@@ -17,7 +17,7 @@ export async function montar(raiz, pedido) {
   const quadro = (id, titulo, sub, alt = 200) =>
     `<section class="card card-corpo"><h2>${titulo}</h2><p class="card-sub">${sub}</p><div id="b-${id}">${esqueleto(alt)}</div></section>`;
   raiz.insertAdjacentHTML("beforeend", `
-    <div id="kpis">${esqueleto(120)}</div>
+    <div id="kpis">${esqueletoKpis()}</div>
     <div class="grade g2">
       <section class="card card-corpo"><div class="card-titulo"><h2>Pirâmide etária</h2>
         <div class="legenda"><span><span class="q" style="background:var(--serie-1)"></span>Masculino</span><span><span class="q" style="background:var(--serie-2)"></span>Feminino</span></div>${botaoImagem("g-pir")}</div>

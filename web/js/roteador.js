@@ -78,12 +78,23 @@ export async function render() {
       <button class="btn btn-prim" onclick="location.hash='#/atualizar'">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
     return;
   }
+  const foco = seletorDoFoco(raiz);
   raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas() : "");
   if (p.filtros) { ligarFiltros(raiz); ligarAlertas(raiz); }
+  if (foco) $(foco, raiz)?.focus(); // quem usa teclado continua no mesmo controle depois de trocar um filtro
   ligarExportar(raiz);
   const conteudo = document.createElement("div");
   raiz.appendChild(conteudo);
   await MONTADORES[id](conteudo, pedido);
   if (pedido !== estado.pedido) return;
   raiz.insertAdjacentHTML("beforeend", htmlRodape(id === "mapa" ? NOTA_MAPA : ""));
+}
+
+/** Seletor do controle com foco dentro de ``raiz`` (pelo id ou pelo primeiro atributo data-). */
+function seletorDoFoco(raiz) {
+  const el = document.activeElement;
+  if (!el || !raiz.contains(el)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const d = [...el.attributes].find((a) => a.name.startsWith("data-"));
+  return d ? `[${d.name}="${CSS.escape(d.value)}"]` : null;
 }

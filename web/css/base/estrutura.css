@@ -32,7 +32,7 @@
 }
 .tema button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .fonte { font-size: 13px; color: var(--muted); padding: 14px 4px 0; }
-.conteudo { min-width: 0; padding: 18px 24px 16px; }
+.conteudo { min-width: 0; padding: 14px 24px 16px; }
 
 /* telas menores */
 @media (max-width: 900px) {

@@ -3,7 +3,7 @@
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
 import { esconderDica, mostrarDica } from "../componentes/dica.js";
 import { definirRedesenho } from "../componentes/graficos.js";
-import { mostrarKpis } from "../componentes/kpis.js";
+import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
@@ -34,7 +34,7 @@ const estreito = matchMedia("(max-width: 520px)"); // celular: a tabela mostra s
 export async function montar(raiz, pedido) {
   const f = estado.f;
   raiz.insertAdjacentHTML("beforeend", `
-    <div id="kpis">${esqueleto(120)}</div>
+    <div id="kpis">${esqueletoKpis()}</div>
     <div class="grade g-mapa">
       <section class="card card-corpo">
         <h2>${f.mun ? "Mapa do município" : "Mapa dos municípios"}</h2>

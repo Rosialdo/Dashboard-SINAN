@@ -330,7 +330,7 @@ Outros pontos verificados no código:
 | ID | Critério | Nota | Evidência | Lacuna observada |
 |---|---|---|---|---|
 | G01 | 1 | Atende em parte | `sinan/api/servicos.py:16-26` | O gestor não consegue ver se os casos subiram ou caíram em relação ao mesmo período do ano anterior. |
-| G02 | 1, 6 | Atende em parte | `capturas/visao-geral-claro.png`, `capturas/visao-geral-celular.png` | Na primeira tela do notebook e do celular não aparece nenhum gráfico; filtros e indicadores ocupam tudo. |
+| G02 | 1, 6 | Atende em parte | `capturas/visao-geral-claro.png`, `capturas/visao-geral-celular.png`; depois da N15: `capturas/primeira-tela-depois-notebook.png`, `capturas/primeira-tela-depois-celular.png` | Na primeira tela do notebook e do celular não aparece nenhum gráfico; filtros e indicadores ocupam tudo. **Depois da N15 (12/2026):** no notebook a curva semanal aparece na primeira tela (filtros mais baixos, indicadores numa linha); no celular os filtros ficam recolhidos e a curva sobe de ~1440px para ~920px, ainda abaixo da primeira tela. |
 | G03 | 2 | Atende em parte | `web/js/paginas/mapa.js:88-97` | Um município com incidência muito alta deixa todos os outros com a mesma cor; não dá para ver onde está o problema. |
 | G04 | 2, 5 | Não atende | `web/css/base/tema.css:34`, `web/css/base/tema.css:37` | No mapa não se distingue município com zero casos de município sem dado. |
 | G05 | 2, 3 | Não atende | `web/js/paginas/visao.js:50` | Não há como saber se o número de casos da semana está acima do esperado (sem diagrama de controle nem limiar). |

@@ -1,0 +1,317 @@
+"""Primeira tela compacta (N15), no navegador de verdade: Playwright com o Chrome instalado.
+
+Sem Chrome, os testes são pulados; na integração contínua (CI definida), falham, para a
+tela não ficar sem conferência.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import threading
+import time
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+NOTEBOOK = {"width": 1366, "height": 650}  # área útil de uma tela 1366×768, sem abas e barra do navegador
+CELULAR = {"width": 390, "height": 844 - 94}
+COMPUTADOR = {"width": 1920, "height": 1080}
+
+
+@pytest.fixture(scope="module")
+def endereco(dados_teste):
+    import uvicorn
+
+    from sinan.api import app
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))  # o Uvicorn recebe o socket já reservado: nenhum outro processo toma a porta
+    porta = sock.getsockname()[1]
+    servidor = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    t = threading.Thread(target=servidor.run, kwargs={"sockets": [sock]}, daemon=True)
+    t.start()
+    prazo = time.monotonic() + 15
+    while not servidor.started:
+        if not t.is_alive() or time.monotonic() > prazo:
+            sock.close()
+            pytest.fail("o servidor de teste não subiu em 15 s")
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{porta}"
+    servidor.should_exit = True
+    t.join(5)
+    sock.close()
+
+
+@pytest.fixture(scope="module")
+def navegador():
+    with sync_api.sync_playwright() as p:
+        try:  # no Windows o Chrome não costuma estar no PATH: o próprio Playwright o encontra
+            nav = p.chromium.launch(channel="chrome")
+        except sync_api.Error as e:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"Chrome não encontrado: {e.message.splitlines()[0]}")
+        yield nav
+        nav.close()
+
+
+@pytest.fixture
+def abrir(navegador, endereco):
+    """Abre uma tela com o tamanho dado e espera os indicadores (e a curva, na visão geral)."""
+    paginas = []
+
+    def _abrir(tela="visao-geral", tamanho=CELULAR, tema="claro"):
+        ctx = navegador.new_context(viewport=tamanho)
+        pg = ctx.new_page()
+        pg.goto(f"{endereco}/?tema={'dark' if tema == 'escuro' else 'light'}#/{tela}")
+        pg.wait_for_selector("#kpis .kpi, #kpis .erro", timeout=20000)
+        if tela == "visao-geral":
+            pg.wait_for_selector("#g-semana .main-svg", timeout=20000)
+        paginas.append(ctx)
+        return pg
+
+    yield _abrir
+    for c in paginas:
+        c.close()
+
+
+def area_do_grafico_visivel(pg) -> float:
+    """Altura (px) da área de plotagem da curva semanal que aparece sem rolar a tela."""
+    return pg.evaluate("""() => {
+      const r = document.querySelector('#g-semana .nsewdrag').getBoundingClientRect();
+      return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    }""")
+
+
+def sem_rolagem_lateral(pg) -> bool:
+    return pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR, COMPUTADOR], ids=["notebook", "celular", "computador"])
+@pytest.mark.parametrize("tema", ["claro", "escuro"])
+def test_curva_aparece_na_primeira_tela(abrir, tamanho, tema):
+    pg = abrir(tamanho=tamanho, tema=tema)
+    assert pg.evaluate("document.documentElement.dataset.theme") == ("dark" if tema == "escuro" else "light")
+    assert pg.evaluate("scrollY") == 0
+    assert sem_rolagem_lateral(pg)
+    area = area_do_grafico_visivel(pg)
+    if tamanho is CELULAR and area < 120:
+        # o cabeçalho (título, recorte e três botões) e os seis indicadores em três linhas ainda deixam
+        # a curva abaixo da primeira tela; a decisão 10 do roadmap pede no celular só "não quebrar"
+        pytest.xfail("curva abaixo da primeira tela no celular")
+    assert area >= 120
+
+
+# ------------------------------------------------------------ filtros recolhíveis no celular
+
+def painel_aberto(pg) -> bool:
+    return pg.is_visible("#filtros-campos #f-agravo")
+
+
+def test_filtros_comecam_recolhidos_no_celular(abrir):
+    pg = abrir()
+    botao = pg.locator(".filtros-resumo")
+    assert botao.get_attribute("type") == "button"
+    assert botao.get_attribute("aria-expanded") == "false"
+    assert botao.get_attribute("aria-controls") == "filtros-campos"
+    assert pg.locator("#filtros-campos").count() == 1
+    assert not painel_aberto(pg)
+
+
+def test_botao_abre_e_fecha_e_aria_acompanha(abrir):
+    pg = abrir()
+    botao = pg.locator(".filtros-resumo")
+    botao.click()
+    assert painel_aberto(pg) and botao.get_attribute("aria-expanded") == "true"
+    botao.click()
+    assert not painel_aberto(pg) and botao.get_attribute("aria-expanded") == "false"
+
+
+def test_teclado_abre_o_painel(abrir):
+    pg = abrir()
+    pg.focus(".filtros-resumo")
+    pg.keyboard.press("Enter")
+    assert painel_aberto(pg)
+    pg.keyboard.press("Space")
+    assert not painel_aberto(pg)
+
+
+def test_trocar_filtro_mantem_painel_aberto_e_foco(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    pg.focus("#f-mun")
+    antigo = pg.query_selector("#f-mun")
+    valor = pg.locator("#f-mun option").nth(1).get_attribute("value")
+    pg.select_option("#f-mun", valor)
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)  # a tela foi redesenhada
+    assert pg.eval_on_selector("#f-mun", "el => el.value") == valor
+    assert painel_aberto(pg)
+    assert pg.evaluate("document.activeElement.id") == "f-mun"
+    assert pg.get_attribute(".filtros-resumo", "aria-expanded") == "true"
+
+
+def test_menus_do_painel_funcionam_e_chip_mantem_foco(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    pg.click("#periodo-btn")
+    assert pg.is_visible(".painel-periodo")
+    pg.click("#mais-btn")
+    assert not pg.is_visible(".painel-periodo") and pg.is_visible(".painel-filtros")
+    pg.click('[data-sexo="Feminino"]')
+    pg.wait_for_selector('[data-sexo="Feminino"][aria-pressed="true"]')
+    assert painel_aberto(pg) and pg.is_visible(".painel-filtros")
+    assert pg.evaluate("document.activeElement.dataset.sexo") == "Feminino"
+    pg.click("#limpar-extras")
+
+
+def test_selo_conta_grupos_e_nao_opcoes(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    pg.click("#mais-btn")
+    faixas = pg.locator("[data-faixa]")
+    for i in range(3):
+        faixas.nth(i).click()
+        pg.wait_for_selector(f"[data-faixa]:nth-child({i + 1})[aria-pressed='true']")
+    assert pg.inner_text(".filtros-resumo .badge") == "1"
+    pg.click("#limpar-extras")
+
+
+def test_estado_dos_filtros_coerente_entre_telas(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    for tela in ("atencao", "mapa", "perfil", "qualidade", "visao-geral"):
+        pg.evaluate(f"location.hash = '#/{tela}'")
+        pg.wait_for_function(f"location.hash.startsWith('#/{tela}') && document.querySelector('#pagina .rodape')", timeout=20000)
+        botao = pg.locator(".filtros-resumo")
+        assert botao.count() == 1, tela
+        assert (botao.get_attribute("aria-expanded") == "true") == painel_aberto(pg), tela
+        assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), tela
+
+
+def test_no_notebook_filtros_sempre_a_vista(abrir):
+    pg = abrir(tamanho=NOTEBOOK)
+    assert not pg.is_visible(".filtros-resumo")
+    assert painel_aberto(pg)
+    # a contagem continua à direita, na mesma linha dos campos (display: contents)
+    fim = pg.locator(".filtros-fim").bounding_box()
+    agravo = pg.locator(".campo-agravo").bounding_box()
+    assert fim["x"] > agravo["x"]
+
+
+# ------------------------------------------------------------ faixa de indicadores
+
+PIOR_CASO = """() => {
+  const valores = ["123.456", "123.456", "1.234,5", "12.345", "100,00%", "31/12/2006"];
+  document.querySelectorAll(".kpi-valor").forEach((v, i) => { v.textContent = valores[i % valores.length]; });
+  return [...document.querySelectorAll(".kpi-valor")].filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent);
+}"""
+
+
+@pytest.mark.parametrize("largura", [1366, 1280, 1050, 900, 390])
+def test_valores_cabem_no_quadro(abrir, largura):
+    pg = abrir(tamanho={"width": largura, "height": 800})
+    assert pg.evaluate(PIOR_CASO) == []
+
+
+def test_seis_indicadores_numa_linha_no_notebook(abrir):
+    pg = abrir(tamanho=NOTEBOOK)
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => k.getBoundingClientRect().top)")
+    assert len(topos) == 6 and len(set(topos)) == 1
+
+
+def test_quatro_quadros_da_qualidade_cabem(abrir):
+    pg = abrir(tela="qualidade", tamanho=NOTEBOOK)
+    assert pg.locator(".kpis.quatro .kpi").count() == 4
+    assert pg.evaluate(PIOR_CASO) == []
+
+
+def com_variacao_e_percentuais(pg):
+    """Imita dengue com dois anos baixados: variação anual, percentual de confirmados e hospitalização."""
+    def meta(rota):
+        r = rota.fetch()
+        d = r.json()
+        for a in d["agravos"]:
+            a.update(todos_casos=False, provaveis=True, anos=[a["anos"][0] - 1, *a["anos"]])
+        rota.fulfill(response=r, body=json.dumps(d))
+    pg.route("**/api/meta*", meta)
+    return {"variacao": {"ano": 2006, "ano_anterior": 2005, "semana": 50, "notificacoes": 12.3, "confirmados": -45.6,
+                         "obitos": 100.0}, "notificacoes": 234567, "confirmados": 123456, "hospitalizados": 8,
+            "hosp_informado": 80}
+
+
+@pytest.mark.parametrize("caso", ["amostra", "dengue"])
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, NOTEBOOK, {"width": 1050, "height": 800}, CELULAR],
+                         ids=["computador", "notebook", "1050", "celular"])
+def test_esqueleto_tem_a_altura_dos_indicadores(navegador, endereco, tamanho, caso):
+    """A curva não pode pular quando os números chegam."""
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    extra = com_variacao_e_percentuais(pg) if caso == "dengue" else {}
+    presos = []
+    pg.route("**/api/visao?*", lambda rota: presos.append(rota))
+    pg.goto(f"{endereco}/#/visao-geral")
+    pg.wait_for_selector("#kpis .esqueleto-kpis")
+    antes = pg.evaluate("document.querySelector('#kpis').getBoundingClientRect().height")
+    prazo = time.monotonic() + 15
+    while not presos:
+        assert time.monotonic() < prazo, "a tela não pediu /api/visao em 15 s"
+        pg.wait_for_timeout(20)
+    r = presos[0].fetch()
+    d = r.json()
+    d["indicadores"].update(extra)
+    presos[0].fulfill(response=r, body=json.dumps(d))
+    pg.wait_for_selector("#kpis .kpi-valor:not(.esqueleto-kpis *)")
+    depois = pg.evaluate("document.querySelector('#kpis').getBoundingClientRect().height")
+    ctx.close()
+    assert abs(depois - antes) <= 8, (antes, depois)
+
+
+# ------------------------------------------------------------ impressão, nomes longos e acessibilidade
+
+def test_impressao_sem_filtros_e_indicadores_inteiros(abrir):
+    pg = abrir(tamanho={"width": 794, "height": 1123})  # folha A4 a 96 dpi
+    pg.emulate_media(media="print")
+    assert not pg.is_visible(".filtros") and not pg.is_visible(".filtros-resumo")
+    assert pg.evaluate(PIOR_CASO) == []
+    assert sem_rolagem_lateral(pg)
+
+
+def test_nomes_longos_nao_criam_rolagem_lateral_no_celular(abrir):
+    pg = abrir()
+    pg.click(".filtros-resumo")
+    pg.evaluate("""() => {
+      document.querySelector('#f-agravo option:checked').textContent = 'Acidente de trabalho com exposição a material biológico';
+      document.querySelector('#f-mun option:checked').textContent = 'São Luiz do Anauá de Cima e Baixo do Norte (RR)';
+    }""")
+    assert sem_rolagem_lateral(pg)
+    caixa = pg.locator(".filtros").bounding_box()
+    for sel in ("#f-agravo", "#f-mun"):
+        b = pg.locator(sel).bounding_box()
+        assert b["x"] >= caixa["x"] and b["x"] + b["width"] <= caixa["x"] + caixa["width"], sel
+    assert "Acidente" in pg.get_attribute("#f-agravo", "title")
+
+
+def test_campos_seguem_na_arvore_de_acessibilidade_no_notebook(abrir):
+    """display: contents no invólucro não pode esconder os campos de quem usa leitor de tela."""
+    pg = abrir(tamanho=NOTEBOOK)
+    for nome in ("Agravo", "Município", "Contar por"):
+        assert pg.get_by_role("combobox", name=nome).is_visible(), nome
+    assert pg.get_by_role("button", name="Mais filtros").is_visible()
+
+
+@pytest.mark.parametrize("largura", [1280, 1050, 900, 390])
+def test_nenhum_quadro_sozinho_na_linha(abrir, largura):
+    pg = abrir(tamanho={"width": largura, "height": 800})
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
+    linhas = {t: topos.count(t) for t in topos}
+    assert len(set(linhas.values())) == 1, linhas
+
+
+def test_impressao_tres_mais_tres(abrir):
+    pg = abrir(tamanho={"width": 794, "height": 1123})
+    pg.emulate_media(media="print")
+    topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
+    assert sorted({t: topos.count(t) for t in topos}.values()) == [3, 3]
