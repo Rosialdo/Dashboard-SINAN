@@ -165,8 +165,8 @@ def ufs_presentes(agravo: str) -> list[str]:
 
 def municipios_da_uf(ufs: list[str]) -> pd.DataFrame:
     if not ufs:
-        return _q("SELECT cod6, municipio, uf FROM mun ORDER BY municipio")
-    return _q(f"SELECT cod6, municipio, uf FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
+        return _q("SELECT cod6, cod7, municipio, uf FROM mun ORDER BY municipio")
+    return _q(f"SELECT cod6, cod7, municipio, uf FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
 
 
 def populacao(f: Filtro, ufs_base: list[str]) -> float:
