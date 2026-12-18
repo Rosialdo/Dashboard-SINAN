@@ -44,6 +44,7 @@ export async function montar(raiz, pedido) {
           <button data-medida="casos" aria-pressed="${estado.medida === "casos"}">${cap(termo())}</button>
           <button data-medida="alerta" aria-pressed="${estado.medida === "alerta"}" hidden data-tip="Compara os casos da última semana considerada com o que costuma acontecer nessa semana em cada município. É um sinal para investigar, não a declaração de uma epidemia.">Alerta da semana</button>
         </div>
+        <div class="campo escolha-mun" hidden><label for="sel-mun">Ver detalhes do município</label><select id="sel-mun" class="select"></select></div>
         <p class="card-sub" id="alerta-indisponivel" hidden></p>
         <div class="mapa-area" id="mapa-area">${esqueleto(470)}</div>
         <p class="card-sub" id="nota-alerta" hidden></p>
@@ -82,6 +83,12 @@ export async function montar(raiz, pedido) {
   if (!d.semana_alerta && estado.medida === "alerta") estado.medida = d.incidencia ? "incidencia" : "casos";
   marcarMedida();
   const redesenharTabela = tabelaMunicipios(d);
+  // escolher o município sem mouse: uma lista só (uma parada de Tab), em vez de foco em cada forma do mapa
+  if (!f.mun) {
+    $(".escolha-mun").hidden = false;
+    $("#sel-mun").innerHTML = listaMunicipios(d);
+    $("#sel-mun").onchange = (e) => selecionarMunicipio(e.target.value || null, d);
+  }
   $$("[data-medida]").forEach((b) => b.onclick = () => {
     estado.medida = b.dataset.medida;
     marcarMedida();
@@ -100,6 +107,23 @@ export async function montar(raiz, pedido) {
     redesenharTabela();
   };
   limites.forEach((q) => q.addEventListener("change", aoGirar));
+}
+
+/** Opções da lista "Ver detalhes do município": toda a área e os municípios por nome (com a UF quando há várias). */
+function listaMunicipios(d) {
+  const variasUf = d.area.length > 1;
+  const ordem = [...d.municipios].sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR") || a.uf.localeCompare(b.uf) || a.cod6.localeCompare(b.cod6));
+  return `<option value="">Toda a área</option>` + ordem.map((m) =>
+    `<option value="${m.cod6}"${estado.mapaSel === m.cod6 ? " selected" : ""}>${esc(m.municipio)}${variasUf ? ` (${esc(m.uf)})` : ""}</option>`).join("");
+}
+
+/** Mostra ``cod`` (ou o total da área, com null) no painel lateral; não muda filtros, tabela nem foco. */
+function selecionarMunicipio(cod, d) {
+  estado.mapaSel = cod;
+  $$("path.mun").forEach((p) => p.classList.toggle("sel", p.dataset.cod === cod));
+  const sel = $("#sel-mun");
+  if (sel) sel.value = cod ?? "";
+  desenharLateral(d);
 }
 
 function marcarMedida() {
@@ -176,12 +200,12 @@ function desenharMapa(d, geo) {
   const linhasFaixa = fx.map((f, i) => `<div class="escala-sem escala-faixa"><i class="amostra" style="background:${rampa(tom(fx, i))}"></i>${
     f.min === f.max ? num(f.min) : `${num(f.min)} a ${num(f.max)}`}</div>`).reverse().join("");
   area.innerHTML = `
-    <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por município">${hachura}${caminhos}${rotulo}</svg>
+    <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por município; os números de cada município estão na tabela abaixo">${hachura}${caminhos}${rotulo}</svg>
     <div class="zoom"><button data-z="1.4" aria-label="Aproximar">${ico("mais")}</button><button data-z="0.7" aria-label="Afastar">${ico("menos")}</button><button data-z="tela" aria-label="Tela cheia">${ico("tela")}</button></div>
     ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(por 100 mil hab./ano)` : cap(termo())}</div>
       ${linhasFaixa}
       ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>Sem dado</div>` : ""}</div>`}
-    <div class="mapa-nota">${estado.f.mun ? "Recorte municipal selecionado" : `${feats.length} municípios · clique para ver detalhes`}</div>`;
+    <div class="mapa-nota">${estado.f.mun ? "Recorte municipal selecionado" : `${feats.length} municípios · clique no mapa ou escolha na lista para ver detalhes`}</div>`;
   ligarInteracao(area, vb0, porCod, d);
 }
 
@@ -230,9 +254,7 @@ function ligarInteracao(area, vb0, porCod, d) {
   svg.addEventListener("click", (e) => {
     const alvo = e.target.closest("path.mun");
     if (!alvo || moveu) return;
-    estado.mapaSel = estado.mapaSel === alvo.dataset.cod ? null : alvo.dataset.cod;
-    $$("path.mun", svg).forEach((p) => p.classList.toggle("sel", p.dataset.cod === estado.mapaSel));
-    desenharLateral(d);
+    selecionarMunicipio(estado.mapaSel === alvo.dataset.cod ? null : alvo.dataset.cod, d);
   });
 }
 
@@ -266,7 +288,7 @@ function desenharLateral(d) {
       ${obitos === null || obitos === undefined ? "" : `<div><div class="r">Óbitos</div><div class="v">${fmt(obitos)}</div></div>`}
     </div>
     ${nivel}
-    ${!f.mun && estado.mapaSel ? `<p class="card-sub" style="margin-top:14px">Clique de novo no município para voltar ao total da área.</p>` : ""}
+    ${!f.mun && estado.mapaSel ? `<p class="card-sub" style="margin-top:14px">Clique de novo no município, ou escolha Toda a área na lista, para voltar ao total da área.</p>` : ""}
     <div class="acao"><button class="btn btn-prim btn-grande" id="ver-perfil"><span class="rot">${ico("vars")}${botao}</span>${ico("direita")}</button></div>`;
   $("#ver-perfil").onclick = () => {
     if (cod && !f.mun) { mudarFiltro({ mun: cod }); return; }

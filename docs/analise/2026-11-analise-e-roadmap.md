@@ -529,6 +529,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
 - **Branch:** `feature/acessibilidade-teclado`, criada a partir da `develop`
+- **Como foi atendida (ISSUE #39):** o município é escolhido numa lista única no cartão do mapa ("Ver detalhes do município", uma parada de Tab), e não com foco em cada forma do mapa, porque uma área pode ter centenas de municípios (853 em Minas Gerais). O mapa é descrito como imagem e aponta para a tabela.
 
 ### 4.3 Leitura epidemiológica
 

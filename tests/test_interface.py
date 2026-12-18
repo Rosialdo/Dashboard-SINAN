@@ -538,3 +538,15 @@ def test_trocar_de_tela_fecha_a_dica():
     # o elemento com foco some no innerHTML sem garantia de focusout: a dica ficaria aberta na tela nova
     rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
     assert "reiniciarDica();" in rot.split("limparGraficos();")[1].split("raiz.innerHTML")[0]
+
+
+def test_municipio_escolhido_sem_mouse():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert '<select id="sel-mun"' in mapa and 'for="sel-mun"' in mapa and "Ver detalhes do município" in mapa
+    assert mapa.count("selecionarMunicipio(") >= 3  # definição + clique no mapa + lista
+    sel = mapa.split("function selecionarMunicipio")[1].split("\nfunction ")[0]
+    assert "estado.f" not in sel and "desenhar()" not in sel and "desenharMapa" not in sel
+    assert "tabela" in mapa.split('role="img"')[1].split(">")[0]  # a descrição do mapa aponta para a tabela
+    lista = mapa.split("function listaMunicipios")[1].split("\nfunction ")[0]
+    assert "cod6.localeCompare" in lista  # desempate: há nomes repetidos entre UFs
+    assert "escolha-mun" in (WEB / "css/impressao.css").read_text(encoding="utf-8")

@@ -51,3 +51,4 @@
   .so-largo { display: none; }
   #tab-mun th, #tab-mun td { white-space: normal; }
 }
+.escolha-mun { margin-top: 12px; max-width: 320px; } /* lista "Ver detalhes do município": escolha sem mouse */
