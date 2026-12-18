@@ -1,5 +1,9 @@
 /* Estrutura da página: menu lateral e área de conteúdo. */
 
+/* link "Pular para o conteúdo": fora da vista até receber o foco pelo Tab */
+.pular { position: absolute; left: 12px; top: -60px; z-index: 200; padding: 10px 16px; border-radius: 7px; background: var(--card); color: var(--accent-text); box-shadow: var(--sombra); }
+.pular:focus { top: 12px; }
+
 .layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
 .sidebar {
   position: sticky; top: 0; height: 100vh;

@@ -574,3 +574,16 @@ def test_impressao_mostra_tabela_aberta_e_esconde_o_botao():
     assert ":not(:has(details[open]))" in css  # cartão com tabela longa pode quebrar a página
     assert ".js-plotly-plot { break-inside: avoid; }" in css  # o gráfico em si não se parte
     assert ".tabela-grafico .tabela-wrap { max-height: none; }" in css  # sem corte no papel
+
+
+def test_link_para_pular_o_menu():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert html.index('class="pular"') < html.index('id="sidebar"')
+    assert 'href="#pagina"' in html and '<div id="pagina" tabindex="-1"></div>' in html  # pula também o botão do menu
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    linha = main.split('$(".pular")')[1].split("\n")[0]
+    assert "preventDefault" in linha and '"#pagina"' in linha and "focus()" in linha  # sem troca de tela
+    css = (WEB / "css/base/estrutura.css").read_text(encoding="utf-8")
+    assert ".pular" in css and not re.search(r"outline:\s*(none|0)", css)
+    imp = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert imp.count(".pular") == 2
