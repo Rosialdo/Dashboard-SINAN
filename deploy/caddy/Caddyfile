@@ -25,6 +25,8 @@
 
 # porta 80 explícita: o redirecionamento automático do Caddy não recebe os tempos limite de "servers"
 http://{$SINAN_HOSTS} {
+	# sem o nome do proxy na resposta, como no site HTTPS
+	header -Server
 	redir https://{host}{uri} permanent
 }
 
