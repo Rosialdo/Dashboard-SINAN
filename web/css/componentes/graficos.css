@@ -24,6 +24,9 @@
 .tabela-grafico > summary { cursor: pointer; color: var(--accent-text); width: fit-content; }
 .tabela-grafico .tabela-wrap { max-height: 360px; overflow: auto; }
 .tabela-grafico caption { text-align: left; padding: 8px 16px; color: var(--text-2); }
+/* gráfico que filtra o painel ao clicar (N21): mãozinha na barra e nome da linha da tabela como botão */
+.filtra .nsewdrag { cursor: pointer !important; }
+.botao-filtro { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: inherit; text-align: inherit; text-decoration: underline; }
 
 .barras { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .barra-linha { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 92px; gap: 12px; align-items: center; font-size: 14px; }

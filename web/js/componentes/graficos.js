@@ -31,19 +31,28 @@ export const botaoImagem = (id) => {
 };
 
 /** Desenha (ou atualiza) um gráfico em ``el``, com a tabela "Ver em tabela" logo abaixo.
-    ``tabela``: {categoria (título da primeira coluna), rotulo?(c), limites? (ver dadosDaTabela)}. A promessa termina com o gráfico desenhado. */
+    ``tabela``: {categoria (título da primeira coluna), rotulo?(c), limites? (ver dadosDaTabela), filtrar?(c)}. A promessa termina com o gráfico desenhado.
+    Com ``filtrar``, clicar numa barra, ou no nome da linha na tabela (teclado), filtra o painel pela categoria. */
 export function plot(el, traces, layout, tabela) {
   if (!graficos.includes(el)) graficos.push(el);
+  el._filtrar = tabela.filtrar; // o redesenho pelo tema chama plot de novo: o ouvinte lê sempre o atual
+  el.classList.toggle("filtra", !!tabela.filtrar);
   // gráfico trocado por aviso de privacidade não passa por aqui, então o botão e a tabela dele não aparecem
   el._desenho = Plotly.react(el, traces, layout, CFG).then(() => {
     document.querySelector(`[data-imagem="${el.id}"]`)?.removeAttribute("hidden");
     verEmTabela(el, traces, tabela);
+    if (el._clique) return;
+    el._clique = true; // um ouvinte só por gráfico
+    el.on("plotly_click", (ev) => {
+      const p = ev.points[0];
+      if (p && el._filtrar) el._filtrar(p.data.orientation === "h" ? p.y : p.x, false);
+    });
   });
   return el._desenho;
 }
 
 /** Alternativa em texto do gráfico (leitor de tela): o gráfico vira imagem com nome e a tabela fica ao lado, fora dele. */
-function verEmTabela(el, traces, { categoria, rotulo = String, limites = null }) {
+function verEmTabela(el, traces, { categoria, rotulo = String, limites = null, filtrar = null }) {
   const titulo = el.closest(".card")?.querySelector("h2")?.textContent || "";
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", `${titulo}. Os valores estão em “Ver em tabela”, logo abaixo.`);
@@ -55,11 +64,20 @@ function verEmTabela(el, traces, { categoria, rotulo = String, limites = null })
   const traco = limites ? "O traço (–) indica semana ainda não encerrada ou sem dados baixados." : "O traço (–) indica valor sem dado, não é zero.";
   const html = `<table><caption>${esc(titulo)}${falta ? `. ${traco}` : ""}</caption>
     <thead><tr><th scope="col">${esc(categoria)}</th>${series.map((s) => `<th scope="col" class="num">${esc(s.nome)}</th>`).join("")}</tr></thead>
-    <tbody>${categorias.map((c, k) => `<tr><th scope="row">${esc(rotulo(c))}</th>${
+    <tbody>${categorias.map((c, k) => `<tr><th scope="row">${filtrar
+      ? `<button type="button" class="botao-filtro" data-filtro="${esc(String(c))}" aria-label="Filtrar o painel por ${esc(categoria)}: ${esc(rotulo(c))}">${esc(rotulo(c))}</button>`
+      : esc(rotulo(c))}</th>${
       series.map((s, i) => `<td class="num">${cel(s.valores[k], i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const caixa = document.getElementById(`${el.id}-tabela`);
   if (caixa) caixa.querySelector(".tabela-wrap").innerHTML = html; // redesenho (tema, anos anteriores): continua aberta
-  else el.insertAdjacentHTML("afterend", `<details class="tabela-grafico" id="${el.id}-tabela"><summary>Ver em tabela</summary><div class="tabela-wrap">${html}</div></details>`);
+  else {
+    el.insertAdjacentHTML("afterend", `<details class="tabela-grafico" id="${el.id}-tabela"><summary>Ver em tabela</summary><div class="tabela-wrap">${html}</div></details>`);
+    // ouvinte na caixa, não nos botões: o redesenho troca a tabela inteira
+    el.nextElementSibling.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-filtro]");
+      if (b && el._filtrar) el._filtrar(b.dataset.filtro, true);
+    });
+  }
 }
 
 /** Salva o gráfico ``el`` como PNG com título, recorte, fonte, data dos dados e legenda. O gráfico da tela não muda. */

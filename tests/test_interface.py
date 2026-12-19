@@ -595,3 +595,15 @@ def test_aria_label_so_com_papel():
     assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
     filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
     assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros
+
+
+def test_clique_filtra_so_categorias_que_sao_filtros():
+    # N21: só faixa etária (pirâmide), ano e município filtram; raça/cor não é filtro do painel
+    perfil = (WEB / "js/paginas/perfil.js").read_text(encoding="utf-8")
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    barras = (WEB / "js/componentes/barras.js").read_text(encoding="utf-8")
+    assert "filtrar:" in perfil and "faixa: [" in perfil
+    assert "filtrar:" in visao and "ini: +" in visao
+    assert "button" not in barras  # quadros do perfil (raça/cor, evolução...) não filtram
+    assert graf.count('"plotly_click"') == 1 and "el._clique" in graf  # um ouvinte só, mesmo ao redesenhar pelo tema

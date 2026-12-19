@@ -104,3 +104,93 @@ def test_esc_na_dica_do_mapa_vale_ate_trocar_de_municipio(abrir):  # noqa: F811
     pg.evaluate('import("/static/js/componentes/dica.js").then((m) => m.esconderDica())')  # o mouse saiu do município
     pg.evaluate(mostrar.format("B"))
     assert pg.evaluate(DICA_ABERTA)
+
+
+# ---------------------------------------------------------------- N21 (ISSUE #42): clicar no gráfico para filtrar
+
+def _abrir_piramide(abrir):  # noqa: F811
+    pg = abrir("perfil", NOTEBOOK)
+    pg.wait_for_selector("#g-pir .main-svg")
+    pg.wait_for_selector("#g-pir-tabela .botao-filtro", state="attached")
+    return pg
+
+
+def _clicar_barra_com_casos(pg):
+    """Clica no meio da maior barra feminina da pirâmide (o Plotly recebe o clique pela camada de arrasto)."""
+    caixa = pg.evaluate("""() => {
+      const barras = [...document.querySelectorAll("#g-pir .trace.bars")[1].querySelectorAll(".point path")];
+      const r = barras.map((p) => p.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0];
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }""")
+    pg.mouse.click(caixa["x"], caixa["y"])
+    pg.wait_for_selector("#desfazer-clique")
+
+
+def test_clique_na_piramide_filtra_e_desfaz(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    assert "faixa=" not in pg.evaluate("location.hash")
+    _clicar_barra_com_casos(pg)
+    assert "faixa=" in pg.evaluate("location.hash")
+    assert "Faixa etária" in pg.inner_text(".filtro-clique")
+    pg.click("#desfazer-clique")
+    assert "faixa=" not in pg.evaluate("location.hash")
+    assert pg.locator(".filtro-clique").count() == 0
+
+
+def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    pg.click("#g-pir-tabela summary")
+    botao = pg.locator("#g-pir-tabela .botao-filtro").first
+    faixa = botao.inner_text()
+    assert botao.get_attribute("aria-label") == f"Filtrar o painel por Faixa etária (anos): {faixa}"
+    botao.focus()
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#desfazer-clique")
+    assert f"faixa={faixa}" in pg.evaluate("decodeURIComponent(location.hash)")
+    assert pg.evaluate("document.activeElement.id") == "desfazer-clique"
+    pg.keyboard.press("Space")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert "faixa=" not in pg.evaluate("location.hash")
+    assert pg.evaluate("document.activeElement.id") == "pagina"
+
+
+def test_mudar_pela_barra_esconde_o_aviso(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    _clicar_barra_com_casos(pg)
+    pg.click("#mais-btn")
+    pg.click('[data-faixa][aria-pressed="true"]')  # tira pela barra a faixa que o clique pôs
+    pg.wait_for_selector("#g-pir .main-svg")
+    assert "faixa=" not in pg.evaluate("location.hash")
+    assert pg.locator(".filtro-clique").count() == 0
+
+
+def test_clique_sem_mudanca_nao_cria_aviso(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    pg.click("#g-pir-tabela summary")
+    faixa = pg.locator("#g-pir-tabela .botao-filtro").first.inner_text()
+    pg.click("#mais-btn")
+    pg.click(f'[data-faixa="{faixa}"]')  # a faixa escolhida pela barra
+    pg.wait_for_selector("#g-pir-tabela .botao-filtro", state="attached")
+    pg.click("#g-pir-tabela summary")
+    pg.locator("#g-pir-tabela .botao-filtro").first.click()  # a mesma faixa pelo gráfico: nada muda
+    pg.wait_for_timeout(300)
+    assert pg.locator(".filtro-clique").count() == 0
+
+
+def test_botao_da_tabela_filtra_depois_de_trocar_o_tema(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    pg.click('[data-tema="dark"]')
+    pg.wait_for_timeout(800)  # o redesenho troca a tabela inteira
+    pg.click("#g-pir-tabela summary")
+    pg.locator("#g-pir-tabela .botao-filtro").first.focus()
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#desfazer-clique")
+    assert "faixa=" in pg.evaluate("location.hash")
+
+
+def test_ano_com_um_ano_so_no_periodo_nao_filtra(abrir):  # noqa: F811
+    # a amostra de teste só tem 2006: com um ano só no período, o gráfico por ano não oferece filtro
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.wait_for_selector("#g-ano-tabela table", state="attached")
+    assert pg.locator("#g-ano-tabela .botao-filtro").count() == 0
+    assert not pg.evaluate('document.querySelector("#g-ano").classList.contains("filtra")')
