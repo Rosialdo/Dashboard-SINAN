@@ -72,9 +72,12 @@ def variacao_ano_anterior(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
         semana, cortes = 53, [(y - 1, None), (y, None)]
     else:
         semana, cortes = s["semana"], [(y - 1, fim_semana_epi(y - 1, s["semana"])), (y, s["fim"])]
+    ini, semana = f.sem_ini or 1, min(semana, f.sem_fim or 53)  # com intervalo, só as semanas dele
+    if semana < ini:  # a semana de referência ainda não chegou ao intervalo
+        return None
     df = cq.totais_por_ano(replace(filtro_da_serie(f, area), ano_ini=y - 1, ano_fim=y), cortes)
     tot = df.set_index("ano").reindex([y - 1, y], fill_value=0)
-    out = {"ano": y, "ano_anterior": y - 1, "semana": min(semana, f.sem_fim or 53)}
+    out = {"ano": y, "ano_anterior": y - 1, "semana_ini": ini, "semana": semana}
     for col in ("notificacoes", "confirmados", "obitos"):
         antes, agora = int(tot.at[y - 1, col]), int(tot.at[y, col])
         out[col] = 100 * (agora - antes) / antes if antes else None

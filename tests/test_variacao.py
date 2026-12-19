@@ -144,3 +144,15 @@ def test_data_referencia_fica_no_cache(tmp_path, monkeypatch):
     assert servicos.data_referencia("DENG") == servicos.data_referencia("DENG") == date(2024, 5, 25)
     assert len(chamadas) == 1
     cache.limpar()
+
+
+def test_com_semanas_informa_o_intervalo_comparado(cenario, monkeypatch):
+    import pandas as pd
+    df = pd.DataFrame({"ano": [2023, 2024], "notificacoes": [4, 6], "confirmados": [4, 6], "obitos": [0, 0]})
+    monkeypatch.setattr(servicos.cq, "totais_por_ano", lambda f, cortes: df)
+    f = cq.Filtro("DENG", 2023, 2024, sem_ini=10, sem_fim=15)
+    v = cenario(_n(2023, "2023-03-01", 1), date(2024, 5, 25), [2023, 2024], f=f)  # referência: semana 20
+    assert (v["semana_ini"], v["semana"], v["notificacoes"]) == (10, 15, 50.0)
+    # semana de referência antes do intervalo: ainda não há semana do intervalo para comparar
+    sem = cq.Filtro("DENG", 2023, 2024, sem_ini=25, sem_fim=30)
+    assert cenario(_n(2023, "2023-03-01", 1), date(2024, 5, 25), [2023, 2024], f=sem) is None
