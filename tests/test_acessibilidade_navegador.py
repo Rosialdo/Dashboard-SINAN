@@ -164,6 +164,20 @@ def test_mudar_pela_barra_esconde_o_aviso(abrir):  # noqa: F811
     assert pg.locator(".filtro-clique").count() == 0
 
 
+def test_filtrar_municipio_pelo_mapa_mostra_aviso(abrir):  # noqa: F811
+    pg = abrir("mapa", NOTEBOOK)
+    pg.wait_for_selector("#sel-mun option:nth-child(2)", state="attached")
+    pg.select_option("#sel-mun", index=1)
+    pg.click("#ver-perfil")
+    pg.wait_for_selector("#desfazer-clique")
+    assert "mun=" in pg.evaluate("location.hash")
+    assert "Município:" in pg.inner_text(".filtro-clique")
+    assert pg.evaluate("document.activeElement.id") == "desfazer-clique"  # o painel lateral some no redesenho
+    pg.click("#desfazer-clique")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert "mun=" not in pg.evaluate("location.hash")
+
+
 def test_clique_sem_mudanca_nao_cria_aviso(abrir):  # noqa: F811
     pg = _abrir_piramide(abrir)
     pg.click("#g-pir-tabela summary")
