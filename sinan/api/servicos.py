@@ -74,7 +74,7 @@ def variacao_ano_anterior(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
         semana, cortes = s["semana"], [(y - 1, fim_semana_epi(y - 1, s["semana"])), (y, s["fim"])]
     df = cq.totais_por_ano(replace(filtro_da_serie(f, area), ano_ini=y - 1, ano_fim=y), cortes)
     tot = df.set_index("ano").reindex([y - 1, y], fill_value=0)
-    out = {"ano": y, "ano_anterior": y - 1, "semana": semana}
+    out = {"ano": y, "ano_anterior": y - 1, "semana": min(semana, f.sem_fim or 53)}
     for col in ("notificacoes", "confirmados", "obitos"):
         antes, agora = int(tot.at[y - 1, col]), int(tot.at[y, col])
         out[col] = 100 * (agora - antes) / antes if antes else None
@@ -202,12 +202,16 @@ def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, st
     candidatos = sorted(a for a in anos_epi_cobertos(baixados) if a < ano)[-CANAL_ANOS:]  # ano sem dado não vira zero
     if len(candidatos) < CANAL_MINIMO:
         return None, "sem_cobertura"
-    sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano))
+    # sem o intervalo de semanas: os anos epidêmicos são escolhidos pelo total do ano (regra do canal)
+    sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano,
+                                sem_ini=None, sem_fim=None))
     tot = sem.groupby("ano_epi", as_index=False)["casos"].sum()
     anos = anos_do_canal(tot, ano, candidatos)
     faixa = faixa_esperada(sem, anos)
     if faixa.empty:
         return None, "poucos_anos_validos"
+    if f.sem_ini is not None:
+        faixa = faixa[faixa["sem_epi"].between(f.sem_ini, f.sem_fim)]
     return {"ano": ano, "ano_coberto": ano in baixados,
             "anos": [int(a) for a in anos.loc[~anos["excluido"], "ano_epi"]],
             "excluidos": [int(a) for a in anos.loc[anos["excluido"], "ano_epi"]],
@@ -252,7 +256,7 @@ def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
     r = {str(a): semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
     if f.ano_ini <= ref["ano"] <= f.ano_fim and semana_coberta(ref, d, baixados):
         r[str(ref["ano"])] = ref["semana"]
-    return r
+    return {a: min(s, f.sem_fim or 53) for a, s in r.items()}
 
 
 def janela_pendencias(s: dict) -> tuple[int, int]:
@@ -263,6 +267,11 @@ def janela_pendencias(s: dict) -> tuple[int, int]:
 def semana_coberta(s: dict, data_ref: date, anos_notificacao: list[int]) -> bool:
     """Todos os anos de notificação em que caem fichas da semana estão baixados."""
     return set(range(s["inicio"].year, data_ref.year + 1)) <= set(anos_notificacao)
+
+
+def semana_no_intervalo(f: cq.Filtro, semana: int) -> bool:
+    """A semana está no intervalo de semanas do filtro (sem intervalo, qualquer uma)."""
+    return f.sem_ini is None or f.sem_ini <= semana <= f.sem_fim
 
 
 def nivel_alerta(casos: pd.Series, q1: pd.Series, q3: pd.Series) -> pd.Series:
@@ -279,8 +288,9 @@ def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None,
         return vazio
     s = semana_referencia(data)
     ano, sem = s["ano"], s["semana"]
-    if not f.ano_ini <= ano <= f.ano_fim:
+    if not f.ano_ini <= ano <= f.ano_fim or not semana_no_intervalo(f, sem):
         return vazio
+    f = replace(f, sem_ini=None, sem_fim=None)  # o histórico da semana usa o ano inteiro, como o canal
     base = cq.municipios_da_uf(list(area))
     if f.municipios:
         base = base[base["cod6"].isin(f.municipios)]
@@ -330,7 +340,8 @@ def atencao_item(a: str, ctx) -> dict:
     if d is None:
         return _item_sem_nivel(a, "sem_dados_periodo")
     s = semana_referencia(d)
-    f = replace(ctx.filtro, agravo=a, ano_ini=s["ano"], ano_fim=s["ano"], contagem="provaveis")
+    f = replace(ctx.filtro, agravo=a, ano_ini=s["ano"], ano_fim=s["ano"], contagem="provaveis", sem_ini=None,
+                sem_fim=None)
     if not semana_coberta(s, d, cq.anos_notificacao_cobertos(a, ufs_da_serie(f, ctx.area))):
         return _item_sem_nivel(a, "sem_dados_periodo", s)
     ini, fim = janela_pendencias(s)
@@ -368,7 +379,8 @@ def _sem_contagens(i: dict, restrito: bool) -> dict:
 def atencao(ctx) -> dict:
     """Agravos baixados com o nível da semana, os municípios acima do esperado e as pendências."""
     agravos = [a for a in cq.agravos_disponiveis() if not (ctx.publico and a in cat.SO_LOCAL)]
-    recorte = replace(ctx.filtro, agravo="", ano_ini=0, ano_fim=0, contagem="")  # agravo, anos e contagem não valem
+    # agravo, anos, semanas e contagem não valem
+    recorte = replace(ctx.filtro, agravo="", ano_ini=0, ano_fim=0, contagem="", sem_ini=None, sem_fim=None)
     itens = []
     for a in agravos:
         try:

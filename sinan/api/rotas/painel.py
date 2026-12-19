@@ -53,13 +53,15 @@ def api_mapa(ctx: Filtros):
             tabela = tabela.drop(columns="obitos")
         semana, alerta = servicos.alerta_municipios(ctx.filtro, ctx.area)
         alerta = alerta.drop(columns="q1").astype({"casos_semana": "Int64"})
-        motivo_geral = ano_ref = None
+        motivo_geral = ano_ref = sem_ref = None
         if semana is None:
             data = servicos.data_referencia(ctx.filtro.agravo)
             if data is None:
                 motivo_geral = "sem_data"
             elif not ctx.filtro.ano_ini <= (ano := servicos.semana_referencia(data)["ano"]) <= ctx.filtro.ano_fim:
                 motivo_geral, ano_ref = "fora_do_periodo", ano  # na virada, pode ser o ano anterior ao escolhido
+            elif not servicos.semana_no_intervalo(ctx.filtro, sem := servicos.semana_referencia(data)["semana"]):
+                motivo_geral, ano_ref, sem_ref = "fora_das_semanas", ano, sem
             else:
                 motivo_geral = "sem_historico"
         if ctx.publico:  # D7: o nível e a faixa zero continuam; o número por município não
@@ -67,7 +69,8 @@ def api_mapa(ctx: Filtros):
         tabela = tabela.merge(alerta, on="cod6", how="left")
         return {"indicadores": ind, "municipios": registros(tabela), "area": list(ctx.area),
                 "semana_alerta": semana, "contagem_alerta": "nao_descartadas", "contagens_ocultas": ctx.publico,
-                "alerta_motivo_geral": motivo_geral, "alerta_ano_referencia": ano_ref}
+                "alerta_motivo_geral": motivo_geral, "alerta_ano_referencia": ano_ref,
+                "alerta_semana_referencia": sem_ref}
     return json_resp(cache.memo(("mapa", ctx), calcular))
 
 
