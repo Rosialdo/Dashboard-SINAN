@@ -303,7 +303,7 @@ function tabelaMunicipios(d) {
   let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
   let escolhida = false, medida = estado.medida;
-  const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
+  const cols = [["municipio", "Município"], ["uf", "UF"], ["regional", "Regional de saúde"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
                 ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
@@ -323,12 +323,12 @@ function tabelaMunicipios(d) {
     el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">Municípios. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
       `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
       <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
-          c === "municipio" || c === "uf" ? esc(r[c]) : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
+          c === "municipio" || c === "uf" || c === "regional" ? esc(r[c] ?? "") : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
         || `<tr><td colspan="${cols.length}">Nenhum município encontrado.</td></tr>`}</tbody></table></div>`;
     $$("th.ord button", el).forEach((b) => b.onclick = () => {
       const col = b.parentElement.dataset.col;
       escolhida = true;
-      ordem = { col, desc: ordem.col === col ? !ordem.desc : col !== "municipio" && col !== "uf" };
+      ordem = { col, desc: ordem.col === col ? !ordem.desc : !["municipio", "uf", "regional"].includes(col) };
       desenhar();
       $(`th[data-col="${col}"] button`, el).focus(); // a tabela foi redesenhada: o foco volta ao mesmo título
       $("#ordem-mun").textContent = `Tabela ordenada por ${cols.find(([c]) => c === col)[1]}, em ordem ${ordem.desc ? "decrescente" : "crescente"}.`;

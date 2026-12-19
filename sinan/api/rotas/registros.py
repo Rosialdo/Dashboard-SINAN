@@ -48,9 +48,9 @@ def api_exportar(request: Request, ctx: Filtros,
     nome = f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}"
 
     if formato == "municipios":
-        colunas = ["municipio", "uf", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
+        colunas = ["municipio", "uf", "regional", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
         t = servicos.tabela_municipios(f, area)[colunas]
-        t.columns = ["Município", "UF", "Casos", "Incidência por 100 mil hab./ano",
+        t.columns = ["Município", "UF", "Regional de saúde", "Casos", "Incidência por 100 mil hab./ano",
                      "Incidência suavizada por 100 mil hab./ano", "Óbitos", "População média"]
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")

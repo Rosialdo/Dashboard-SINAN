@@ -405,3 +405,22 @@ def test_meta_traz_regionais(cliente):
     assert all(r["nome"] for r in regionais.values())
     for m in d["municipios"]:
         assert m["regional_cod"] in regionais and regionais[m["regional_cod"]]["uf"] == m["uf"]
+
+
+def test_varios_municipios(cliente):
+    muns = [m["cod6"] for m in cliente.get("/api/mapa?agravo=ACBI&contagem=todas").json()["municipios"][:2]]
+    d = cliente.get(f"/api/mapa?agravo=ACBI&contagem=todas&mun={','.join(muns)}").json()
+    assert sorted(m["cod6"] for m in d["municipios"]) == sorted(muns)
+    um = [cliente.get(f"/api/visao?agravo=ACBI&contagem=todas&mun={m}").json()["indicadores"]["notificacoes"] for m in muns]
+    assert d["indicadores"]["notificacoes"] == sum(um) > 0
+
+
+def test_tabela_e_exportacao_trazem_a_regional(cliente):
+    import io
+
+    api = pd.DataFrame(cliente.get("/api/mapa?agravo=ACBI").json()["municipios"])
+    assert api["regional"].notna().all()
+    r = cliente.get("/api/exportar?agravo=ACBI&formato=municipios")
+    csv = pd.read_csv(io.BytesIO(r.content), sep=";", decimal=",", encoding="utf-8-sig")
+    assert list(csv.columns[:3]) == ["Município", "UF", "Regional de saúde"]
+    assert list(csv["Regional de saúde"]) == list(api["regional"])
