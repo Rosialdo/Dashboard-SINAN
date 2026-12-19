@@ -192,6 +192,7 @@ def indicadores(f: Filtro) -> dict:
                        count(*) FILTER (WHERE situacao = 'Descartado') descartados,
                        count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Inconclusivo')) em_aberto,
                        count(*) FILTER (WHERE obito AND confirmado) obitos,
+                       count(*) FILTER (WHERE {processar.SQL_OBITO_INVESTIGACAO}) obitos_investigacao,
                        count(*) FILTER (WHERE hospitalizado = 'Sim' AND confirmado) hospitalizados,
                        count(*) FILTER (WHERE hospitalizado IN ('Sim','Não') AND confirmado) hosp_informado,
                        max(data_notificacao) ultima_notificacao

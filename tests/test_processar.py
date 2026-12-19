@@ -155,3 +155,9 @@ def test_classificacao_vazia_segue_o_rotulo_oficial_do_tabnet():
     # no classchik.cnv do TabNet, a classificação vazia é "Descartado": não pode virar "Ign/Branco"
     out = derivar(_ficha_dengue(CLASSI_FIN=[None]), cat.obter("CHIK"), 2024)
     assert out["classificacao"].iloc[0] == "Descartado"
+
+
+def test_obito_em_investigacao_so_nos_agravos_com_a_categoria():
+    from sinan.processar import tem_obito_em_investigacao
+    assert tem_obito_em_investigacao("DENG") and tem_obito_em_investigacao("CHIK")
+    assert not tem_obito_em_investigacao("ZIKA") and not tem_obito_em_investigacao("HANS")

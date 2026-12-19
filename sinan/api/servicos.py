@@ -12,7 +12,7 @@ import pandas as pd
 from .. import agravos as cat
 from .. import config, rotulos
 from .. import consultas as cq
-from ..processar import CAMPOS_HOSP, data_dos_arquivos, semana_epidemiologica
+from ..processar import CAMPOS_HOSP, data_dos_arquivos, semana_epidemiologica, tem_obito_em_investigacao
 from ..tabnet import VariavelDef, ler_def
 from . import cache
 from .respostas import registros
@@ -27,9 +27,10 @@ AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a pr
 
 
 def sem_sensiveis(ind: dict) -> dict:
-    """Indicadores sem óbitos, letalidade e hospitalização."""
+    """Indicadores sem óbitos (nem os em investigação), letalidade e hospitalização."""
     # a variação das semanas, com o total anual mostrado, recalcularia a contagem parcial do município
-    return {**ind, "obitos": None, "letalidade": None, "hospitalizados": None, "hosp_informado": 0, "variacao": None}
+    return {**ind, "obitos": None, "obitos_investigacao": None, "letalidade": None, "hospitalizados": None,
+            "hosp_informado": 0, "variacao": None}
 
 
 # ------------------------------------------------------------- indicadores
@@ -42,6 +43,8 @@ def indicadores(f: cq.Filtro, area: tuple[str, ...]) -> dict:
     ind["casos"] = casos
     ind["incidencia"] = casos * 1e5 / pop if pop else None
     ind["letalidade"] = 100 * ind["obitos"] / ind["confirmados"] if ind["confirmados"] else None
+    if not tem_obito_em_investigacao(f.agravo):  # sem a categoria na ficha, "0" enganaria
+        ind["obitos_investigacao"] = None
     ind["n_anos"] = f.ano_fim - f.ano_ini + 1
     ind["variacao"] = variacao_ano_anterior(f, area)
     return ind

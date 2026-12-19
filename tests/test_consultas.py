@@ -203,3 +203,14 @@ def test_arquivo_de_populacao_por_sexo_e_idade():
     total = pd.read_csv(config.ARQ_POPULACAO, dtype={"cod6": str}).set_index(["cod6", "ano"])["populacao"]
     bv = df[(df["cod6"] == "140010") & (df["ano"] == 2024)]
     assert bv[processar.FAIXAS].to_numpy().sum() == total[("140010", 2024)] == 470169
+
+
+# ------------------------------------------------- óbitos em investigação (N26)
+def test_obitos_em_investigacao_entre_as_nao_descartadas(dados_dengue):
+    ind = cq.indicadores(cq.Filtro("DENG", 2024, 2024))
+    assert ind["obitos_investigacao"] == 3  # confirmado, inconclusivo e em aberto; o descartado fica fora
+    assert ind["obitos"] == 1  # o óbito em investigação não é óbito pelo agravo
+
+
+def test_obitos_em_investigacao_seguem_os_filtros(dados_dengue):
+    assert cq.indicadores(cq.Filtro("DENG", 2024, 2024, sexo=("Masculino",)))["obitos_investigacao"] == 1

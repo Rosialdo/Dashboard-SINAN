@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from sinan import agravos as cat
 from sinan import config, consultas, download, processar, srag
 from sinan.api import app, cache
 
@@ -135,3 +136,38 @@ def cliente_local_com_srag(dados_com_srag):
 
     with TestClient(app, base_url="http://localhost:8501") as c:
         yield c
+
+
+# fichas de dengue sem dado real, de Boa Vista (RR), 2024: (CLASSI_FIN, EVOLUCAO, CS_SEXO)
+FICHAS_DENGUE = [
+    ("10", "4", "F"),   # confirmado, óbito em investigação
+    ("8", "4", "M"),    # inconclusivo, óbito em investigação
+    (None, "4", "F"),   # em aberto, óbito em investigação
+    ("5", "4", "F"),    # descartado: não conta
+    ("10", "2", "M"),   # óbito pelo agravo
+    ("10", "3", "F"),   # óbito por outras causas
+    ("10", "1", "F"),   # cura
+]
+
+
+@pytest.fixture
+def dados_dengue(tmp_path, monkeypatch):
+    """Pasta própria com DENG_2024 de RR derivado pelo processamento de verdade (rótulos do TabNet)."""
+    import pandas as pd
+
+    raiz = tmp_path / "dados"
+    _redirecionar(monkeypatch, raiz)
+    (raiz / "parquet" / "DENG").mkdir(parents=True)
+    n = len(FICHAS_DENGUE)
+    fichas = pd.DataFrame({
+        "DT_NOTIFIC": ["20240110"] * n, "DT_SIN_PRI": ["20240108"] * n, "SG_UF": ["14"] * n,
+        "SG_UF_NOT": ["14"] * n, "ID_MN_RESI": ["140010"] * n, "ID_MUNICIP": ["140010"] * n,
+        "NU_IDADE_N": ["4030"] * n, "CLASSI_FIN": [c for c, _, _ in FICHAS_DENGUE],
+        "EVOLUCAO": [e for _, e, _ in FICHAS_DENGUE], "CS_SEXO": [s for *_, s in FICHAS_DENGUE],
+    })
+    processar.derivar(fichas, cat.obter("DENG"), 2024).to_parquet(raiz / "parquet" / "DENG" / "DENG_2024.parquet")
+    (raiz / "configuracao.json").write_text(
+        json.dumps({**config.CONFIG_PADRAO, "ufs": ["RR"], "agravos": ["DENG"], "anos": [2024]}), encoding="utf-8")
+    cache.limpar()
+    yield raiz
+    cache.limpar()
