@@ -9,11 +9,15 @@ export const dica = () => $("#tooltip");
 const s = { foco: null, mouse: null, dispensada: false };
 let aberto = null, saida = null;
 let noMapa = false; // dica de município visível: a do foco espera o mouse sair do mapa
+let mapaDispensado = null, mapaAtual = null; // dica de município fechada com Esc: só volta em outro município
 
 /** Mostra ``html`` perto do ponto (x, y) da tela (municípios do mapa: segue o cursor, não recebe o mouse). */
 export function mostrarDica(html, x, y) {
   fechar();
   noMapa = true;
+  if (html === mapaDispensado) return; // o mapa chama a cada movimento: o Esc vale até trocar de município
+  mapaDispensado = null;
+  mapaAtual = html; // o texto pedido, não o innerHTML (o navegador reescreve &#39; e outros)
   const tip = dica();
   tip.innerHTML = html;
   tip.style.display = "block";
@@ -25,6 +29,7 @@ export function mostrarDica(html, x, y) {
 export function esconderDica() {
   if (aberto) return;
   noMapa = false;
+  mapaDispensado = null;
   dica().style.display = "none";
   atualizar();
 }
@@ -76,6 +81,7 @@ export function reiniciarDica() {
   cancelarSaida();
   Object.assign(s, { foco: null, mouse: null, dispensada: false });
   noMapa = false;
+  mapaDispensado = null;
   fechar();
   dica().style.display = "none";
 }
@@ -93,6 +99,6 @@ export function ligarDicas() {
   document.addEventListener("focusout", () => trocar("foco", null));
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (aberto) { s.dispensada = true; atualizar(); } else if (noMapa) { noMapa = false; dica().style.display = "none"; } // 1.4.13: a do mapa também se dispensa
+    if (aberto) { s.dispensada = true; atualizar(); } else if (noMapa) { mapaDispensado = mapaAtual; dica().style.display = "none"; } // 1.4.13: a do mapa também se dispensa
   });
 }

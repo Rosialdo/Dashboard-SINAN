@@ -87,3 +87,20 @@ def test_dica_do_mapa_nao_apaga_a_do_foco_e_fecha_com_esc(abrir):  # noqa: F811
     pg.evaluate('import("/static/js/componentes/dica.js")'
                 '.then((m) => { m.mostrarDica("<b>Município</b>", 50, 50); m.esconderDica(); })')
     assert pg.evaluate(DICA_ABERTA) and pg.inner_text("#tooltip") == texto_foco  # o mouse saiu do mapa: volta a do foco
+
+
+def test_esc_na_dica_do_mapa_vale_ate_trocar_de_municipio(abrir):  # noqa: F811
+    # o mapa chama mostrarDica a cada movimento do mouse: o Esc não pode ser desfeito no mesmo município
+    # (&#39; é o apóstrofo que o esc() põe em nomes como "Olho d'Água"; o navegador o reescreve no innerHTML)
+    pg = abrir("visao-geral", NOTEBOOK)
+    mostrar = 'import("/static/js/componentes/dica.js").then((m) => m.mostrarDica("<b>{}</b>&#39;", 50, 50))'
+    pg.evaluate(mostrar.format("A"))
+    pg.keyboard.press("Escape")
+    pg.evaluate(mostrar.format("A"))
+    assert not pg.evaluate(DICA_ABERTA)
+    pg.evaluate(mostrar.format("B"))  # outro município: a dica volta
+    assert pg.evaluate(DICA_ABERTA) and pg.inner_text("#tooltip") == "B'"
+    pg.keyboard.press("Escape")
+    pg.evaluate('import("/static/js/componentes/dica.js").then((m) => m.esconderDica())')  # o mouse saiu do município
+    pg.evaluate(mostrar.format("B"))
+    assert pg.evaluate(DICA_ABERTA)
