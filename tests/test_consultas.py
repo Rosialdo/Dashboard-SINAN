@@ -188,3 +188,18 @@ def test_copia_na_pasta_nao_duplica_fichas(tmp_path, monkeypatch):
     assert cq.conexao().execute(f"SELECT count(*) FROM {cq._fonte('DENG')}").fetchone()[0] == 1
     original.unlink()  # só cópias na pasta: o agravo não tem dados
     assert not cq.tem_dados("DENG") and "DENG" not in cq.agravos_disponiveis()
+
+
+# ------------------------------------------------- população por sexo e idade (N26)
+def test_arquivo_de_populacao_por_sexo_e_idade():
+    import pandas as pd
+
+    from sinan import config, processar
+    df = pd.read_csv(config.ARQ_POPULACAO_SEXO_IDADE, dtype={"cod6": str})
+    assert list(df.columns) == ["cod6", "ano", "sexo", *processar.FAIXAS]
+    assert set(df["sexo"]) == set(processar.SEXO.values())
+    assert sorted(df["ano"].unique()) == list(range(2015, 2027))
+    # a partir de 2024 a estimativa do DATASUS é a mesma do IBGE usada em populacao.csv
+    total = pd.read_csv(config.ARQ_POPULACAO, dtype={"cod6": str}).set_index(["cod6", "ano"])["populacao"]
+    bv = df[(df["cod6"] == "140010") & (df["ano"] == 2024)]
+    assert bv[processar.FAIXAS].to_numpy().sum() == total[("140010", 2024)] == 470169
