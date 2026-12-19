@@ -20,6 +20,15 @@ def test_filtro_confirmados_e_todas():
     assert sql == "ano BETWEEN ? AND ?" and params == [2024, 2024]
 
 
+def test_filtro_por_semanas_epidemiologicas():
+    sql, params = cq.Filtro("DENG", 2024, 2024, contagem="todas", sem_ini=1, sem_fim=20).where()
+    # o ano epidemiológico evita contar a semana 1 do ano seguinte, notificada no fim de dezembro
+    assert sql == "ano BETWEEN ? AND ? AND sem_epi BETWEEN ? AND ? AND ano_epi BETWEEN ? AND ?"
+    assert params == [2024, 2024, 1, 20, 2024, 2024]
+    # sem semanas (e na construção posicional antiga), nada muda
+    assert cq.Filtro("DENG", 2024, 2024, True, (), (), "todas").where() == ("ano BETWEEN ? AND ?", [2024, 2024])
+
+
 @pytest.mark.parametrize("codigo", ["", "D", "DENG'); DROP TABLE mun; --", "../../x", "DENG/..", "ABCDEFGHIJ"])
 def test_codigo_de_agravo_invalido(codigo):
     with pytest.raises(cq.AgravoInvalido):
@@ -188,3 +197,16 @@ def test_copia_na_pasta_nao_duplica_fichas(tmp_path, monkeypatch):
     assert cq.conexao().execute(f"SELECT count(*) FROM {cq._fonte('DENG')}").fetchone()[0] == 1
     original.unlink()  # só cópias na pasta: o agravo não tem dados
     assert not cq.tem_dados("DENG") and "DENG" not in cq.agravos_disponiveis()
+
+
+def test_semanas_valem_em_todas_as_consultas(dados_teste):
+    f = cq.Filtro("ACBI", 2006, 2006, contagem="todas")
+    fs = cq.Filtro("ACBI", 2006, 2006, contagem="todas", sem_ini=1, sem_fim=10)
+    s = cq.por_semana(f)
+    esperado = int(s.loc[s["sem_epi"].between(1, 10), "casos"].sum())
+    assert 0 < esperado < cq.total_registros(f)
+    assert cq.total_registros(fs) == esperado == cq.indicadores(fs)["notificacoes"]
+    assert cq.por_semana(fs)["sem_epi"].between(1, 10).all()
+    assert cq.por_ano(fs)["casos"].sum() == esperado
+    assert cq.contagem(fs, "sexo")["casos"].sum() == esperado
+    assert len(cq.registros(fs, limite=None)) == esperado
