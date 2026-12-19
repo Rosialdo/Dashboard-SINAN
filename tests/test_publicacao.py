@@ -357,3 +357,30 @@ def test_publico_com_municipio_sem_variacao(cliente_publico, municipio, monkeypa
             assert com["variacao"] is None  # a variação das semanas recalcularia a contagem parcial
     finally:
         cache.limpar()
+
+
+# ---------------------------------------------------------------- regional de saúde: a tela manda a lista de municípios
+@pytest.fixture
+def municipios_da_regional(cliente_publico):
+    """Os municípios da regional com mais municípios na amostra (vão juntos em ``mun``)."""
+    muns = cliente_publico.get("/api/meta").json()["municipios"]
+    contagem: dict[str, list[str]] = {}
+    for m in muns:
+        contagem.setdefault(m["regional_cod"], []).append(m["cod6"])
+    return ",".join(max(contagem.values(), key=len))
+
+
+def test_publico_regional_esconde_o_que_e_sensivel(cliente_publico, municipios_da_regional):
+    from sinan.api import servicos
+    q = f"agravo=ACBI&contagem=todas&mun={municipios_da_regional}"
+    visao = cliente_publico.get(f"/api/visao?{q}").json()
+    assert visao["semana"] is None and visao["mes"] is None and visao["canal"] is None
+    assert visao["indicadores"]["obitos"] is None
+    perfil = cliente_publico.get(f"/api/perfil?{q}").json()
+    assert perfil["evolucao"] is None and perfil["hospitalizado"] is None
+    sens = next(v for v in cliente_publico.get("/api/variaveis?agravo=ACBI").json() if v["campo"] in servicos.CAMPOS_SENSIVEIS)
+    assert cliente_publico.get(f"/api/variavel?{q}&id={sens['id']}").json()["valores"] == []
+    linhas = cliente_publico.get(f"/api/mapa?{q}").json()["municipios"]
+    assert len(linhas) > 1 and all("obitos" not in r for r in linhas)
+    csv = cliente_publico.get(f"/api/exportar?{q}&formato=municipios").content.decode("utf-8-sig")
+    assert "Óbitos" not in csv.splitlines()[0]
