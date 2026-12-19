@@ -19,6 +19,7 @@ const MOTIVOS = { sem_historico: "Sem histórico suficiente", semana_nao_baixada
 const MOTIVOS_GERAIS = {
   sem_data: "não há data de atualização dos dados deste agravo.",
   fora_do_periodo: (d) => `a última semana considerada é de ${d.alerta_ano_referencia}, fora do período escolhido. Inclua o ano de ${d.alerta_ano_referencia}.`,
+  fora_das_semanas: (d) => `a última semana considerada é a semana ${d.alerta_semana_referencia} de ${d.alerta_ano_referencia}, fora das semanas escolhidas. Inclua a semana ${d.alerta_semana_referencia}.`,
   sem_historico: "nenhum município tem anos anteriores suficientes para comparar.",
 };
 

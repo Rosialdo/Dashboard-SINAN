@@ -105,8 +105,8 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   if (!canal) sub.insertAdjacentHTML("beforeend", ` <span class="aviso-faixa">${faltaFaixa}</span>`);
   plot($("#g-semana"), [...faixa, ...traces], layoutBase({
     hovermode: "x unified",
-    xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [0.5, 53.5], dtick: 4, tick0: 4, showgrid: false },
+    xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [(estado.f.semini ?? 1) - 0.5, (estado.f.semfim ?? 53) + 0.5], dtick: 4, tick0: 4, showgrid: false },
     yaxis: { ...layoutBase().yaxis, title: { text: titulo, font: { size: 13 } } },
     margin: { l: 58, r: 12, t: 10, b: 46 },
-  }), { categoria: "Semana epidemiológica", limites: encerradas }); // a consulta só traz semanas com casos
+  }), { categoria: "Semana epidemiológica", limites: encerradas, inicio: estado.f.semini ?? 1 }); // a consulta só traz semanas com casos
 }
