@@ -39,6 +39,7 @@ def test_mapa_traz_incidencia_suavizada(cliente, dados_teste):
     assert all(m["incidencia_suavizada"] >= 0 for m in com_pop)
 
 
+# a amostra é de 2006, antes da população por sexo e idade (2015 em diante): sem taxa com sexo ou faixa
 @pytest.mark.parametrize("extra", ["sexo=Masculino", "faixa=20-29", "local=not", "mun={cod}"])
 def test_mapa_sem_suavizada_quando_filtro_nao_combina(cliente, dados_teste, extra):
     cod = cliente.get("/api/mapa?agravo=ACBI").json()["municipios"][0]["cod6"]

@@ -12,7 +12,14 @@ import pandas as pd
 from .. import agravos as cat
 from .. import config, rotulos
 from .. import consultas as cq
-from ..processar import CAMPOS_HOSP, data_dos_arquivos, semana_epidemiologica, tem_obito_em_investigacao
+from ..processar import (
+    CAMPOS_HOSP,
+    FAIXAS,
+    SEXO,
+    data_dos_arquivos,
+    semana_epidemiologica,
+    tem_obito_em_investigacao,
+)
 from ..tabnet import VariavelDef, ler_def
 from . import cache
 from .respostas import registros
@@ -104,8 +111,8 @@ def taxa_suavizada(casos: pd.Series, pa: pd.Series) -> pd.Series:
 
 
 def incidencia_disponivel(f: cq.Filtro) -> bool:
-    """A população do denominador é a total do município, por residência: não vale com sexo, faixa ou notificação."""
-    return f.por_residencia and not (f.sexo or f.faixas)
+    """A população do denominador é a de residência, por sexo e faixa: não vale na notificação nem com sexo ignorado."""
+    return f.por_residencia and set(f.sexo) <= set(SEXO.values()) and set(f.faixas) <= set(FAIXAS)
 
 
 def suavizada_disponivel(f: cq.Filtro) -> bool:
@@ -121,9 +128,7 @@ def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
         base = base[base["cod6"].isin(f.municipios)]
     t = base.merge(dados.drop(columns=["municipio", "uf", "populacao", "incidencia"]), on="cod6", how="left")
     t[["casos", "obitos"]] = t[["casos", "obitos"]].fillna(0).astype(int)
-    pop = cq._q("SELECT cod6, avg(populacao) populacao, sum(populacao) pa FROM pop "
-                "WHERE ano BETWEEN ? AND ? GROUP BY 1", [f.ano_ini, f.ano_fim])
-    t = t.merge(pop, on="cod6", how="left")
+    t = t.merge(cq.populacao_municipios(f), on="cod6", how="left")
     # sem população: vazio, não infinito
     t["incidencia"] = t["casos"] * 1e5 / t["pa"].where(t["pa"] > 0) if incidencia_disponivel(f) else None
     t["incidencia_suavizada"] = taxa_suavizada(t["casos"], t["pa"]) if suavizada_disponivel(f) else None

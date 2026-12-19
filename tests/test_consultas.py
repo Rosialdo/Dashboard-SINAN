@@ -214,3 +214,59 @@ def test_obitos_em_investigacao_entre_as_nao_descartadas(dados_dengue):
 
 def test_obitos_em_investigacao_seguem_os_filtros(dados_dengue):
     assert cq.indicadores(cq.Filtro("DENG", 2024, 2024, sexo=("Masculino",)))["obitos_investigacao"] == 1
+
+
+# ------------------------------------------------- incidência por sexo e faixa etária (N26)
+def _pop_si(cod6_prefixo: str, ano: int, sexos=("Feminino", "Masculino"), faixas=None) -> int:
+    """Soma direto do arquivo de referência, para conferir a consulta."""
+    import pandas as pd
+
+    from sinan import config, processar
+    df = pd.read_csv(config.ARQ_POPULACAO_SEXO_IDADE, dtype={"cod6": str})
+    df = df[df["cod6"].str.startswith(cod6_prefixo) & (df["ano"] == ano) & df["sexo"].isin(sexos)]
+    return int(df[list(faixas or processar.FAIXAS)].to_numpy().sum())
+
+
+def test_populacao_por_sexo_e_faixa():
+    f = cq.Filtro("DENG", 2024, 2024, municipios=("140010",), sexo=("Feminino",), faixas=("30-39", "80+"))
+    assert cq.populacao(f, ["RR"]) == _pop_si("140010", 2024, ("Feminino",), ("30-39", "80+"))
+    # sem município: toda a área
+    assert cq.populacao(cq.Filtro("DENG", 2024, 2024, sexo=("Masculino",)), ["RR"]) == _pop_si("14", 2024, ("Masculino",))
+
+
+def test_populacao_por_sexo_sem_todos_os_anos_e_zero():
+    # o arquivo começa em 2015: sem a população de um dos anos, a soma enganaria
+    assert cq.populacao(cq.Filtro("DENG", 2014, 2024, sexo=("Feminino",)), ["RR"]) == 0
+
+
+def test_incidencia_com_filtro_de_sexo(dados_dengue):
+    from sinan.api import servicos
+    ind = servicos.indicadores(cq.Filtro("DENG", 2024, 2024, sexo=("Feminino",)), ("RR",))
+    assert ind["casos"] == 3
+    assert ind["incidencia"] == pytest.approx(3e5 / _pop_si("14", 2024, ("Feminino",)))
+
+
+def test_incidencia_com_filtro_de_faixa(dados_dengue):
+    from sinan.api import servicos
+    ind = servicos.indicadores(cq.Filtro("DENG", 2024, 2024, faixas=("30-39",)), ("RR",))
+    assert ind["incidencia"] == pytest.approx(4e5 / _pop_si("14", 2024, faixas=("30-39",)))
+
+
+@pytest.mark.parametrize("filtro", [
+    {"sexo": ("Ignorado",)},  # não há população de sexo não informado
+    {"sexo": ("Feminino",), "por_residencia": False},
+    {"sexo": ("Feminino",), "ano_ini": 2014},  # ano sem população por sexo
+])
+def test_incidencia_por_sexo_indisponivel(dados_dengue, filtro):
+    from sinan.api import servicos
+    f = cq.Filtro(**{"agravo": "DENG", "ano_ini": 2024, "ano_fim": 2024, **filtro})
+    assert servicos.indicadores(f, ("RR",))["incidencia"] is None
+
+
+def test_tabela_de_municipios_com_filtro_de_sexo(dados_dengue):
+    from sinan.api import servicos
+    t = servicos.tabela_municipios(cq.Filtro("DENG", 2024, 2024, sexo=("Feminino",)), ("RR",)).set_index("cod6")
+    pop = _pop_si("140010", 2024, ("Feminino",))
+    assert t.at["140010", "populacao"] == pop
+    assert t.at["140010", "incidencia"] == pytest.approx(3e5 / pop)
+    assert t["incidencia_suavizada"].notna().all()
