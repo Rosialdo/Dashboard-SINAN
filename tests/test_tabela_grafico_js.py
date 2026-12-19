@@ -74,22 +74,25 @@ def test_vazio(js):
     assert js("dadosDaTabela([])") == {"categorias": [], "series": []}
 
 
-def test_zeros_completa_semana_sem_casos_e_deixa_o_fim_sem_dado(js):
-    # a consulta semanal só devolve semanas com casos: a semana 2 de 2025 teve zero, não "sem dado"
-    r = js('dadosDaTabela([{name:"2025",x:[1,3,4],y:[4,6,2]},{name:"2026",x:[1,2],y:[7,8]}], {zeros:true})')
+def test_limites_dao_zero_ate_a_semana_encerrada_e_sem_dado_depois(js):
+    # a consulta semanal só devolve semanas com casos; o servidor diz até que semana cada ano está completo
+    r = js('dadosDaTabela([{name:"2025",x:[1,3],y:[4,6]},{name:"2026",x:[1,2],y:[7,8]}], {limites:{"2025":4,"2026":3}})')
     assert r["categorias"] == [1, 2, 3, 4]
-    assert r["series"][0]["valores"] == [4, 0, 6, 2]
-    assert r["series"][1]["valores"] == [7, 8, None, None]  # depois da última notificação do ano
+    assert r["series"][0]["valores"] == [4, 0, 6, 0]  # ano encerrado: as últimas semanas sem casos são zero
+    assert r["series"][1]["valores"] == [7, 8, 0, None]  # semana 4 de 2026 ainda não chegou
 
 
-def test_zeros_nao_mexe_em_customdata_nem_no_comeco(js):
-    r = js('dadosDaTabela([{name:"F",x:[1,3],y:[1,1],customdata:["a","b"]},{name:"2025",x:[2,3],y:[5,6]}], {zeros:true})')
-    assert r["series"][0]["valores"] == ["a", 0, "b"]
-    assert r["series"][1]["valores"] == [0, 5, 6]  # semana 1 sem casos antes da primeira notificação também é zero
+def test_sem_limite_a_falta_fica_sem_dado(js):
+    # faixa histórica e ano sem os arquivos baixados não recebem zero
+    r = js('dadosDaTabela([{name:"F",x:[1,3],y:[1,1],customdata:["a","b"]},{name:"2024",x:[2],y:[5]}], {limites:{}})')
+    assert r["categorias"] == [1, 2, 3]
+    assert r["series"][0]["valores"] == ["a", None, "b"]
+    assert r["series"][1]["valores"] == [None, 5, None]
 
 
-def test_zeros_sem_faixa_mostra_todas_as_semanas(js):
-    # sem faixa histórica (menos de 5 anos baixados) nenhuma outra série cobre as semanas do meio
-    r = js('dadosDaTabela([{name:"2024",x:[3,5],y:[1,2]}], {zeros:true})')
-    assert r["categorias"] == [1, 2, 3, 4, 5]
-    assert r["series"][0]["valores"] == [0, 0, 1, 0, 2]
+def test_limites_sem_faixa_mostram_o_ano_inteiro(js):
+    # uma série só, com lacunas (sem faixa histórica): da semana 1 à última do ano
+    r = js('dadosDaTabela([{name:"2024",x:[3,5],y:[1,2]}], {limites:{"2024":52}})')
+    assert r["categorias"] == list(range(1, 53))
+    v = r["series"][0]["valores"]
+    assert v[:5] == [0, 0, 1, 0, 2] and v[51] == 0

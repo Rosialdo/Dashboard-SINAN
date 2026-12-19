@@ -288,3 +288,4 @@ def test_link_para_pular_o_menu():
 - Tarefa 5: `plot(el, traces, layout, tabela)` com `tabela` obrigatória. Nomes de série e rótulos também passam por `esc`. As casas decimais são decididas por série. Na impressão, `.js-plotly-plot { break-inside: avoid; }`.
 - Tarefa 6: `.pular` nas duas listas de impressão.
 - Tarefa 7: dados temporários com `SINAN_DADOS=<pasta>` no `baixar_dados.py` e no servidor. O `aria-label` dos `.info`/`.kpi-var` (span/div sem `role`) é conferido no Lighthouse e corrigido se reprovar.
+- Revisão do PR: `zeros` virou `limites` ({ano: última semana encerrada}), enviados pela rota em `semanas_encerradas` (`servicos.semanas_encerradas`). Zero até a semana encerrada, "–" depois; ano sem os arquivos baixados não recebe zero.

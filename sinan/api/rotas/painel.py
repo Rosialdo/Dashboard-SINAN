@@ -33,6 +33,8 @@ def api_visao(ctx: Filtros):
             # com município escolhido, a contagem semanal é pequena demais para o site publicado
             "semana": None if ctx.restrito else registros(cq.por_semana(servicos.filtro_da_serie(f, ctx.area))),
             "canal": canal,
+            # até que semana cada ano está completo: na tabela "Ver em tabela", zero antes e "sem dado" depois
+            "semanas_encerradas": None if ctx.restrito else servicos.semanas_encerradas(f, ctx.area),
             "canal_motivo": motivo,
             "contagens_ocultas": ctx.restrito,
             "ano": registros(ano),

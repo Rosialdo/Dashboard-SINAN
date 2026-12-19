@@ -274,6 +274,7 @@ def test_geo_filtra_as_ufs_pedidas(cliente):
 def test_visao_sem_historico_nao_tem_canal(cliente, dados_teste):
     d = cliente.get("/api/visao", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
     assert d["canal"] is None  # a amostra só tem 2006
+    assert d["semanas_encerradas"] == {"2006": 52}  # última notificação da amostra no fim de 2006: ano de referência
 
 
 def test_visao_traz_canal(cliente, dados_teste, cache_limpo, monkeypatch):

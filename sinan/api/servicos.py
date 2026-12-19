@@ -232,6 +232,29 @@ def semana_referencia(data: date) -> dict:
     return {"ano": int(ano.iloc[0]), "semana": int(semana.iloc[0]), "inicio": inicio, "fim": inicio + timedelta(days=6)}
 
 
+def semanas_do_ano(ano: int) -> int:
+    """Número da última semana epidemiológica de ``ano`` (52 ou 53)."""
+    a, s = semana_epidemiologica(pd.Series(pd.date_range(f"{ano}-12-25", f"{ano}-12-31")))
+    return int(s[a == ano].max())
+
+
+def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
+    """{ano epidemiológico: última semana com contagem completa} na série semanal do recorte.
+
+    Até essa semana, semana sem linha teve zero casos (a consulta só devolve semanas com casos); depois dela, ainda
+    não chegou. Fica de fora o ano sem os arquivos de notificação necessários: ali a falta de linha não é zero."""
+    d = data_referencia(f.agravo)
+    if d is None:
+        return {}
+    ref = semana_referencia(d)
+    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
+    cobertos = set(anos_epi_cobertos(baixados))
+    r = {str(a): semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
+    if f.ano_ini <= ref["ano"] <= f.ano_fim and semana_coberta(ref, d, baixados):
+        r[str(ref["ano"])] = ref["semana"]
+    return r
+
+
 def janela_pendencias(s: dict) -> tuple[int, int]:
     """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
     return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])

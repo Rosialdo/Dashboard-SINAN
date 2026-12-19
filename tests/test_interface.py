@@ -564,7 +564,7 @@ def test_cada_grafico_tem_ver_em_tabela():
         assert js.count("plot($(") == js.count("categoria:"), arq
     visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
     assert visao.count("name: t") == 2  # ano e mês entram na tabela
-    assert "zeros: true" in visao  # semanas sem casos não viram "sem dado"
+    assert "limites: encerradas" in visao  # semanas sem casos não viram "sem dado"; o servidor diz até onde
 
 
 def test_impressao_mostra_tabela_aberta_e_esconde_o_botao():
