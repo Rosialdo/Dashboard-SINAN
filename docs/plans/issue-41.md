@@ -38,8 +38,10 @@ epidemiológica: a semana (`sem_epi`, `ano_epi`) já é calculada em `processar.
   `sem_ini` (opção `inicio` em `dadosDaTabela`), para semana fora do intervalo não aparecer como zero.
 - Incidência e população não mudam: com semanas, a incidência é a acumulada no intervalo sobre a
   população do ano (como nos boletins).
-- Interface: no menu "Período", uma segunda linha "Semanas epidemiológicas" com "De" e "Até" (1 a 53).
-  O botão mostra "2024, semanas 1 a 20"; `periodoTexto()` (títulos, imagem, impressão) também. Estado
+- Interface: em "Mais filtros", o grupo "Semanas epidemiológicas" com "Da semana" e "Até a semana" (1 a 53),
+  contado no selo de filtros a mais e zerado por "Limpar estes filtros". (No menu "Período", o menu ficava
+  alto demais e cobria o botão "Mais filtros" na tela estreita.) O botão do período mostra
+  "2024, semanas 1 a 20"; `periodoTexto()` (títulos, imagem, impressão) também. Estado
   `estado.f.semini/semfim` (null = ano inteiro), normalizado em `normalizarFiltros()`, enviado por
   `query()` só quando ativo, e no link da página (`nucleo/link.js`: chaves `semini`, `semfim`). Eixo da
   curva semanal mostra só o intervalo.
