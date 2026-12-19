@@ -15,6 +15,7 @@ PASTA_TABNET = PASTA_REFERENCIA / "tabnet"
 ARQ_MUNICIPIOS = PASTA_REFERENCIA / "municipios.csv"
 ARQ_POPULACAO = PASTA_REFERENCIA / "populacao.csv"
 ARQ_MAPA = PASTA_REFERENCIA / "municipios.geojson"
+ARQ_REGIONAIS = PASTA_REFERENCIA / "regionais_saude.csv"
 
 
 

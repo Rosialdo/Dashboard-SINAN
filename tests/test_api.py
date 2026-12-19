@@ -395,3 +395,13 @@ def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
     assert ctx(list(range(2024, 2027))).ano_ini == 2024  # menos de 6 anos: todos
     assert ctx(list(range(2018, 2027)), fim=2022).ano_ini == 2018  # o fim escolhido manda
     assert ctx(list(range(2018, 2027)), ini=2019).ano_ini == 2019  # ano escolhido não muda
+
+
+# ---------------------------------------------------------------- regionais de saúde (N18)
+def test_meta_traz_regionais(cliente):
+    d = cliente.get("/api/meta").json()
+    regionais = {r["codigo"]: r for r in d["regionais"]}
+    assert {r["uf"] for r in regionais.values()} == {"PR", "SP"}
+    assert all(r["nome"] for r in regionais.values())
+    for m in d["municipios"]:
+        assert m["regional_cod"] in regionais and regionais[m["regional_cod"]]["uf"] == m["uf"]

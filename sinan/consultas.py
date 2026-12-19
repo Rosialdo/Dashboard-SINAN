@@ -16,7 +16,7 @@ import pandas as pd
 
 from . import agravos as cat
 from . import processar
-from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, PASTA_PARQUET
+from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, ARQ_REGIONAIS, PASTA_PARQUET
 
 _local = threading.local()
 _base: duckdb.DuckDBPyConnection | None = None
@@ -41,7 +41,9 @@ def _conexao_base() -> duckdb.DuckDBPyConnection:
     with _base_lock:
         if _base is None:
             con = duckdb.connect()
-            con.execute(f"CREATE TABLE mun AS SELECT * FROM read_csv({_sql_texto(ARQ_MUNICIPIOS.as_posix())}, all_varchar=true)")
+            con.execute(f"""CREATE TABLE mun AS SELECT m.*, r.regional_cod, r.regional
+                            FROM read_csv({_sql_texto(ARQ_MUNICIPIOS.as_posix())}, all_varchar=true) m
+                            LEFT JOIN read_csv({_sql_texto(ARQ_REGIONAIS.as_posix())}, all_varchar=true) r USING (cod6)""")
             con.execute(f"""CREATE TABLE pop AS SELECT cod6, CAST(ano AS INTEGER) AS ano,
                             CAST(populacao AS BIGINT) AS populacao
                             FROM read_csv({_sql_texto(ARQ_POPULACAO.as_posix())}, types={{'cod6': 'VARCHAR'}})""")
@@ -164,9 +166,10 @@ def ufs_presentes(agravo: str) -> list[str]:
 
 
 def municipios_da_uf(ufs: list[str]) -> pd.DataFrame:
+    cols = "cod6, cod7, municipio, uf, regional_cod, regional"
     if not ufs:
-        return _q("SELECT cod6, cod7, municipio, uf FROM mun ORDER BY municipio")
-    return _q(f"SELECT cod6, cod7, municipio, uf FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
+        return _q(f"SELECT {cols} FROM mun ORDER BY municipio")
+    return _q(f"SELECT {cols} FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
 
 
 def populacao(f: Filtro, ufs_base: list[str]) -> float:
