@@ -2,7 +2,7 @@
 
 Esses arquivos já vêm prontos no repositório para que o dashboard funcione
 sem internet. Só é preciso rodar este script de novo para atualizar a
-população do IBGE ou os rótulos do TabNet:
+população do IBGE, os rótulos do TabNet ou as regionais de saúde:
 
     uv run python scripts/gerar_referencias.py
 """
@@ -90,6 +90,30 @@ def gerar_municipios() -> list[dict]:
     return linhas
 
 
+# ---------------------------------------------------- Regionais de saúde
+def gerar_regionais() -> None:
+    """Município → regional de saúde, da Base Territorial do DATASUS (a edição mais recente)."""
+    ftp = FTP("ftp.datasus.gov.br", timeout=120)
+    ftp.login()
+    ftp.cwd("/territorio/tabelas")
+    ftp.cwd(max(n for n in ftp.nlst() if n.isdigit()))
+    nome_zip = max(n for n in ftp.nlst() if n.lower().endswith(".zip"))  # "06-base_territorial_jun26.zip"
+    buf = io.BytesIO()
+    ftp.retrbinary(f"RETR {nome_zip}", buf.write)
+    ftp.quit()
+    with zipfile.ZipFile(buf) as z:
+        def ler(nome: str, sep: str) -> list[dict]:
+            return list(csv.DictReader(io.StringIO(z.read(nome).decode("utf-8")), delimiter=sep))
+        nomes = {r["CO_REGSAUD"]: r["DS_NOME"] for r in ler("tb_regsaud.csv", ",")}
+        rel = ler("rl_municip_regsaud.csv", ";")
+    linhas = sorted((r["CO_MUNICIP"], r["CO_REGSAUD"], nomes[r["CO_REGSAUD"]]) for r in rel)
+    with open(REF / "regionais_saude.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["cod6", "regional_cod", "regional"])
+        w.writerows(linhas)
+    print(f"Regionais de saúde: {len(linhas)} municípios, {len(nomes)} regionais ({nome_zip})")
+
+
 # ------------------------------------------------------------- População
 def _serie(url: str) -> dict[str, dict[int, int]]:
     out: dict[str, dict[int, int]] = {}
@@ -162,10 +186,12 @@ def gerar_mapa() -> None:
 
 if __name__ == "__main__":
     REF.mkdir(exist_ok=True)
-    etapas = sys.argv[1:] or ["tabnet", "municipios", "mapa"]
+    etapas = sys.argv[1:] or ["tabnet", "municipios", "mapa", "regionais"]
     if "tabnet" in etapas:
         gerar_tabnet()
     if "municipios" in etapas:
         gerar_populacao(gerar_municipios())
     if "mapa" in etapas:
         gerar_mapa()
+    if "regionais" in etapas:
+        gerar_regionais()
