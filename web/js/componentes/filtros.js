@@ -15,7 +15,7 @@ export function htmlFiltros() {
   const opcMun = `<option value="">Todos</option>` + muns.map((x) =>
     `<option value="${x.cod6}" ${x.cod6 === f.mun ? "selected" : ""}>${esc(x.municipio)}${variasUf || f.mun === x.cod6 ? ` (${x.uf})` : ""}</option>`).join("");
   const extras = [f.sexo, f.faixa, f.ufs].filter((l) => l.length).length; // grupos com escolha, não opções
-  const selo = extras ? ` <span class="badge" aria-label="${extras} filtro${extras > 1 ? "s" : ""} a mais">${extras}</span>` : "";
+  const selo = extras ? ` <span class="badge"><span aria-hidden="true">${extras}</span><span class="so-leitor">${extras} filtro${extras > 1 ? "s" : ""} a mais</span></span>` : "";
   const aberto = !!estado.filtrosAberto;
   return `
   <section class="card filtros${aberto ? " aberta" : ""}" aria-label="Filtros">

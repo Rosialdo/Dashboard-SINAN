@@ -175,7 +175,8 @@ def test_selo_conta_grupos_e_nao_opcoes(abrir):
     for i in range(3):
         faixas.nth(i).click()
         pg.wait_for_selector(f"[data-faixa]:nth-child({i + 1})[aria-pressed='true']")
-    assert pg.inner_text(".filtros-resumo .badge") == "1"
+    assert pg.inner_text(".filtros-resumo .badge [aria-hidden]") == "1"
+    assert pg.inner_text(".filtros-resumo .badge .so-leitor") == "1 filtro a mais"  # o leitor de tela ouve a frase
     pg.click("#limpar-extras")
 
 

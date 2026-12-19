@@ -36,16 +36,18 @@ export async function montar(raiz, pedido) {
       $("#leg-semana").innerHTML = "";
       $("#g-semana").style.height = "auto";
       $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município não é mostrada, para proteger a privacidade. Veja a curva da UF ou use o painel instalado no computador.</p>`;
-    } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo);
+    } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas);
     plot($("#g-ano"), [{
-      x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar",
+      x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 4 }, text: d.ano.map((r) => fmt(r.casos)), textposition: "outside",
       textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: "%{x}: %{y:,.0f}<extra></extra>",
-    }], layoutBase({ bargap: 0.28, xaxis: { ...layoutBase().xaxis, type: "category", showgrid: false }, margin: { l: 44, r: 8, t: 22, b: 30 } }));
+    }], layoutBase({ bargap: 0.28, xaxis: { ...layoutBase().xaxis, type: "category", showgrid: false }, margin: { l: 44, r: 8, t: 22, b: 30 } }),
+    { categoria: "Ano" });
     if (d.mes) plot($("#g-mes"), [{
-      x: d.mes.map((r) => r.mes), y: d.mes.map((r) => r.casos), type: "bar",
+      x: d.mes.map((r) => r.mes), y: d.mes.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 2 }, hovertemplate: "%{x|%m/%Y}: %{y:,.0f}<extra></extra>",
-    }], layoutBase({ bargap: 0.18, xaxis: { ...layoutBase().xaxis, tickformat: "%m/%Y", showgrid: false, dtick: "M12" }, margin: { l: 44, r: 8, t: 10, b: 30 } }));
+    }], layoutBase({ bargap: 0.18, xaxis: { ...layoutBase().xaxis, tickformat: "%m/%Y", showgrid: false, dtick: "M12" }, margin: { l: 44, r: 8, t: 10, b: 30 } }),
+    { categoria: "Mês", rotulo: (c) => `${c.slice(5, 7)}/${c.slice(0, 4)}` });
     else {
       $("#g-mes").style.height = "auto";
       $("#g-mes").innerHTML = `<p class="card-sub">No site publicado, os casos por mês de um município não são mostrados, para proteger a privacidade. Use o painel instalado no computador para vê-los.</p>`;
@@ -64,7 +66,7 @@ function linkInfoDengue() {
 }
 
 /** Uma linha por ano; o último e o penúltimo em destaque, os demais em cinza. */
-function curvaSemanal(semana, titulo, canal, motivo) {
+function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   const anos = [...new Set(semana.map((r) => r.ano_epi))].sort();
   // com faixa, o destaque é o último ano do período, mesmo sem casos nele
   const ult = canal ? canal.ano : anos.at(-1), pen = anos.filter((a) => a !== ult).at(-1);
@@ -94,7 +96,7 @@ function curvaSemanal(semana, titulo, canal, motivo) {
     : !canal.ano_coberto ? `<span>Dados de ${canal.ano} não baixados para esta área</span>`
     : !anos.includes(canal.ano) ? `<span>Nenhum caso registrado em ${canal.ano} neste recorte</span>` : "";
   $("#leg-semana").innerHTML = fx + visiveis.map((a) => `<span><i style="border-color:var(${corDe(a)})"></i>${a}</span>`).join("") + semCasos + caixa;
-  $("#anos-ant")?.addEventListener("change", (e) => { estado.anosAnteriores = e.target.checked; curvaSemanal(semana, titulo, canal, motivo); });
+  $("#anos-ant")?.addEventListener("change", (e) => { estado.anosAnteriores = e.target.checked; curvaSemanal(semana, titulo, canal, motivo, encerradas); });
   const sub = $("#t-semana").parentElement.querySelector(".card-sub");
   sub.querySelector(".aviso-faixa")?.remove();
   const faltaFaixa = motivo === "poucos_anos_validos"
@@ -106,5 +108,5 @@ function curvaSemanal(semana, titulo, canal, motivo) {
     xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [0.5, 53.5], dtick: 4, tick0: 4, showgrid: false },
     yaxis: { ...layoutBase().yaxis, title: { text: titulo, font: { size: 13 } } },
     margin: { l: 58, r: 12, t: 10, b: 46 },
-  }));
+  }), { categoria: "Semana epidemiológica", limites: encerradas }); // a consulta só traz semanas com casos
 }
