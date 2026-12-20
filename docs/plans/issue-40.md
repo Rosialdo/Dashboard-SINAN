@@ -19,7 +19,7 @@ O pedido era reaproveitar `referencia/tabnet/regsaude_munic2012.cnv`. Ele não s
 - `regsaude_munic2012.cnv` só tem o **Espírito Santo** (78 municípios) e é de **2012** (o estado reorganizou as regiões depois disso);
 - os demais `.cnv` de região de saúde (`<uf>_regsaud.cnv`) existem só para **RJ, RN, RO, RR, RS, SC e SE**. Ficariam de fora 19 UFs, inclusive PR e SP, que são as UFs da amostra dos testes.
 
-Fonte escolhida: a **Base Territorial do DATASUS** (`ftp.datasus.gov.br/territorio/tabelas/<ano>/`, arquivo `rl_municip_regsaud.csv` + `tb_regsaud.csv`), do Ministério da Saúde, de acesso público, a mesma origem dos `.cnv` do TabNet. A versão de junho de 2026 tem 5.572 linhas (466 regionais cadastradas, 440 com município); todos os 5.571 municípios de `referencia/municipios.csv` têm regional. A linha a mais é o código `530000` do DF, que não existe em `municipios.csv` e some no `LEFT JOIN`. A divisão é a **atual**, aplicada a todos os anos (a tela "Sobre os dados" avisa). Os nomes ficam como o DATASUS publica (ex.: "Centro Norte - RR").
+Fonte escolhida: a **Base Territorial do DATASUS** (`ftp.datasus.gov.br/territorio/tabelas/<ano>/`, arquivo `rl_municip_regsaud.csv` + `tb_regsaud.csv`), do Ministério da Saúde, de acesso público, a mesma origem dos `.cnv` do TabNet. A versão de junho de 2026 tem 5.572 linhas (466 regionais cadastradas, 439 com município); todos os 5.571 municípios de `referencia/municipios.csv` têm regional. A linha a mais é o código `530000` do DF, que não existe em `municipios.csv` e some no `LEFT JOIN`. A divisão é a **atual**, aplicada a todos os anos (a tela "Sobre os dados" avisa). Os nomes ficam como o DATASUS publica (ex.: "Centro Norte - RR"), só com os espaços repetidos juntados.
 
 O CSV gerado fica versionado em `referencia/` (o painel continua funcionando sem internet). A geração entra em `scripts/gerar_referencias.py` como etapa `regionais`, no mesmo padrão das outras referências.
 
@@ -103,6 +103,6 @@ O CSV gerado fica versionado em `referencia/` (o painel continua funcionando sem
 
 ## Riscos
 
-- `/api/meta` cresce um pouco (5 caracteres por município e a lista de regionais); no Brasil todo são ~30 KB a mais antes da compressão.
+- `/api/meta` cresce um pouco (5 caracteres por município e a lista de regionais); no Brasil todo são ~120 KB a mais antes da compressão.
 - Conflito textual com a ISSUE #41 nos dois `filtros.js` e em `link.js`: mudanças mantidas pequenas e no fim das listas.
 - A base territorial muda de nome a cada edição (`06-base_territorial_jun26.zip`); o script pega o arquivo mais recente da pasta do ano mais recente.

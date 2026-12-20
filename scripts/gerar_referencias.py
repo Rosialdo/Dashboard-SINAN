@@ -104,7 +104,7 @@ def gerar_regionais() -> None:
     with zipfile.ZipFile(buf) as z:
         def ler(nome: str, sep: str) -> list[dict]:
             return list(csv.DictReader(io.StringIO(z.read(nome).decode("utf-8")), delimiter=sep))
-        nomes = {r["CO_REGSAUD"]: r["DS_NOME"] for r in ler("tb_regsaud.csv", ",")}
+        nomes = {r["CO_REGSAUD"]: " ".join(r["DS_NOME"].split()) for r in ler("tb_regsaud.csv", ",")}  # há espaços duplos
         rel = ler("rl_municip_regsaud.csv", ";")
     linhas = sorted((r["CO_MUNICIP"], r["CO_REGSAUD"], nomes[r["CO_REGSAUD"]]) for r in rel)
     with open(REF / "regionais_saude.csv", "w", newline="", encoding="utf-8") as fh:
