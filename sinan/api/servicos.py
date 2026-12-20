@@ -128,7 +128,9 @@ def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
         base = base[base["cod6"].isin(f.municipios)]
     t = base.merge(dados.drop(columns=["municipio", "uf", "populacao", "incidencia"]), on="cod6", how="left")
     t[["casos", "obitos"]] = t[["casos", "obitos"]].fillna(0).astype(int)
-    t = t.merge(cq.populacao_municipios(f), on="cod6", how="left")
+    # sem incidência, a coluna de população mostra a total, não a de um grupo sem taxa
+    t = t.merge(cq.populacao_municipios(f if incidencia_disponivel(f) else replace(f, sexo=(), faixas=())),
+                on="cod6", how="left")
     # sem população: vazio, não infinito
     t["incidencia"] = t["casos"] * 1e5 / t["pa"].where(t["pa"] > 0) if incidencia_disponivel(f) else None
     t["incidencia_suavizada"] = taxa_suavizada(t["casos"], t["pa"]) if suavizada_disponivel(f) else None

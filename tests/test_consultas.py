@@ -270,3 +270,21 @@ def test_tabela_de_municipios_com_filtro_de_sexo(dados_dengue):
     assert t.at["140010", "populacao"] == pop
     assert t.at["140010", "incidencia"] == pytest.approx(3e5 / pop)
     assert t["incidencia_suavizada"].notna().all()
+
+
+@pytest.mark.parametrize("sexo", [("Ignorado",), ("Feminino", "Ignorado")])
+def test_tabela_sem_incidencia_mostra_a_populacao_total(dados_dengue, sexo):
+    from sinan.api import servicos
+    t = servicos.tabela_municipios(cq.Filtro("DENG", 2024, 2024, sexo=sexo), ("RR",)).set_index("cod6")
+    assert t.at["140010", "populacao"] == 470169  # populacao.csv, sem o recorte por sexo
+    assert t["incidencia"].isna().all()
+
+
+def test_exportacao_por_municipio_diz_que_a_populacao_e_do_grupo(dados_dengue):
+    from starlette.testclient import TestClient
+
+    from sinan.api import app
+    with TestClient(app, base_url="http://localhost:8501") as c:
+        url = "/api/exportar?agravo=DENG&ini=2024&fim=2024&formato=municipios"
+        assert "População média do sexo e faixa etária" in c.get(url + "&sexo=Feminino").content.decode("utf-8-sig")
+        assert "População média do sexo" not in c.get(url).content.decode("utf-8-sig")
