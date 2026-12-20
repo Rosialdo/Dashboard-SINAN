@@ -22,7 +22,8 @@ export function montar(raiz) {
     <h2>Fonte</h2>
     <p>Sistema de Informação de Agravos de Notificação (SINAN): microdados públicos e anonimizados do DATASUS/Ministério da Saúde
       (<code>ftp.datasus.gov.br/dissemin/publicos/SINAN</code>). População: IBGE (estimativas anuais e Censo 2022).
-      Rótulos das variáveis: arquivos oficiais do tabulador TabNet. Mapa: malha municipal do IBGE.</p>
+      Rótulos das variáveis: arquivos oficiais do tabulador TabNet. Mapa: malha municipal do IBGE.
+      Regionais de saúde: base territorial do DATASUS; a divisão atual vale para todos os anos, inclusive os anteriores a ela.</p>
     <h2 style="margin-top:22px">Como os números são calculados</h2>
     <dl>
       <dt>Ano</dt><dd>Ano da notificação (igual ao arquivo do DATASUS e ao padrão do TabNet).</dd>

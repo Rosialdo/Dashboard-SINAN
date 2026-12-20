@@ -9,6 +9,8 @@
 .campo label, .rotulo { font-size: 13px; color: var(--text-2); }
 .campo-agravo, .campo-periodo, .campo-local { flex: 1 1 130px; max-width: 215px; }
 .campo-mun { flex: 1 1 150px; max-width: 230px; }
+/* municípios escolhidos: linha própria no fim da barra */
+.muns-escolhidos { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .select, select.select {
   appearance: none; -webkit-appearance: none; width: 100%;
   height: 40px; padding: 0 36px 0 14px; border: 1px solid var(--border-forte); border-radius: 7px;

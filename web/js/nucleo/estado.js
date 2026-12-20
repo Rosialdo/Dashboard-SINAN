@@ -25,8 +25,8 @@ export const guardar = {
 
 export const estado = {
   meta: null,             // resposta de /api/meta (agravos, anos, UFs, municípios)
-  f: Object.assign({ agravo: "", ini: null, fim: null, mun: "", local: "res", contagem: "confirmados",
-                     sexo: [], faixa: [], ufs: [] }, guardar.ler("filtros", {})),
+  f: Object.assign({ agravo: "", ini: null, fim: null, mun: [], local: "res", contagem: "confirmados",
+                     sexo: [], faixa: [], ufs: [], reg: "" }, guardar.ler("filtros", {})),
   dispensados: new Set(), // avisos que o usuário fechou
   pedido: 0,              // aumenta a cada troca de tela: respostas antigas são ignoradas
   varId: null,            // variável aberta na tela "Outras variáveis"

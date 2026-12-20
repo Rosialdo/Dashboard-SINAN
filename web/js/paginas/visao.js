@@ -5,7 +5,7 @@ import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/
 import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
-import { query, termo } from "../nucleo/filtros.js";
+import { municipioUnico, query, termo } from "../nucleo/filtros.js";
 import { urlInfoDengue } from "../nucleo/infodengue.js";
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
@@ -35,7 +35,7 @@ export async function montar(raiz, pedido) {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
       $("#g-semana").style.height = "auto";
-      $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município não é mostrada, para proteger a privacidade. Veja a curva da UF ou use o painel instalado no computador.</p>`;
+      $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município ou de uma regional não é mostrada, para proteger a privacidade. Veja a curva da UF ou use o painel instalado no computador.</p>`;
     } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas);
     plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
@@ -50,7 +50,7 @@ export async function montar(raiz, pedido) {
     { categoria: "Mês", rotulo: (c) => `${c.slice(5, 7)}/${c.slice(0, 4)}` });
     else {
       $("#g-mes").style.height = "auto";
-      $("#g-mes").innerHTML = `<p class="card-sub">No site publicado, os casos por mês de um município não são mostrados, para proteger a privacidade. Use o painel instalado no computador para vê-los.</p>`;
+      $("#g-mes").innerHTML = `<p class="card-sub">No site publicado, os casos por mês de um município ou de uma regional não são mostrados, para proteger a privacidade. Use o painel instalado no computador para vê-los.</p>`;
     }
   };
   desenhar();
@@ -59,7 +59,7 @@ export async function montar(raiz, pedido) {
 
 /** Link para a página do município no InfoDengue; aparece também com a curva oculta no site publicado. */
 function linkInfoDengue() {
-  const mu = estado.meta.municipios.find((x) => x.cod6 === estado.f.mun);
+  const mu = estado.meta.municipios.find((x) => x.cod6 === municipioUnico());
   const url = mu && urlInfoDengue(estado.f.agravo, mu.cod7);
   return url ? `
     <p class="card-sub" id="link-infodengue"><a href="${url}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Veja o nível de alerta e a estimativa das últimas semanas de ${esc(mu.municipio)} no InfoDengue</a></p>` : "";

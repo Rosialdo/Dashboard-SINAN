@@ -316,3 +316,31 @@ def test_impressao_tres_mais_tres(abrir):
     pg.emulate_media(media="print")
     topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
     assert sorted({t: topos.count(t) for t in topos}.values()) == [3, 3]
+
+
+# ------------------------------------------------------------ regional de saúde e vários municípios (N18)
+
+def escolher(pg, valor):
+    """Escolhe ``valor`` na lista de município e espera a tela ser redesenhada."""
+    antigo = pg.query_selector("#f-mun")
+    pg.select_option("#f-mun", valor)
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+
+
+def test_regional_e_varios_municipios(abrir):
+    pg = abrir(tamanho=COMPUTADOR)
+    regional = pg.locator('#f-mun optgroup[label="Regionais de saúde"] option').first.get_attribute("value")
+    escolher(pg, regional)
+    assert pg.eval_on_selector("#f-mun", "el => el.value") == regional  # uma escolha só: a lista mostra
+    assert f"reg={regional[2:]}" in pg.url and "mun=" not in pg.url
+    muns = pg.locator('#f-mun optgroup[label="Municípios"] option')
+    a, b = muns.nth(0).get_attribute("value"), muns.nth(1).get_attribute("value")
+    escolher(pg, a)
+    escolher(pg, b)
+    assert pg.locator("[data-tirar-reg]").count() == 1 and pg.locator("[data-tirar-mun]").count() == 2
+    assert f"mun={a},{b}" in pg.url
+    antigo = pg.query_selector("#f-mun")
+    pg.click(f'[data-tirar-mun="{a}"]')
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+    assert pg.locator("[data-tirar-mun]").count() == 1
+    assert pg.evaluate("document.activeElement.id") == "f-mun"  # o botão sumiu: o foco não se perde

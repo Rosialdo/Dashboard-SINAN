@@ -1,12 +1,12 @@
 /* Quadros de indicadores do topo (notificações, confirmados, incidência...). */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, termo } from "../nucleo/filtros.js";
+import { agravoAtual, recorteMunicipal, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
 import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
-export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
+export const PRIVADO = "Não mostrado no recorte por município ou regional de saúde, para proteger a privacidade das pessoas.";
 
 /**
  * Os seis quadros (telas de ``mostrarKpis``; a Qualidade tem quatro) vazios enquanto os números carregam.
@@ -15,7 +15,7 @@ export const PRIVADO = "Não mostrado no recorte por município, para proteger a
  */
 export function esqueletoKpis() {
   const ag = agravoAtual(), f = estado.f;
-  const privado = estado.meta.publico && !!f.mun; // o servidor não manda óbitos nem variação
+  const privado = estado.meta.publico && recorteMunicipal(); // o servidor não manda óbitos nem variação
   // o servidor só calcula a variação com o ano anterior baixado (servicos.variacao_ano_anterior)
   const variacao = !privado && ag.anos.includes(f.fim - 1)
     ? { ano: f.fim, ano_anterior: f.fim - 1, semana: 1, notificacoes: 88, confirmados: 88, obitos: 88 } : null;

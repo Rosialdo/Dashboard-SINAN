@@ -19,7 +19,7 @@ FONTE = RAIZ / "web/js/nucleo/link.js"
 pytestmark = pytest.mark.skipif(not shutil.which("node") and not os.environ.get("CI"), reason="node não instalado")
 
 VAZIOS = {"agravo": "", "ini": None, "fim": None, "local": "res", "contagem": "confirmados",
-          "mun": "", "sexo": [], "faixa": [], "ufs": [], "_todasEscolhida": False}
+          "mun": [], "sexo": [], "faixa": [], "ufs": [], "reg": "", "_todasEscolhida": False}
 
 
 @pytest.fixture(scope="module")
@@ -32,7 +32,7 @@ def mod(tmp_path_factory):
 @pytest.fixture
 def js(mod):
     def rodar(expr: str):
-        codigo = f'import {{ lerLink, montarLink }} from "{mod}"; console.log(JSON.stringify({expr}));'
+        codigo = f'import {{ lerLink, listaMun, montarLink }} from "{mod}"; console.log(JSON.stringify({expr}));'
         r = subprocess.run(["node", "--input-type=module", "-e", codigo], capture_output=True, text=True, check=True)
         return json.loads(r.stdout)
     return rodar
@@ -46,15 +46,15 @@ def test_modulo_nao_importa_nada():
 def test_ida_e_volta(js):
     # "<1" e "80+" são faixas reais (sinan/processar.py FAIXAS) com caracteres que dão problema na URL
     f = {"agravo": "DENG", "ini": 2023, "fim": 2024, "local": "not", "contagem": "provaveis",
-         "mun": "140010", "sexo": ["Feminino"], "faixa": ["<1", "80+"], "ufs": ["RR", "AM"]}
+         "mun": ["140010", "140005"], "sexo": ["Feminino"], "faixa": ["<1", "80+"], "ufs": ["RR", "AM"], "reg": "14001"}
     link = js(f"montarLink('mapa', {json.dumps(f)})")
-    assert "ufs=RR,AM" in link
+    assert "ufs=RR,AM" in link and "mun=140010,140005" in link and "reg=14001" in link
     assert js(f"lerLink({json.dumps(link)})") == {"pagina": "mapa", "filtros": {**f, "_todasEscolhida": False}}
 
 
 def test_vazios_ficam_de_fora(js):
     f = {"agravo": "DENG", "ini": 2024, "fim": 2024, "local": "res", "contagem": "confirmados",
-         "mun": "", "sexo": [], "faixa": [], "ufs": [], "_todasEscolhida": False}
+         "mun": [], "sexo": [], "faixa": [], "ufs": [], "reg": "", "_todasEscolhida": False}
     assert js(f"montarLink('perfil', {json.dumps(f)})") == \
         "#/perfil?agravo=DENG&ini=2024&fim=2024&local=res&contagem=confirmados"
     assert js("montarLink('mapa', {agravo: '', ini: null, fim: null, mun: '', sexo: []})") == "#/mapa"
@@ -71,7 +71,7 @@ def test_link_substitui_o_recorte_inteiro(js):
 
 
 def test_valores_invalidos_sao_ignorados(js):
-    r = js("lerLink('#/mapa?agravo=x%3Cb%3E&ini=abc&fim=20245&local=x&contagem=xyz&mun=1a"
+    r = js("lerLink('#/mapa?agravo=x%3Cb%3E&ini=abc&fim=20245&local=x&contagem=xyz&mun=1a&reg=1"
            "&sexo=%3Cscript%3E,Masculino&ufs=,RR,&outra=1')")
     assert r["filtros"] == {**VAZIOS, "sexo": ["Masculino"], "ufs": ["RR"]}
 
@@ -89,3 +89,16 @@ def test_todas_forcada_fica_fora_do_link(js):
 def test_todas_escolhida_vai_no_link(js):
     assert js("montarLink('mapa', {agravo: 'DENG', contagem: 'todas', _todasEscolhida: true})") == \
         "#/mapa?agravo=DENG&contagem=todas"
+
+
+def test_link_antigo_com_um_municipio(js):
+    # antes da N18 o link levava um município só, em texto
+    assert js("lerLink('#/mapa?mun=140010')")["filtros"]["mun"] == ["140010"]
+
+
+def test_lista_de_municipios(js):
+    # filtro guardado no navegador antes da N18: texto com um código
+    assert js('listaMun("140010")') == ["140010"]
+    assert js('listaMun("")') == [] and js("listaMun(undefined)") == []
+    assert js('listaMun(["140010", "x", "", "140005"])') == ["140010", "140005"]
+    assert js('listaMun("140010,140005")') == ["140010", "140005"]
