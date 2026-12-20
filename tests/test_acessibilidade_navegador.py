@@ -229,3 +229,23 @@ def test_clique_no_ano_filtra_o_periodo_com_ano_numero(abrir):  # noqa: F811
     pg.keyboard.press("Enter")
     pg.wait_for_selector(".filtro-clique", state="detached")
     assert "ini=2006&fim=2007" in pg.evaluate("location.hash")
+
+
+def test_clique_do_mouse_abaixo_da_dobra_traz_o_aviso_para_a_tela(abrir):  # noqa: F811
+    # o gráfico por ano fica abaixo da curva semanal: sem rolar, a página mudaria sem a pessoa ver o aviso
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.evaluate('import("/static/js/nucleo/filtros.js")'
+                '.then((f) => { f.agravoAtual().anos.push(2007); f.mudarFiltro({ ini: 2006, fim: 2007 }); })')
+    pg.wait_for_selector("#g-ano.filtra .main-svg", timeout=20000)
+    pg.locator("#g-ano").scroll_into_view_if_needed()
+    pg.wait_for_timeout(300)
+    assert pg.evaluate("scrollY") > 0
+    ponto = pg.evaluate('(() => { const r = document.querySelector("#g-ano .point path").getBoundingClientRect();'
+                        ' return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()')
+    pg.mouse.click(ponto["x"], ponto["y"])
+    pg.wait_for_selector("#desfazer-clique")
+    pg.wait_for_selector("#g-ano .main-svg", timeout=20000)
+    pg.wait_for_timeout(500)
+    caixa = pg.evaluate('(() => { const r = document.querySelector(".filtro-clique").getBoundingClientRect();'
+                        ' return [r.top, r.bottom, innerHeight]; })()')
+    assert 0 <= caixa[0] and caixa[1] <= caixa[2]

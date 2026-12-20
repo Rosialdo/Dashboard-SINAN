@@ -86,7 +86,7 @@ export function recorteTexto() {
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Aplica o filtro de um clique num gráfico ou no mapa e guarda o que havia antes, para o aviso "Desfazer".
-    ``focar``: leva o foco ao "Desfazer" (quem usou um botão; o clique na barra do gráfico não tira o foco do lugar).
+    ``focar``: leva o foco ao "Desfazer" (quem usou um botão); no clique na barra, o foco fica e só a tela rola até o aviso.
     Devolve false, sem mudar nada, se o filtro já é esse. */
 export function filtrarPeloGrafico(mudancas, texto, focar = true) {
   const f = estado.f;
@@ -94,7 +94,9 @@ export function filtrarPeloGrafico(mudancas, texto, focar = true) {
   const antes = Object.fromEntries(Object.keys(mudancas).map((k) => [k, structuredClone(f[k])]));
   estado.cliqueFiltro = { texto, antes, depois: mudancas };
   mudarFiltro(mudancas); // o aviso é desenhado antes da primeira espera da tela, então já existe aqui
-  if (focar) document.getElementById("desfazer-clique")?.focus();
+  const desfazer = document.getElementById("desfazer-clique");
+  if (focar) desfazer?.focus();
+  else desfazer?.closest(".alerta").scrollIntoView({ block: "nearest" }); // gráfico abaixo da dobra: a pessoa vê o aviso
   return true;
 }
 
