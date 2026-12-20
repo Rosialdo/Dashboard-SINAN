@@ -24,6 +24,11 @@ export function layoutBase(extra = {}) {
   }, extra);
 }
 
+/** Tela sem mouse (celular): o primeiro toque numa barra mostra o valor e só o segundo, na mesma barra, filtra. */
+const toque = () => matchMedia("(hover: none)").matches;
+/** Linha da dica de uma barra que filtra o painel (``oque``: "este ano", "esta faixa etária"). */
+export const dicaFiltro = (oque) => `<br>${toque() ? "Toque de novo" : "Clique"} para filtrar ${oque}`;
+
 /** Botão "Salvar imagem" do gráfico ``id``: nasce escondido e só aparece quando ``plot`` desenha o gráfico. */
 export const botaoImagem = (id) => {
   const t = "Salvar este gráfico como imagem (PNG)";
@@ -45,7 +50,11 @@ export function plot(el, traces, layout, tabela) {
     el._clique = true; // um ouvinte só por gráfico
     el.on("plotly_click", (ev) => {
       const p = ev.points[0];
-      if (p && el._filtrar) el._filtrar(p.data.orientation === "h" ? p.y : p.x, false);
+      if (!p || !el._filtrar) return;
+      const c = p.data.orientation === "h" ? p.y : p.x;
+      if (toque() && el._tocado !== c) { el._tocado = c; return; } // o Plotly já mostra a dica deste toque
+      el._tocado = null;
+      el._filtrar(c, false);
     });
   });
   return el._desenho;

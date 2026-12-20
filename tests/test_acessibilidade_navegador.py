@@ -249,3 +249,27 @@ def test_clique_do_mouse_abaixo_da_dobra_traz_o_aviso_para_a_tela(abrir):  # noq
     caixa = pg.evaluate('(() => { const r = document.querySelector(".filtro-clique").getBoundingClientRect();'
                         ' return [r.top, r.bottom, innerHeight]; })()')
     assert 0 <= caixa[0] and caixa[1] <= caixa[2]
+
+
+def test_no_toque_o_primeiro_toque_mostra_o_valor_e_o_segundo_filtra(navegador, endereco):  # noqa: F811
+    ctx = navegador.new_context(viewport={"width": 390, "height": 750}, has_touch=True, is_mobile=True)
+    try:
+        pg = ctx.new_page()
+        pg.goto(f"{endereco}/?tema=light#/perfil")
+        pg.wait_for_selector("#g-pir .main-svg", timeout=20000)
+        assert pg.evaluate('matchMedia("(hover: none)").matches')
+        pg.locator("#g-pir").scroll_into_view_if_needed()
+        ponto = pg.evaluate("""() => {
+          const barras = [...document.querySelectorAll("#g-pir .trace.bars")[1].querySelectorAll(".point path")];
+          const r = barras.map((p) => p.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0];
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }""")
+        pg.touchscreen.tap(ponto["x"], ponto["y"])
+        pg.wait_for_timeout(400)
+        assert pg.locator(".filtro-clique").count() == 0 and "faixa=" not in pg.evaluate("location.hash")
+        assert "Toque de novo para filtrar" in pg.locator("#g-pir .hoverlayer").text_content()
+        pg.touchscreen.tap(ponto["x"], ponto["y"])
+        pg.wait_for_selector("#desfazer-clique")
+        assert "faixa=" in pg.evaluate("location.hash")
+    finally:
+        ctx.close()

@@ -2,7 +2,7 @@
 
 import { barrasHtml } from "../componentes/barras.js";
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
-import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, dicaFiltro, layoutBase, plot } from "../componentes/graficos.js";
 import { esqueletoKpis, mostrarKpis, PRIVADO } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
@@ -48,6 +48,7 @@ export async function montar(raiz, pedido) {
 }
 
 function piramide(linhas) {
+  const dica = dicaFiltro("esta faixa etária");
   const faixas = estado.meta.faixas;
   const val = (sexo) => faixas.map((fx) => (linhas.find((r) => r.sexo === sexo && r.faixa_etaria === fx) || {}).casos || 0);
   const mas = val("Masculino"), fem = val("Feminino");
@@ -57,9 +58,9 @@ function piramide(linhas) {
   const ticks = [-lim, -lim / 2, 0, lim / 2, lim];
   plot($("#g-pir"), [
     { y: faixas, x: mas.map((v) => -v), customdata: mas, name: "Masculino", type: "bar", orientation: "h",
-      marker: { color: css("--serie-1"), cornerradius: 3 }, hovertemplate: "Masculino, %{y}: %{customdata:,.0f}<br>Clique para filtrar esta faixa etária<extra></extra>" },
+      marker: { color: css("--serie-1"), cornerradius: 3 }, hovertemplate: `Masculino, %{y}: %{customdata:,.0f}${dica}<extra></extra>` },
     { y: faixas, x: fem, customdata: fem, name: "Feminino", type: "bar", orientation: "h",
-      marker: { color: css("--serie-2"), cornerradius: 3 }, hovertemplate: "Feminino, %{y}: %{customdata:,.0f}<br>Clique para filtrar esta faixa etária<extra></extra>" },
+      marker: { color: css("--serie-2"), cornerradius: 3 }, hovertemplate: `Feminino, %{y}: %{customdata:,.0f}${dica}<extra></extra>` },
   ], layoutBase({ barmode: "relative", bargap: 0.14, margin: { l: 56, r: 12, t: 6, b: 30 },
     xaxis: { ...layoutBase().xaxis, tickvals: ticks, ticktext: ticks.map((v) => fmt(Math.abs(v))), range: [-lim * 1.05, lim * 1.05] },
     yaxis: { ...layoutBase().yaxis, showgrid: false, rangemode: undefined } }),

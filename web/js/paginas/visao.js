@@ -1,7 +1,7 @@
 /* Tela "Visão geral": indicadores e curvas por semana epidemiológica, ano e mês. */
 
 import { erroHtml } from "../componentes/blocos.js";
-import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, dicaFiltro, layoutBase, plot } from "../componentes/graficos.js";
 import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
@@ -33,7 +33,7 @@ export async function montar(raiz, pedido) {
 
   // com um ano só no período não há o que filtrar
   const filtraAno = estado.f.ini !== estado.f.fim;
-  const dicaAno = filtraAno ? "<br>Clique para filtrar este ano" : "";
+  const dicaAno = filtraAno ? dicaFiltro("este ano") : "";
   const desenhar = () => {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
