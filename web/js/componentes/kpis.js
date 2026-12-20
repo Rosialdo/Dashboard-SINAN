@@ -19,7 +19,8 @@ export function esqueletoKpis() {
   // o servidor só calcula a variação com o ano anterior baixado (servicos.variacao_ano_anterior)
   const variacao = !privado && ag.anos.includes(f.fim - 1)
     ? { ano: f.fim, ano_anterior: f.fim - 1, semana: 1, notificacoes: 88, confirmados: 88, obitos: 88 } : null;
-  const semIncidencia = f.sexo.length || f.faixa.length || f.local === "not";
+  // shortcut: ignora os anos sem população por sexo e idade (antes de 2015); erra só a altura do quadro
+  const semIncidencia = f.sexo.includes("Ignorado") || f.local === "not";
   // shortcut: hospitalização é suposta presente nos agravos com confirmação; erra a altura se faltar o campo
   const ind = { notificacoes: 88888, confirmados: 44444, incidencia: semIncidencia ? null : 888.8, n_anos: f.fim - f.ini + 1,
     obitos: privado ? null : 88, letalidade: privado ? null : 0.88, hospitalizados: 8, hosp_informado: ag.todos_casos ? 0 : 88,
@@ -53,10 +54,13 @@ export function htmlKpis(ind) {
     ? kpi("Casos", fmt(ind.confirmados), "Para este agravo toda notificação é um caso.", "", "", htmlVar("confirmados"))
     : kpi("Confirmados", fmt(ind.confirmados), "Notificações com classificação final confirmada.", "",
           pct !== null ? `${fmt(pct, 1)}% das notificações` : "", htmlVar("confirmados"));
+  const grupo = estado.f.sexo.length || estado.f.faixa.length;
   const inc = ind.incidencia === null
-    ? kpi("Incidência", "–", "Não é calculada com filtro de sexo ou faixa etária, nem na contagem pelo município de notificação, porque a população não corresponde aos casos.")
-    : kpi("Incidência", fmt(ind.incidencia, 1), `${cap(t)} por 100 mil habitantes${ind.n_anos > 1 ? " por ano (média do período)" : ""}. População: IBGE.`,
+    ? kpi("Incidência", "–", "Não é calculada na contagem pelo município de notificação, com sexo “Não informado”, nem com filtro de sexo ou faixa etária em anos antes de 2015, porque não há população que corresponda aos casos.")
+    : kpi("Incidência", fmt(ind.incidencia, 1), `${cap(t)} por 100 mil habitantes${grupo ? " do mesmo sexo e faixa etária" : ""}${ind.n_anos > 1 ? " por ano (média do período)" : ""}. `
+          + (grupo ? "População por sexo e idade: estimativas do DATASUS." : "População: IBGE."),
           ind.n_anos > 1 ? "por 100 mil hab./ano" : "por 100 mil hab.");
+  const investigacao = ind.obitos_investigacao == null ? "" : `${fmt(ind.obitos_investigacao)} em investigação`;
   const hosp = ind.hosp_informado
     ? kpi("Hospitalizados", fmt(ind.hospitalizados), "Casos confirmados com hospitalização registrada.", "",
           `${fmt(100 * ind.hospitalizados / ind.hosp_informado, 1)}% dos informados`)
@@ -65,8 +69,9 @@ export function htmlKpis(ind) {
   return `<section class="kpis" aria-label="Indicadores">
     ${kpi("Notificações", fmt(ind.notificacoes), "Total de fichas notificadas no período e área, qualquer que seja a classificação.", "", "", htmlVar("notificacoes"))}
     ${conf}${inc}
-    ${kpi("Óbitos", fmt(ind.obitos), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas).",
-          privado ? "não mostrado por município" : "", "", htmlVar("obitos"))}
+    ${kpi("Óbitos", fmt(ind.obitos), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas)."
+          + (investigacao ? " Em investigação: óbitos com a causa ainda em apuração, entre as notificações não descartadas; ficam fora do total até a investigação terminar." : ""),
+          privado ? "não mostrado por município" : investigacao, "", htmlVar("obitos"))}
     ${kpi("Letalidade", ind.letalidade === null ? "–" : `${fmt(ind.letalidade, 2)}%`, privado ? PRIVADO : "Óbitos pelo agravo ÷ casos confirmados × 100.",
           privado ? "não mostrado por município" : "")}
     ${hosp}

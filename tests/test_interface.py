@@ -161,8 +161,9 @@ def test_mapa_tem_incidencia_suavizada():
     assert "Number.isFinite" in mapa.split("function desenharMapa")[1]  # escala só com números
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "Incidência suavizada" in sobre
-    assert ("A incidência não aparece com filtro de sexo ou faixa etária, "
-            "nem na contagem pelo município de notificação, porque a população não corresponde aos casos.") in sobre
+    assert ("A incidência também não aparece na contagem pelo município de notificação, "
+            "porque a população não corresponde aos casos.") in sobre
+    assert "divide pela população do mesmo sexo e faixa etária" in sobre  # N26
 
 
 def test_painel_lateral_mostra_incidencia_suavizada():
@@ -595,3 +596,10 @@ def test_aria_label_so_com_papel():
     assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
     filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
     assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros
+
+
+def test_obitos_em_investigacao_no_quadro_e_no_sobre():
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert "obitos_investigacao" in kpis and "em investigação" in kpis
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "<dt>Óbito em investigação</dt>" in sobre
