@@ -145,7 +145,7 @@ def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811
     # o nome do botão é só o da linha (é o cabeçalho lido em cada célula); a ação vai na descrição
     assert botao.get_attribute("aria-label") is None
     descricao = pg.text_content(f'#{botao.get_attribute("aria-describedby")}')
-    assert descricao == "Filtra o painel por Faixa etária (anos)"
+    assert descricao == "Filtra o painel por faixa etária (anos)"
     botao.focus()
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#desfazer-clique")

@@ -77,7 +77,7 @@ function verEmTabela(el, traces, { categoria, rotulo = String, limites = null, f
       ? `<button type="button" class="botao-filtro" data-filtro="${esc(String(c))}" aria-describedby="${el.id}-filtra">${esc(rotulo(c))}</button>`
       : esc(rotulo(c))}</th>${
       series.map((s, i) => `<td class="num">${cel(s.valores[k], i)}</td>`).join("")}</tr>`).join("")}</tbody></table>${filtrar
-    ? `<p class="so-leitor" id="${el.id}-filtra">Filtra o painel por ${esc(categoria)}</p>` : ""}`;
+    ? `<p class="so-leitor" id="${el.id}-filtra">Filtra o painel por ${esc(categoria.toLowerCase())}</p>` : ""}`;
   const caixa = document.getElementById(`${el.id}-tabela`);
   if (caixa) caixa.querySelector(".tabela-wrap").innerHTML = html; // redesenho (tema, anos anteriores): continua aberta
   else {
