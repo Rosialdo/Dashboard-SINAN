@@ -64,7 +64,7 @@ const ordemNome = (a, b) => a.localeCompare(b, "pt-BR", { numeric: true }); // "
 
 /**
  * Opções da lista de município: as regionais de saúde da área e os municípios. A regional (uma só) fica
- * marcada na lista; com município escolhido, a lista passa a acrescentar outro, e os escolhidos viram botões.
+ * marcada na lista; com município escolhido, a lista só acrescenta outro município, e os escolhidos viram botões.
  */
 function opcoesMunicipio() {
   const m = estado.meta, f = estado.f;
@@ -75,7 +75,9 @@ function opcoesMunicipio() {
   const opc = (v, texto) => `<option value="${v}"${v === atual ? " selected" : ""}>${esc(texto)}</option>`;
   const lista = muns.filter((x) => !f.mun.includes(x.cod6)).map((x) => opc(x.cod6, `${x.municipio}${variasUf ? ` (${x.uf})` : ""}`)).join("");
   const vazio = opc("", f.mun.length ? "Acrescentar município" : "Todos");
-  if (!regs.length) return vazio + lista;
+  // com município escolhido, sem regionais: no Chrome e no Edge a seta na lista fechada já aplica a opção, e
+  // trocar por uma regional apagaria os municípios sem aviso ("Tirar todos" traz as regionais de volta)
+  if (!regs.length || f.mun.length) return vazio + lista;
   return vazio + `<optgroup label="Regionais de saúde">${regs.map((r) => opc(`r:${r.codigo}`, r.nome)).join("")}</optgroup>`
     + `<optgroup label="Municípios">${lista}</optgroup>`;
 }
@@ -89,7 +91,8 @@ function htmlEscolhidos() {
   return `<div class="muns-escolhidos" role="group" aria-label="Municípios escolhidos">
     ${f.mun.map((c) => `<button class="chip" data-tirar-mun="${c}" aria-label="Tirar ${esc(nomes[c] || c)} do filtro">${
       esc(nomes[c] || c)}<span aria-hidden="true"> ×</span></button>`).join("")}
-    ${f.mun.length > 1 ? `<button class="btn-link" id="limpar-mun">Tirar todos</button>` : ""}</div>`;
+    ${f.mun.length > 1 ? `<button class="btn-link" id="limpar-mun">Tirar todos</button>` : ""}
+    <p class="so-leitor" id="aviso-mun" aria-live="polite"></p></div>`;
 }
 
 /** Botões Confirmados / Prováveis / Notificações. */
@@ -108,7 +111,12 @@ export function ligarFiltros(raiz) {
   $("#f-mun", raiz).onchange = (e) => {
     const v = e.target.value;
     if (v.startsWith("r:")) mudarFiltro({ reg: v.slice(2), mun: [] });
-    else if (v) mudarFiltro({ mun: [...f.mun, v], reg: "" }); // um município a mais; com regional, troca por ele
+    else if (v) {
+      mudarFiltro({ mun: [...f.mun, v], reg: "" }); // um município a mais; com regional, troca por ele
+      const nome = estado.meta.municipios.find((x) => x.cod6 === v)?.municipio;
+      // a região viva é desenhada de novo: o texto entra depois, para o leitor de tela perceber a mudança
+      setTimeout(() => { const a = $("#aviso-mun"); if (a && nome) a.textContent = `${nome} acrescentado ao filtro. ${f.mun.length} ${f.mun.length === 1 ? "município escolhido" : "municípios escolhidos"}.`; }, 100);
+    }
     else if (!f.mun.length) mudarFiltro({ reg: "" }); // "Todos"; com municípios, a opção vazia é só o aviso de acrescentar
   };
   const tirar = (mudancas) => { mudarFiltro(mudancas); $("#f-mun")?.focus(); }; // o botão sumiu: o foco vai para a lista

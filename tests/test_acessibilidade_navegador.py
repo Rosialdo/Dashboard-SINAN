@@ -104,3 +104,29 @@ def test_esc_na_dica_do_mapa_vale_ate_trocar_de_municipio(abrir):  # noqa: F811
     pg.evaluate('import("/static/js/componentes/dica.js").then((m) => m.esconderDica())')  # o mouse saiu do município
     pg.evaluate(mostrar.format("B"))
     assert pg.evaluate(DICA_ABERTA)
+
+
+def test_seta_na_lista_de_municipio_nao_apaga_a_escolha(abrir):  # noqa: F811
+    # no Chrome e no Edge, a seta com a lista fechada já aplica a opção: com município escolhido,
+    # ela só pode acrescentar outro município, nunca trocar a escolha por uma regional
+    pg = abrir("mapa", NOTEBOOK)
+    primeiro = pg.locator('#f-mun optgroup[label="Municípios"] option').first.get_attribute("value")
+    antigo = pg.query_selector("#f-mun")
+    pg.select_option("#f-mun", primeiro)
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+    assert pg.locator("#f-mun optgroup").count() == 0  # sem regionais enquanto há município escolhido
+    pg.focus("#f-mun")
+    antigo = pg.query_selector("#f-mun")
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+    escolhidos = pg.locator("[data-tirar-mun]")
+    assert escolhidos.count() == 2 and escolhidos.first.get_attribute("data-tirar-mun") == primeiro
+    assert "reg=" not in pg.url
+    assert pg.evaluate("document.activeElement.id") == "f-mun"
+    pg.wait_for_function('document.querySelector("#aviso-mun").textContent.includes("acrescentado ao filtro")')
+    assert pg.get_attribute("#aviso-mun", "aria-live") == "polite"
+    assert "2 municípios escolhidos" in pg.inner_text("#aviso-mun")
+    antigo = pg.query_selector("#f-mun")
+    pg.click("#limpar-mun")  # "Tirar todos" traz as regionais de volta
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+    assert pg.locator('#f-mun optgroup[label="Regionais de saúde"]').count() == 1
