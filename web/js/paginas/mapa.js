@@ -7,7 +7,7 @@ import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
-import { areaNome, mudarFiltro, query, termo } from "../nucleo/filtros.js";
+import { areaNome, mudarFiltro, query, termo, textoGrupo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { irPara } from "../nucleo/navegacao.js";
 import { $, $$, cap, css, dataBR, esc, fmt, norm } from "../nucleo/util.js";
@@ -305,7 +305,7 @@ function tabelaMunicipios(d) {
   let escolhida = false, medida = estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
-                ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", d.incidencia && (estado.f.sexo.length || estado.f.faixa.length) ? "População média do sexo e faixa etária" : "População média", "num"]]
+                ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", `População média${d.incidencia ? textoGrupo() : ""}`, "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
   const desenhar = () => {
     if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };

@@ -111,8 +111,22 @@ def taxa_suavizada(casos: pd.Series, pa: pd.Series) -> pd.Series:
 
 
 def incidencia_disponivel(f: cq.Filtro) -> bool:
-    """A população do denominador é a de residência, por sexo e faixa: não vale na notificação nem com sexo ignorado."""
-    return f.por_residencia and set(f.sexo) <= set(SEXO.values()) and set(f.faixas) <= set(FAIXAS)
+    """A população do denominador é a de residência, por sexo e faixa: não vale na notificação, com sexo
+    ignorado nem com sexo ou faixa num período fora dos anos do arquivo de população por sexo e idade."""
+    if not f.por_residencia:
+        return False
+    if not (f.sexo or f.faixas):
+        return True
+    ini, fim = cq.anos_populacao_sexo_idade()
+    return (set(f.sexo) <= set(SEXO.values()) and set(f.faixas) <= set(FAIXAS)
+            and ini <= f.ano_ini and f.ano_fim <= fim)
+
+
+def texto_grupo(f: cq.Filtro) -> str:
+    """Complemento de "população" quando ela é a do grupo filtrado (" do mesmo sexo"...)."""
+    if f.sexo and f.faixas:
+        return " do mesmo sexo e faixa etária"
+    return " do mesmo sexo" if f.sexo else " da mesma faixa etária" if f.faixas else ""
 
 
 def suavizada_disponivel(f: cq.Filtro) -> bool:

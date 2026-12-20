@@ -603,3 +603,10 @@ def test_obitos_em_investigacao_no_quadro_e_no_sobre():
     assert "obitos_investigacao" in kpis and "em investigação" in kpis
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "<dt>Óbito em investigação</dt>" in sobre
+
+
+def test_anos_da_populacao_por_sexo_vem_do_servidor():
+    # fixos no JS, ficariam errados quando o arquivo de população for atualizado
+    for arq in ("js/componentes/kpis.js", "js/paginas/sobre.js"):
+        texto = (WEB / arq).read_text(encoding="utf-8")
+        assert "2015" not in texto and "anos_populacao_sexo_idade" in texto, arq

@@ -184,6 +184,12 @@ def _populacao_do_filtro(f: Filtro) -> tuple[str, list]:
     return f"{tabela} WHERE {' AND '.join(cond)}", params
 
 
+def anos_populacao_sexo_idade() -> tuple[int, int]:
+    """Primeiro e último ano do arquivo de população por sexo e idade."""
+    ini, fim = conexao().execute("SELECT min(ano), max(ano) FROM pop_si").fetchone()
+    return int(ini), int(fim)
+
+
 def populacao(f: Filtro, ufs_base: list[str]) -> float:
     """Soma da população dos anos selecionados (pessoas-ano) da área filtrada; 0 se faltar algum ano."""
     if f.municipios:

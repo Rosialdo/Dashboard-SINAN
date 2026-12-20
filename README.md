@@ -77,7 +77,13 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Síndrome respiratória aguda grave (SRAG), só no modo local | SIVEP-Gripe no OpenDataSUS, `dadosabertos.saude.gov.br/dataset/srag-2019-a-2026` (um Parquet nacional por ano) |
 | Rótulos das variáveis | Arquivos `.def`/`.cnv` do tabulador TabNet do SINAN (pasta `referencia/tabnet`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
-| População por sexo e faixa etária (2015 em diante) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
+| População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
+
+**Atualize a população por sexo e idade todo ano.** O arquivo só cobre os anos de `ANOS_SEXO_IDADE`
+em `scripts/gerar_referencias.py`. Com filtro de sexo ou faixa etária num período fora deles (por
+exemplo, os dados de 2027 que entram em janeiro), o painel não calcula a incidência. Quando o DATASUS
+publicar o arquivo do ano novo em `IBGE/POPSVS`, aumente o fim de `ANOS_SEXO_IDADE` e rode
+`uv run python scripts/gerar_referencias.py populacao_sexo_idade`.
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.

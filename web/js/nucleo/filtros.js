@@ -72,6 +72,18 @@ export function termo() {
   return { confirmados: "casos confirmados", provaveis: "casos prováveis", todas: "notificações" }[estado.f.contagem];
 }
 
+/** Complemento de "população" quando ela é a do grupo filtrado (como servicos.texto_grupo). */
+export function textoGrupo(f = estado.f) {
+  if (f.sexo.length && f.faixa.length) return " do mesmo sexo e faixa etária";
+  return f.sexo.length ? " do mesmo sexo" : f.faixa.length ? " da mesma faixa etária" : "";
+}
+
+/** Período coberto pela população por sexo e idade ("2015 a 2026"), vindo do servidor. */
+export function anosPopulacaoGrupo() {
+  const [ini, fim] = estado.meta.anos_populacao_sexo_idade || [];
+  return `${ini} a ${fim}`;
+}
+
 /** Recorte completo em texto, para a imagem dos gráficos e a impressão (a barra de filtros não vai junto). */
 export function recorteTexto() {
   const f = estado.f;

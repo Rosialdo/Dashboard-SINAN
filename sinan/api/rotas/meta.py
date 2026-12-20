@@ -46,6 +46,7 @@ def api_meta(request: Request):
         "brasil": "BR" in cfg["ufs"],
         "municipios": registros(mun),
         "faixas": FAIXAS,
+        "anos_populacao_sexo_idade": list(cq.anos_populacao_sexo_idade()),  # fora deles, sem incidência por sexo/faixa
         "amazonia_legal": sorted(config.AMAZONIA_LEGAL),
         "atualizado_em": atualizado,
         "publico": request.app.state.publico,

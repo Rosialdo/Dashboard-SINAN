@@ -286,5 +286,46 @@ def test_exportacao_por_municipio_diz_que_a_populacao_e_do_grupo(dados_dengue):
     from sinan.api import app
     with TestClient(app, base_url="http://localhost:8501") as c:
         url = "/api/exportar?agravo=DENG&ini=2024&fim=2024&formato=municipios"
-        assert "População média do sexo e faixa etária" in c.get(url + "&sexo=Feminino").content.decode("utf-8-sig")
-        assert "População média do sexo" not in c.get(url).content.decode("utf-8-sig")
+        assert "População média do mesmo sexo" in c.get(url + "&sexo=Feminino").content.decode("utf-8-sig")
+        assert "População média do mesmo" not in c.get(url).content.decode("utf-8-sig")
+
+
+def test_anos_da_populacao_por_sexo_e_idade():
+    assert cq.anos_populacao_sexo_idade() == (2015, 2026)
+
+
+@pytest.mark.parametrize("ini, fim", [(2026, 2027), (2014, 2018)])  # passa do fim ou começa antes do arquivo
+def test_periodo_fora_da_populacao_por_sexo_volta_a_populacao_total(dados_dengue, ini, fim):
+    import pandas as pd
+    from starlette.testclient import TestClient
+
+    from sinan import config
+    from sinan.api import app, servicos
+    f = cq.Filtro("DENG", ini, fim, sexo=("Feminino",))
+    assert not servicos.incidencia_disponivel(f)
+    assert servicos.indicadores(f, ("RR",))["incidencia"] is None
+    total = pd.read_csv(config.ARQ_POPULACAO, dtype={"cod6": str})
+    total = total[(total["cod6"] == "140010") & total["ano"].between(ini, fim)]["populacao"].mean()
+    t = servicos.tabela_municipios(f, ("RR",)).set_index("cod6")
+    assert t.at["140010", "populacao"] == pytest.approx(total)
+    with TestClient(app, base_url="http://localhost:8501") as c:
+        csv = c.get(f"/api/exportar?agravo=DENG&ini={ini}&fim={fim}&sexo=Feminino&formato=municipios")
+        cab = csv.content.decode("utf-8-sig").splitlines()[0]
+        assert cab.endswith("População média") and "do mesmo" not in cab
+        assert c.get("/api/meta").json()["anos_populacao_sexo_idade"] == [2015, 2026]
+
+
+def test_incidencia_por_sexo_em_varios_anos_e_media_anual(dados_dengue):
+    from sinan.api import servicos
+    f = cq.Filtro("DENG", 2023, 2024, sexo=("Feminino",))
+    pa = _pop_si("14", 2023, ("Feminino",)) + _pop_si("14", 2024, ("Feminino",))
+    assert cq.populacao(f, ["RR"]) == pa
+    assert servicos.indicadores(f, ("RR",))["incidencia"] == pytest.approx(3e5 / pa)
+
+
+@pytest.mark.parametrize("sexo, faixa, texto", [
+    (("Feminino",), (), " do mesmo sexo"), ((), ("30-39",), " da mesma faixa etária"),
+    (("Feminino",), ("30-39",), " do mesmo sexo e faixa etária"), ((), (), "")])
+def test_texto_do_grupo_da_populacao(sexo, faixa, texto):
+    from sinan.api import servicos
+    assert servicos.texto_grupo(cq.Filtro("DENG", 2024, 2024, sexo=sexo, faixas=faixa)) == texto
