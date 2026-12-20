@@ -3,7 +3,7 @@
 > **Para quem executar:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans. Os passos usam checkbox (`- [ ]`).
 
 **Objetivo:** clicar numa barra de faixa etária (pirâmide do perfil), numa barra de ano (visão geral) ou num
-município (mapa) aplica esse filtro em todo o painel e mostra um aviso "Filtro aplicado pelo gráfico" com o botão
+município (mapa) aplica esse filtro em todo o painel e mostra um aviso "Filtro aplicado: ..." com o botão
 **Desfazer**. Funciona também pelo teclado e com leitor de tela.
 
 **Arquitetura:** só interface (`web/`), sem rota nova e sem mudar o servidor. O clique usa os filtros que já existem
@@ -31,15 +31,15 @@ botão que aplica o mesmo filtro do clique na barra.
 
 | Gráfico | Clique aplica | Texto do aviso |
 |---|---|---|
-| Pirâmide etária (perfil) | `faixa: [faixa clicada]` (o sexo da barra não entra: a ficha fala em faixa etária, e a pirâmide filtrada continua mostrando os dois sexos) | `Faixa etária: 20-39 anos` |
-| Casos por ano (visão geral) | `ini = fim = ano clicado`; com um ano só no período, o gráfico não filtra | `Ano: 2023` |
-| Mapa | o botão "Filtrar este município" do painel lateral, que já existia, passa a usar o mesmo caminho e ganha aviso e Desfazer | `Município: Boa Vista` |
+| Pirâmide etária (perfil) | `faixa: [faixa clicada]` (o sexo da barra não entra: a ficha fala em faixa etária, e a pirâmide filtrada continua mostrando os dois sexos) | `faixa etária de 20-39 anos` |
+| Casos por ano (visão geral) | `ini = fim = ano clicado`; com um ano só no período, o gráfico não filtra | `ano 2023` |
+| Mapa | o botão "Filtrar este município" do painel lateral, que já existia, passa a usar o mesmo caminho e ganha aviso e Desfazer | `município de Boa Vista` |
 
 - **Desfazer** devolve só os campos que o clique mudou, com os valores de antes.
 - O aviso aparece enquanto o filtro do clique continua igual. Se a pessoa mudar esse filtro pela barra, o aviso some
   e o clique é esquecido (não volta se ela escolher o mesmo valor depois).
 - Clique que não muda nada (o filtro já é aquele) não cria aviso.
-- Teclado: na tabela "Ver em tabela", o nome da linha é um `<button>` com rótulo "Filtrar o painel por Ano: 2023".
+- Teclado: na tabela "Ver em tabela", o nome da linha é um `<button>` (o nome dele é o da linha, "2023", porque é o cabeçalho lido em cada célula) com a descrição "Filtra o painel por Ano" em `aria-describedby`.
   Depois de filtrar pelo botão, o foco vai para o **Desfazer**. Depois de desfazer, o foco vai para `#pagina`
   (o mesmo destino do link "Pular para o conteúdo").
 - A dica do Plotly ganha a linha "Clique para filtrar"; o cursor vira a mãozinha nos gráficos que filtram.
@@ -72,8 +72,8 @@ botão que aplica o mesmo filtro do clique na barra.
    uma vez por elemento (marca `el._clique`).
 4. O eixo do gráfico por ano é de texto (`"2023"`): o filtro converte para número antes de `mudarFiltro`, senão
    `normalizarFiltros` voltaria ao período padrão sem avisar. Com um ano só no período, o gráfico não filtra
-   (`test_ano_com_um_ano_so_no_periodo_nao_filtra`). A amostra de teste só tem 2006, então o clique em outro ano é
-   conferido na tela com os dados reais.
+   (`test_ano_com_um_ano_so_no_periodo_nao_filtra`). A amostra de teste só tem 2006: `test_clique_no_ano_filtra_o_periodo_com_ano_numero`
+   acrescenta um 2007 na lista do agravo, no navegador, para ter dois anos no período.
 5. Foco: filtrar por um botão (tabela do gráfico ou "Filtrar este município") leva o foco ao Desfazer, porque o
    botão some no redesenho (`test_filtrar_pela_tabela_do_grafico_com_teclado`,
    `test_filtrar_municipio_pelo_mapa_mostra_aviso`). A faixa `<1` vai para o endereço como `%3C1`.
