@@ -77,6 +77,7 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Síndrome respiratória aguda grave (SRAG), só no modo local | SIVEP-Gripe no OpenDataSUS, `dadosabertos.saude.gov.br/dataset/srag-2019-a-2026` (um Parquet nacional por ano) |
 | Rótulos das variáveis | Arquivos `.def`/`.cnv` do tabulador TabNet do SINAN (pasta `referencia/tabnet`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
+| Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.
@@ -123,7 +124,7 @@ web/                 interface: HTML, CSS e módulos JavaScript nativos (sem bui
   css/main.css       importa os estilos na ordem: base/ (cores do tema, estrutura), componentes/, paginas/
                      e, por último, impressao.css (regras de impressão e PDF de todas as telas)
 tests/               testes automáticos (pytest), com uma amostra real de .dbc em tests/fixtures
-referencia/          municípios, população, mapa e rótulos (já vêm prontos)
+referencia/          municípios, regionais de saúde, população, mapa e rótulos (já vêm prontos)
 scripts/gerar_referencias.py   regenera a pasta referencia/
 scripts/atualizar_servidor.sh  atualização dos dados do painel publicado (roda no container)
 scripts/painel.sh   gerencia o painel publicado (status, iniciar, atualizar-dados, implantar...)
