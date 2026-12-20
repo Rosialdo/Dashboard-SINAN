@@ -9,6 +9,7 @@ import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
 import { areaNome, mudarFiltro, query, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
+import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { irPara } from "../nucleo/navegacao.js";
 import { $, $$, cap, css, dataBR, esc, fmt, norm } from "../nucleo/util.js";
 
@@ -203,7 +204,7 @@ function desenharMapa(d, geo) {
   area.innerHTML = `
     <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por município; os números de cada município estão na tabela abaixo">${hachura}${caminhos}${rotulo}</svg>
     <div class="zoom"><button data-z="1.4" aria-label="Aproximar">${ico("mais")}</button><button data-z="0.7" aria-label="Afastar">${ico("menos")}</button><button data-z="tela" aria-label="Tela cheia">${ico("tela")}</button></div>
-    ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(por 100 mil hab./ano)` : cap(termo())}</div>
+    ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(${unidadeIncidencia(estado.f)})` : cap(termo())}</div>
       ${linhasFaixa}
       ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>Sem dado</div>` : ""}</div>`}
     <div class="mapa-nota">${estado.f.mun ? "Recorte municipal selecionado" : `${feats.length} municípios · clique no mapa ou escolha na lista para ver detalhes`}</div>`;
@@ -248,7 +249,7 @@ function ligarInteracao(area, vb0, porCod, d) {
     const alvo = e.target.closest("path.mun");
     if (!alvo) { esconderDica(); return; }
     const m = porCod[alvo.dataset.cod] || {};
-    mostrarDica(`<b>${esc(m.municipio || alvo.dataset.cod)}</b><br>${cap(termo())}: ${fmt(m.casos)}${d.incidencia ? `<br>Incidência: ${fmt(m.incidencia, 1)} /100 mil hab./ano` : ""}${d.suavizada ? `<br>Suavizada: ${fmt(m.incidencia_suavizada, 1)} /100 mil hab./ano` : ""}${d.semana_alerta ? `<br>Alerta da semana: ${textoNivel(m)}` : ""}`,
+    mostrarDica(`<b>${esc(m.municipio || alvo.dataset.cod)}</b><br>${cap(termo())}: ${fmt(m.casos)}${d.incidencia ? `<br>Incidência: ${fmt(m.incidencia, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.suavizada ? `<br>Suavizada: ${fmt(m.incidencia_suavizada, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.semana_alerta ? `<br>Alerta da semana: ${textoNivel(m)}` : ""}`,
                 e.clientX + 14, e.clientY + 14);
   });
   svg.addEventListener("pointerleave", esconderDica);
@@ -283,8 +284,8 @@ function desenharLateral(d) {
     <h2>${esc(nome)}</h2><div class="uf">${esc(uf)}</div>
     <h3>Indicadores do período selecionado</h3>
     <div class="mini-kpis">
-      ${(cod ? d.incidencia : inc != null) ? `<div><div class="r">Incidência</div><div class="v">${fmt(inc, 1)}</div><div class="s">por 100 mil hab./ano</div></div>` : ""}
-      ${cod && !f.mun && d.suavizada && suav != null ? `<div><div class="r">Incidência suavizada</div><div class="v">${fmt(suav, 1)}</div><div class="s">por 100 mil hab./ano</div></div>` : ""}
+      ${(cod ? d.incidencia : inc != null) ? `<div><div class="r">Incidência</div><div class="v">${fmt(inc, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
+      ${cod && !f.mun && d.suavizada && suav != null ? `<div><div class="r">Incidência suavizada</div><div class="v">${fmt(suav, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
       <div><div class="r">${cap(termo())}</div><div class="v">${fmt(casos)}</div></div>
       ${obitos === null || obitos === undefined ? "" : `<div><div class="r">Óbitos</div><div class="v">${fmt(obitos)}</div></div>`}
     </div>
@@ -305,8 +306,8 @@ function tabelaMunicipios(d) {
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
   let escolhida = false, medida = estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
-                ["incidencia", "Incidência (por 100 mil hab./ano)", "num"],
-                ["incidencia_suavizada", "Suavizada (por 100 mil hab./ano)", "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
+                ["incidencia", `Incidência (${unidadeIncidencia(estado.f)})`, "num"],
+                ["incidencia_suavizada", `Suavizada (${unidadeIncidencia(estado.f)})`, "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
   const desenhar = () => {
     if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };

@@ -458,3 +458,11 @@ def test_mapa_semana_de_referencia_fora_das_semanas(cliente, dados_teste, cache_
                                          "semfim": 10}).json()
     assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == "fora_das_semanas"
     assert (d["alerta_ano_referencia"], d["alerta_semana_referencia"]) == (2006, 45)
+
+
+def test_exportar_municipios_com_semanas_diz_a_unidade(cliente, dados_teste):
+    import io
+    r = cliente.get("/api/exportar", params={"agravo": "ACBI", "formato": "municipios", "semini": 1, "semfim": 20})
+    cab = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep=";", nrows=0).columns
+    assert "Incidência por 100 mil hab. (semanas 1 a 20)" in cab
+    assert "Incidência suavizada por 100 mil hab. (semanas 1 a 20)" in cab

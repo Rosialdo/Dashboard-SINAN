@@ -50,8 +50,10 @@ def api_exportar(request: Request, ctx: Filtros,
     if formato == "municipios":
         colunas = ["municipio", "uf", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
         t = servicos.tabela_municipios(f, area)[colunas]
-        t.columns = ["Município", "UF", "Casos", "Incidência por 100 mil hab./ano",
-                     "Incidência suavizada por 100 mil hab./ano", "Óbitos", "População média"]
+        # com semanas, a incidência é a acumulada no intervalo, não uma taxa anual
+        unid = f"por 100 mil hab. (semanas {f.sem_ini} a {f.sem_fim})" if f.sem_ini else "por 100 mil hab./ano"
+        t.columns = ["Município", "UF", "Casos", f"Incidência {unid}",
+                     f"Incidência suavizada {unid}", "Óbitos", "População média"]
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)
