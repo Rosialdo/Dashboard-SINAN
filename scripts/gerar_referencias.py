@@ -187,8 +187,8 @@ def gerar_populacao_sexo_idade() -> None:
                 "faixa": pd.cut(df["IDADE"].astype(int), _LIMITES, right=False, labels=FAIXAS).astype(str),
                 "populacao": df["POP"].astype(int),
             })
-            if df["sexo"].isna().any() or set(df["ano"]) != {ano}:
-                raise ValueError(f"POPSBR{ano % 100:02d}: sexo ou ano fora do esperado")
+            if df["sexo"].isna().any() or set(df["ano"]) != {ano} or df["faixa"].eq("nan").any():
+                raise ValueError(f"POPSBR{ano % 100:02d}: sexo, ano ou idade fora do esperado")
             partes.append(df.groupby(["cod6", "ano", "sexo", "faixa"], as_index=False, observed=True)["populacao"].sum())
             print(f"  população por sexo e idade {ano}: {df['cod6'].nunique()} municípios")
     ftp.quit()
