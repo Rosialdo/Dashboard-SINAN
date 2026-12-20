@@ -1,7 +1,7 @@
 /* Barra de filtros do topo das telas de análise. */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, mudarFiltro, semanasTexto, SEXOS } from "../nucleo/filtros.js";
+import { agravoAtual, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 import { suspenso } from "./suspenso.js";
@@ -24,7 +24,7 @@ export function htmlFiltros() {
     <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select" title="${esc(ag.nome)}">${opcAg}</select></div>
     <div class="campo campo-periodo"><span class="rotulo">Período</span>
       <div class="suspenso" id="periodo">
-        <button class="select" id="periodo-btn" aria-haspopup="true">${f.ini === f.fim ? f.ini : `${f.ini} – ${f.fim}`}${semanasTexto()}</button>
+        <button class="select" id="periodo-btn" aria-haspopup="true" title="${periodoTexto()}">${f.ini === f.fim ? f.ini : `${f.ini} – ${f.fim}`}${semanasTexto()}</button>
         <div class="suspenso-menu esq painel-periodo">
           <div class="linha">
             <div class="campo"><label for="f-ini">De</label><select id="f-ini" class="select">${ag.anos.map((a) => `<option ${a === f.ini ? "selected" : ""}>${a}</option>`).join("")}</select></div>
