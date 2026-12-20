@@ -46,7 +46,7 @@ export async function montar(raiz, pedido) {
       textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: `%{x}: %{y:,.0f}${dicaAno}<extra></extra>`,
     }], layoutBase({ bargap: 0.28, xaxis: { ...layoutBase().xaxis, type: "category", showgrid: false }, margin: { l: 44, r: 8, t: 22, b: 30 } }),
     // o eixo é de texto ("2023"): o filtro guarda o ano como número
-    { categoria: "Ano", filtrar: filtraAno ? (c, focar) => filtrarPeloGrafico({ ini: +c, fim: +c }, `Ano: ${c}`, focar) : null });
+    { categoria: "Ano", filtrar: filtraAno ? (c, focar) => filtrarPeloGrafico({ ini: +c, fim: +c }, `ano ${c}`, focar) : null });
     if (d.mes) plot($("#g-mes"), [{
       x: d.mes.map((r) => r.mes), y: d.mes.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 2 }, hovertemplate: "%{x|%m/%Y}: %{y:,.0f}<extra></extra>",

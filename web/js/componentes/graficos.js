@@ -65,9 +65,10 @@ function verEmTabela(el, traces, { categoria, rotulo = String, limites = null, f
   const html = `<table><caption>${esc(titulo)}${falta ? `. ${traco}` : ""}</caption>
     <thead><tr><th scope="col">${esc(categoria)}</th>${series.map((s) => `<th scope="col" class="num">${esc(s.nome)}</th>`).join("")}</tr></thead>
     <tbody>${categorias.map((c, k) => `<tr><th scope="row">${filtrar
-      ? `<button type="button" class="botao-filtro" data-filtro="${esc(String(c))}" aria-label="Filtrar o painel por ${esc(categoria)}: ${esc(rotulo(c))}">${esc(rotulo(c))}</button>`
+      ? `<button type="button" class="botao-filtro" data-filtro="${esc(String(c))}" aria-describedby="${el.id}-filtra">${esc(rotulo(c))}</button>`
       : esc(rotulo(c))}</th>${
-      series.map((s, i) => `<td class="num">${cel(s.valores[k], i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      series.map((s, i) => `<td class="num">${cel(s.valores[k], i)}</td>`).join("")}</tr>`).join("")}</tbody></table>${filtrar
+    ? `<p class="so-leitor" id="${el.id}-filtra">Filtra o painel por ${esc(categoria)}</p>` : ""}`;
   const caixa = document.getElementById(`${el.id}-tabela`);
   if (caixa) caixa.querySelector(".tabela-wrap").innerHTML = html; // redesenho (tema, anos anteriores): continua aberta
   else {

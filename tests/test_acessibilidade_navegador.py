@@ -131,7 +131,7 @@ def test_clique_na_piramide_filtra_e_desfaz(abrir):  # noqa: F811
     assert "faixa=" not in pg.evaluate("location.hash")
     _clicar_barra_com_casos(pg)
     assert "faixa=" in pg.evaluate("location.hash")
-    assert "Faixa etária" in pg.inner_text(".filtro-clique")
+    assert "Filtro aplicado: faixa etária de" in pg.inner_text(".filtro-clique")
     pg.click("#desfazer-clique")
     assert "faixa=" not in pg.evaluate("location.hash")
     assert pg.locator(".filtro-clique").count() == 0
@@ -142,7 +142,10 @@ def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811
     pg.click("#g-pir-tabela summary")
     botao = pg.locator("#g-pir-tabela .botao-filtro").first
     faixa = botao.inner_text()
-    assert botao.get_attribute("aria-label") == f"Filtrar o painel por Faixa etária (anos): {faixa}"
+    # o nome do botão é só o da linha (é o cabeçalho lido em cada célula); a ação vai na descrição
+    assert botao.get_attribute("aria-label") is None
+    descricao = pg.text_content(f'#{botao.get_attribute("aria-describedby")}')
+    assert descricao == "Filtra o painel por Faixa etária (anos)"
     botao.focus()
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#desfazer-clique")
@@ -171,7 +174,7 @@ def test_filtrar_municipio_pelo_mapa_mostra_aviso(abrir):  # noqa: F811
     pg.click("#ver-perfil")
     pg.wait_for_selector("#desfazer-clique")
     assert "mun=" in pg.evaluate("location.hash")
-    assert "Município:" in pg.inner_text(".filtro-clique")
+    assert "Filtro aplicado: município de" in pg.inner_text(".filtro-clique")
     assert pg.evaluate("document.activeElement.id") == "desfazer-clique"  # o painel lateral some no redesenho
     pg.click("#desfazer-clique")
     pg.wait_for_selector(".filtro-clique", state="detached")
@@ -208,3 +211,21 @@ def test_ano_com_um_ano_so_no_periodo_nao_filtra(abrir):  # noqa: F811
     pg.wait_for_selector("#g-ano-tabela table", state="attached")
     assert pg.locator("#g-ano-tabela .botao-filtro").count() == 0
     assert not pg.evaluate('document.querySelector("#g-ano").classList.contains("filtra")')
+
+
+def test_clique_no_ano_filtra_o_periodo_com_ano_numero(abrir):  # noqa: F811
+    # a amostra só tem 2006: um 2007 de mentira na lista do agravo dá um período de dois anos ao gráfico por ano
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.evaluate('import("/static/js/nucleo/filtros.js")'
+                '.then((f) => { f.agravoAtual().anos.push(2007); f.mudarFiltro({ ini: 2006, fim: 2007 }); })')
+    pg.wait_for_selector("#g-ano-tabela .botao-filtro", state="attached", timeout=20000)
+    pg.click("#g-ano-tabela summary")
+    pg.locator('#g-ano-tabela .botao-filtro[data-filtro="2006"]').press("Enter")
+    pg.wait_for_selector("#desfazer-clique")
+    assert "ini=2006&fim=2006" in pg.evaluate("location.hash")
+    # o eixo é texto ("2006"): se o filtro guardasse texto, normalizarFiltros voltaria ao período padrão
+    assert pg.evaluate('import("/static/js/nucleo/estado.js").then((e) => [e.estado.f.ini, e.estado.f.fim])') == [2006, 2006]
+    assert "ano 2006" in pg.inner_text(".filtro-clique")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert "ini=2006&fim=2007" in pg.evaluate("location.hash")

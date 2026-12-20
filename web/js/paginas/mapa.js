@@ -291,7 +291,7 @@ function desenharLateral(d) {
     ${!f.mun && estado.mapaSel ? `<p class="card-sub" style="margin-top:14px">Clique de novo no município, ou escolha Toda a área na lista, para voltar ao total da área.</p>` : ""}
     <div class="acao"><button class="btn btn-prim btn-grande" id="ver-perfil"><span class="rot">${ico("vars")}${botao}</span>${ico("direita")}</button></div>`;
   $("#ver-perfil").onclick = () => {
-    if (cod && !f.mun) { filtrarPeloGrafico({ mun: cod }, `Município: ${nome}`); return; }
+    if (cod && !f.mun) { filtrarPeloGrafico({ mun: cod }, `município de ${nome}`); return; }
     irPara("perfil");
   };
 }

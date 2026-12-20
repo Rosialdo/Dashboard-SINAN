@@ -64,5 +64,5 @@ function piramide(linhas) {
     xaxis: { ...layoutBase().xaxis, tickvals: ticks, ticktext: ticks.map((v) => fmt(Math.abs(v))), range: [-lim * 1.05, lim * 1.05] },
     yaxis: { ...layoutBase().yaxis, showgrid: false, rangemode: undefined } }),
     // filtra só a faixa (o sexo da barra não entra): a pirâmide filtrada continua mostrando os dois sexos
-    { categoria: "Faixa etária (anos)", filtrar: (c, focar) => filtrarPeloGrafico({ faixa: [c] }, `Faixa etária: ${c} anos`, focar) });
+    { categoria: "Faixa etária (anos)", filtrar: (c, focar) => filtrarPeloGrafico({ faixa: [c] }, `faixa etária de ${c} anos`, focar) });
 }
