@@ -273,3 +273,21 @@ def test_no_toque_o_primeiro_toque_mostra_o_valor_e_o_segundo_filtra(navegador, 
         assert "faixa=" in pg.evaluate("location.hash")
     finally:
         ctx.close()
+
+
+def test_dois_cliques_seguidos_desfazem_juntos(abrir):  # noqa: F811
+    pg = _abrir_piramide(abrir)
+    pg.evaluate('import("/static/js/nucleo/filtros.js")'
+                '.then((f) => { f.agravoAtual().anos.push(2007); f.mudarFiltro({ ini: 2006, fim: 2007 }); })')
+    pg.wait_for_selector("#g-pir .main-svg")
+    pg.wait_for_selector("#g-pir-tabela .botao-filtro", state="attached")
+    pg.click("#g-pir-tabela summary")
+    pg.locator("#g-pir-tabela .botao-filtro").first.press("Enter")
+    pg.wait_for_selector("#desfazer-clique")
+    pg.evaluate('import("/static/js/nucleo/filtros.js").then((f) => f.filtrarPeloGrafico({ ini: 2006, fim: 2006 }, "ano 2006"))')
+    texto = pg.inner_text(".filtro-clique")
+    assert texto.startswith("Filtros aplicados: faixa etária de") and "e ano 2006" in texto
+    pg.click("#desfazer-clique")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    hash_ = pg.evaluate("location.hash")
+    assert "faixa=" not in hash_ and "ini=2006&fim=2007" in hash_  # os dois cliques voltam ao recorte de antes
