@@ -102,3 +102,7 @@ def test_lista_de_municipios(js):
     assert js('listaMun("")') == [] and js("listaMun(undefined)") == []
     assert js('listaMun(["140010", "x", "", "140005"])') == ["140010", "140005"]
     assert js('listaMun("140010,140005")') == ["140010", "140005"]
+
+
+def test_municipio_repetido_conta_uma_vez(js):
+    assert js("lerLink('#/mapa?mun=140010,140010')")["filtros"]["mun"] == ["140010"]

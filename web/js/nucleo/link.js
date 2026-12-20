@@ -11,7 +11,7 @@ const CONTAGENS = ["confirmados", "provaveis", "todas"];
 
 /** Municípios escolhidos como lista de códigos; aceita o texto de antes (um código só, guardado no navegador). */
 export function listaMun(v) {
-  return (Array.isArray(v) ? v : String(v ?? "").split(",")).filter((x) => /^\d+$/.test(x));
+  return [...new Set((Array.isArray(v) ? v : String(v ?? "").split(",")).filter((x) => /^\d+$/.test(x)))];
 }
 
 /** Tela e filtros do endereço. Sem "?", nenhum filtro; com "?", o link vale pelo recorte inteiro. */

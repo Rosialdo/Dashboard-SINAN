@@ -35,7 +35,7 @@ export async function montar(raiz, pedido) {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
       $("#g-semana").style.height = "auto";
-      $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município ou de uma regional não é mostrada, para proteger a privacidade. Veja a curva da UF ou use o painel instalado no computador.</p>`;
+      $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município ou de uma regional não é mostrada, para proteger a privacidade. Veja a curva do estado ou use o painel instalado no computador.</p>`;
     } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas);
     plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,

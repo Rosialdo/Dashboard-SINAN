@@ -24,11 +24,11 @@ export function normalizarFiltros() {
   if (!anos.includes(f.ini)) f.ini = anos.find((a) => a > f.fim - ANOS_PADRAO) ?? anos[0];
   if (f.ini > f.fim) [f.ini, f.fim] = [f.fim, f.ini];
   f.ufs = f.ufs.filter((u) => m.ufs.includes(u));
-  // município e regional só da área escolhida; município também só da regional
+  // município e regional só da área escolhida; regional ou municípios, nunca os dois (a conta seria ambígua)
   const area = f.ufs.length ? f.ufs : m.ufs;
-  if (!m.regionais.some((r) => r.codigo === f.reg && area.includes(r.uf))) f.reg = "";
   const validos = new Set(municipiosDaArea().map((x) => x.cod6));
   f.mun = listaMun(f.mun).filter((c) => validos.has(c));
+  if (f.mun.length || !m.regionais.some((r) => r.codigo === f.reg && area.includes(r.uf))) f.reg = "";
   f.faixa = f.faixa.filter((x) => m.faixas.includes(x));
   if (ag.todos_casos) f.contagem = "todas";
   else if (f.contagem === "provaveis" && !ag.provaveis) f.contagem = "confirmados";
@@ -36,10 +36,10 @@ export function normalizarFiltros() {
   guardar.gravar("filtros", f);
 }
 
-/** Municípios que o filtro "Município" oferece: os das UFs escolhidas (ou de todas) e da regional. */
+/** Municípios que o filtro "Município" oferece: os das UFs escolhidas (ou de todas). */
 export function municipiosDaArea() {
   const m = estado.meta, f = estado.f, ufs = f.ufs.length ? f.ufs : m.ufs;
-  return m.municipios.filter((x) => (!ufs.length || ufs.includes(x.uf)) && (!f.reg || x.regional_cod === f.reg));
+  return m.municipios.filter((x) => !ufs.length || ufs.includes(x.uf));
 }
 
 /** Há recorte por município (um, vários ou uma regional)? No site publicado, esconde o que é sensível. */
@@ -48,10 +48,11 @@ export function recorteMunicipal() { return estado.f.mun.length > 0 || !!estado.
 /** O único município escolhido, ou null. */
 export function municipioUnico() { return estado.f.mun.length === 1 ? estado.f.mun[0] : null; }
 
-/** Municípios mandados ao servidor: os escolhidos ou, sem escolha, os da regional (em ordem: mesmo cache e mesmo link). */
+/** Municípios mandados ao servidor: os escolhidos ou os da regional (em ordem: mesmo cache para o mesmo recorte). */
 function munConsulta() {
   const f = estado.f;
-  return [...(f.mun.length || !f.reg ? f.mun : municipiosDaArea().map((x) => x.cod6))].sort().join(",");
+  const muns = f.reg ? estado.meta.municipios.filter((x) => x.regional_cod === f.reg).map((x) => x.cod6) : f.mun;
+  return [...muns].sort().join(",");
 }
 
 /** Parâmetros da URL da API com os filtros atuais (mais ``extra``). */

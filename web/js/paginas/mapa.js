@@ -319,7 +319,7 @@ function tabelaMunicipios(d) {
     linhas = [...linhas].sort((a, b) => {
       const v = (r) => ordem.col === "alerta" ? PESO[r.alerta] ?? 0 : r[ordem.col] ?? -1;
       const x = v(a), y = v(b);
-      const c = typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y;
+      const c = typeof x === "string" ? x.localeCompare(y, "pt-BR", { numeric: true }) : x - y; // "2ª RS" antes de "10ª RS"
       return (ordem.desc ? -c : c) || a.municipio.localeCompare(b.municipio, "pt-BR") || a.cod6.localeCompare(b.cod6); // desempate: nome e código (há nomes repetidos entre UFs)
     });
     // padrão de tabela ordenável: botão no título, aria-sort só na coluna ordenada, seta só visual
