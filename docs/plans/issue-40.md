@@ -33,11 +33,11 @@ O CSV gerado fica versionado em `referencia/` (o painel continua funcionando sem
 
 ## Semântica do filtro
 
-- `f.reg` vazio: igual a hoje (com `f.mun` em lista).
-- `f.reg` escolhido: a lista "Município" só mostra os municípios da regional; sem município escolhido, a consulta vai com todos os municípios da regional; com municípios escolhidos, só com eles (como UF + município).
-- `normalizarFiltros` tira regional que não é das UFs escolhidas/disponíveis e município fora da regional ou das UFs: um link `ufs=SP&reg=<regional do PR>` não mostra zero sem aviso, volta para a UF.
-- A lista mandada ao servidor vai em ordem (mesma chave de cache e mesmo link para o mesmo recorte).
-- Na tela, a regional é uma escolha só (`<select>`); vários municípios entram um a um pela lista "Município" e saem pelo botão de cada um.
+- Regional **ou** municípios, nunca os dois: escolher um município troca a regional por ele (somar uma regional e municípios soltos deixaria a conta ambígua na tela).
+- `f.reg` escolhido: a consulta vai com todos os municípios da regional.
+- `f.mun` com códigos: a consulta vai só com eles; repetidos contam uma vez.
+- `normalizarFiltros` tira regional que não é das UFs escolhidas/disponíveis e município fora das UFs: um link `ufs=SP&reg=<regional do PR>` não mostra zero sem aviso, volta para a UF.
+- A lista mandada ao servidor vai em ordem (mesma chave de cache para o mesmo recorte).
 
 ## Pontos de revisão (o que os testes automáticos não pegam)
 
@@ -90,7 +90,7 @@ O CSV gerado fica versionado em `referencia/` (o painel continua funcionando sem
 - [ ] `estado.js`: padrão `mun: [], reg: ""`. `normalizarFiltros`: texto antigo vira lista; tira regional fora das UFs; tira município fora das UFs ou da regional.
 - [ ] `query()` manda `mun` = municípios escolhidos (ou os da regional), em ordem; `areaNome()`: regional → "Centro Norte - RR"; vários municípios → "3 municípios"; um → como hoje.
 - [ ] Textos que falam de "um município" no modo publicado (`kpis.js` `PRIVADO`, `visao.js`, títulos do mapa) passam a valer para regional e vários municípios. "Sobre os dados" ganha uma linha sobre a fonte das regionais (divisão atual, aplicada a todos os anos).
-- [ ] Filtros: `<select id="f-reg">` "Regional de saúde" (só aparece se a área tem regionais); `<select id="f-mun">` lista os municípios da área (e da regional), primeira opção "Todos" ou "Adicionar município"; escolhidos aparecem como botões `data-tirar-mun` com o nome e rótulo "Tirar <município>". Trocar UF limpa os dois.
+- [ ] Filtros: uma lista só, `<select id="f-mun">` "Município ou regional", com dois grupos: "Regionais de saúde" (ordem por nome, com números em ordem: "2ª" antes de "10ª") e "Municípios" da área. A regional fica marcada na lista; escolher um município troca a regional por ele, e a primeira opção passa a ser "Acrescentar município"; os escolhidos aparecem como botões `data-tirar-mun` ("Tirar <município> do filtro") e, com dois ou mais, "Tirar todos". Trocar UF limpa os dois. Sem regionais na área, a lista se chama só "Município".
 - [ ] Lista vazia é "verdadeira" no JS: **todos** os `f.mun` (`grep -rn "f\.mun" web/js`) trocam para `recorteMunicipal()`/`municipioUnico()`; `mudarFiltro({ mun: cod })` vira `[cod]` e `mun: ""` vira `[]`. Mapa com recorte desenha só os municípios da resposta.
 - [ ] Abrir a tela de verdade (servidor na porta 8601 com os dados de RR, só leitura) e capturar: regional escolhida, dois municípios escolhidos. Commit.
 
