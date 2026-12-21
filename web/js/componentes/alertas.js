@@ -26,7 +26,7 @@ export function htmlAlertas() {
 function htmlClique() {
   const c = cliqueAtivo();
   return c ? `
-    <div class="alerta info filtro-clique" role="status">${ico("funil")}<span id="texto-clique">${Object.keys(c.textos).length > 1 ? "Filtros aplicados" : "Filtro aplicado"}: ${esc(c.texto)}.</span>
+    <div class="alerta info filtro-clique">${ico("funil")}<span id="texto-clique">${Object.keys(c.textos).length > 1 ? "Filtros aplicados" : "Filtro aplicado"}: ${esc(c.texto)}.</span>
       <button type="button" class="btn-link" id="desfazer-clique" aria-describedby="texto-clique">Desfazer</button></div>` : "";
 }
 

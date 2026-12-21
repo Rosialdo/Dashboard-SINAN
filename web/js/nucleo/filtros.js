@@ -114,7 +114,12 @@ export function filtrarPeloGrafico(mudancas, texto, focar = true) {
   mudarFiltro(mudancas); // o aviso é desenhado antes da primeira espera da tela, então já existe aqui
   const desfazer = document.getElementById("desfazer-clique");
   if (focar) desfazer?.focus();
-  else desfazer?.closest(".alerta").scrollIntoView({ block: "nearest" }); // gráfico abaixo da dobra: a pessoa vê o aviso
+  else {
+    desfazer?.closest(".alerta").scrollIntoView({ block: "nearest" }); // gráfico abaixo da dobra: a pessoa vê o aviso
+    // o aviso nasce com a tela redesenhada e não é anunciado; #anuncio fica fora da tela e já existe antes
+    const anuncio = document.getElementById("anuncio"), txt = document.getElementById("texto-clique")?.textContent || "";
+    if (anuncio) { anuncio.textContent = ""; setTimeout(() => { anuncio.textContent = txt; }, 50); } // limpar antes: o mesmo texto de novo é anunciado
+  }
   return true;
 }
 

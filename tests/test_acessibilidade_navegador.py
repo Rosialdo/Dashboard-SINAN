@@ -137,6 +137,16 @@ def test_clique_na_piramide_filtra_e_desfaz(abrir):  # noqa: F811
     assert pg.locator(".filtro-clique").count() == 0
 
 
+def test_clique_do_mouse_e_anunciado_numa_regiao_viva_fixa(abrir):  # noqa: F811
+    # o aviso nasce com a tela redesenhada, e leitores de tela não anunciam região viva que já nasce preenchida
+    pg = _abrir_piramide(abrir)
+    assert pg.get_attribute("#anuncio", "role") == "status"
+    _clicar_barra_com_casos(pg)
+    pg.wait_for_function('document.querySelector("#anuncio").textContent.startsWith("Filtro aplicado: faixa etária de")')
+    assert pg.text_content("#anuncio") == pg.text_content("#texto-clique")
+    assert pg.get_attribute(".filtro-clique", "role") is None  # senão o mesmo texto seria anunciado duas vezes
+
+
 def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811
     pg = _abrir_piramide(abrir)
     pg.click("#g-pir-tabela summary")
@@ -151,6 +161,7 @@ def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811
     pg.wait_for_selector("#desfazer-clique")
     assert f"faixa={faixa}" in pg.evaluate("decodeURIComponent(location.hash)")
     assert pg.evaluate("document.activeElement.id") == "desfazer-clique"
+    assert pg.text_content("#anuncio") == ""  # o foco no Desfazer já lê o aviso pela descrição: não anuncia duas vezes
     pg.keyboard.press("Space")
     pg.wait_for_selector(".filtro-clique", state="detached")
     assert "faixa=" not in pg.evaluate("location.hash")
