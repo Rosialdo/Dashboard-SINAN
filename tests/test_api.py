@@ -460,6 +460,24 @@ def test_mapa_semana_de_referencia_fora_das_semanas(cliente, dados_teste, cache_
     assert (d["alerta_ano_referencia"], d["alerta_semana_referencia"]) == (2006, 45)
 
 
+def test_mapa_semana_de_referencia_dentro_das_semanas_usa_o_ano_inteiro(cliente, dados_teste, cache_limpo,
+                                                                         monkeypatch):
+    # os anos epidêmicos de cada município são escolhidos pelo total do ano, como no canal, não pelo intervalo
+    import datetime
+
+    from sinan.api import servicos
+    monkeypatch.setattr(servicos, "data_referencia", lambda ag: datetime.date(2006, 11, 12))  # semana 45
+    monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda agravo, ufs: list(range(1999, 2007)))
+    pedidos = []
+    for nome in ("semana_por_municipio", "totais_por_municipio"):
+        real = getattr(cq, nome)
+        monkeypatch.setattr(cq, nome, lambda f, *a, real=real: pedidos.append(f) or real(f, *a))
+    d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006, "semini": 40,
+                                         "semfim": 50}).json()
+    assert d["alerta_motivo_geral"] != "fora_das_semanas"
+    assert pedidos and all(f.sem_ini is None and f.sem_fim is None for f in pedidos)
+
+
 @pytest.mark.parametrize(("ini", "semanas", "unidade"), [
     (2006, (1, 20), "por 100 mil hab., semanas 1 a 20"),
     (2005, (1, 20), "por 100 mil hab., média por ano das semanas 1 a 20"),  # vários anos: média por ano
