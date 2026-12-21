@@ -35,7 +35,9 @@ epidemiológica: a semana (`sem_epi`, `ano_epi`) já é calculada em `processar.
   - "Exige atenção": o intervalo de semanas não vale (como anos e contagem): zerado no cálculo de cada
     item (`atencao_item`) e na chave do cache;
   - variação sobre o ano anterior: usa o filtro nos dois anos (mesmas semanas) e a semana informada passa a
-    ser no máximo o `sem_fim`.
+    ser no máximo o `sem_fim`. A resposta traz `intervalo` e `semana_corte` (até que semana vai o corte
+    pela notificação; 53 é o ano inteiro), e a dica diz "Fichas das semanas epidemiológicas 10 a 15 (pelo
+    início dos sintomas), notificadas até a semana 20 de 2024 e de 2023".
 - `semanas_encerradas` limita cada ano ao `sem_fim`, e a tabela "Ver em tabela" da curva começa no
   `sem_ini` (opção `inicio` em `dadosDaTabela`), para semana fora do intervalo não aparecer como zero.
 - Incidência e população não mudam: com semanas, a incidência é a acumulada no intervalo sobre a
@@ -46,7 +48,12 @@ epidemiológica: a semana (`sem_epi`, `ano_epi`) já é calculada em `processar.
   "2024, semanas 1 a 20"; `periodoTexto()` (títulos, imagem, impressão) também. Estado
   `estado.f.semini/semfim` (null = ano inteiro), normalizado em `normalizarFiltros()`, enviado por
   `query()` só quando ativo, e no link da página (`nucleo/link.js`: chaves `semini`, `semfim`). Eixo da
-  curva semanal mostra só o intervalo.
+  curva semanal mostra só o intervalo; com uma semana só, as séries viram pontos e a faixa histórica uma
+  barra de q1 a q3, e abaixo de 12 semanas o eixo mostra todas. O gráfico por mês avisa que o primeiro e o
+  último mês podem estar incompletos.
+- Exportação: com semanas, o nome do arquivo ganha `_sem{ini}-{fim}` e o cabeçalho da incidência no CSV
+  por município usa o mesmo texto da tela (`por 100 mil hab., média por ano das semanas 1 a 20` com
+  vários anos).
 
 ## Tarefas (TDD: teste primeiro, falha, implementa, passa, `uv run pytest` + `uv run ruff check .`, commit)
 
@@ -80,4 +87,3 @@ epidemiológica: a semana (`sem_epi`, `ano_epi`) já é calculada em `processar.
 
 - Clicar numa semana do gráfico para filtrar (#42).
 - Semanas diferentes por ano, ou intervalo que atravessa a virada (ex.: semana 40 a 10).
-- Mudar o nome do arquivo exportado.
