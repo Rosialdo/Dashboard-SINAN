@@ -145,6 +145,9 @@ def test_clique_do_mouse_e_anunciado_numa_regiao_viva_fixa(abrir):  # noqa: F811
     pg.wait_for_function('document.querySelector("#anuncio").textContent.startsWith("Filtro aplicado: faixa etária de")')
     assert pg.text_content("#anuncio") == pg.text_content("#texto-clique")
     assert pg.get_attribute(".filtro-clique", "role") is None  # senão o mesmo texto seria anunciado duas vezes
+    pg.click("#desfazer-clique")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert pg.text_content("#anuncio") == ""  # quem ler a página até o fim não ouve um filtro que já saiu
 
 
 def test_filtrar_pela_tabela_do_grafico_com_teclado(abrir):  # noqa: F811

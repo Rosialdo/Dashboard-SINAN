@@ -25,6 +25,8 @@ export function htmlAlertas() {
 /** Filtro aplicado por um clique no gráfico ou no mapa, com o botão para voltar ao recorte de antes. */
 function htmlClique() {
   const c = cliqueAtivo();
+  // sem clique ativo (desfeito ou mudado pela barra), o anúncio para leitor de tela não pode ficar com o texto velho
+  if (!c) { const anuncio = document.getElementById("anuncio"); if (anuncio) anuncio.textContent = ""; }
   return c ? `
     <div class="alerta info filtro-clique">${ico("funil")}<span id="texto-clique">${Object.keys(c.textos).length > 1 ? "Filtros aplicados" : "Filtro aplicado"}: ${esc(c.texto)}.</span>
       <button type="button" class="btn-link" id="desfazer-clique" aria-describedby="texto-clique">Desfazer</button></div>` : "";
