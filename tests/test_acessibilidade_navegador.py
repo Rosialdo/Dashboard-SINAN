@@ -291,3 +291,26 @@ def test_dois_cliques_seguidos_desfazem_juntos(abrir):  # noqa: F811
     pg.wait_for_selector(".filtro-clique", state="detached")
     hash_ = pg.evaluate("location.hash")
     assert "faixa=" not in hash_ and "ini=2006&fim=2007" in hash_  # os dois cliques voltam ao recorte de antes
+
+
+# ---------------------------------------------------------------- N21 junto com o filtro por semanas (N20, ISSUE #41)
+
+def test_tabela_da_curva_semanal_comeca_na_primeira_semana_escolhida(abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.evaluate('import("/static/js/nucleo/filtros.js").then((f) => f.mudarFiltro({ semini: 10, semfim: 20 }))')
+    pg.wait_for_function('document.querySelector("#g-semana-tabela th[scope=row]")?.textContent === "10"', timeout=20000)
+
+
+def test_clique_no_ano_mantem_as_semanas_escolhidas(abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.evaluate('import("/static/js/nucleo/filtros.js").then((f) => { f.agravoAtual().anos.push(2007);'
+                ' f.mudarFiltro({ ini: 2006, fim: 2007, semini: 10, semfim: 20 }); })')
+    pg.wait_for_selector("#g-ano-tabela .botao-filtro", state="attached", timeout=20000)
+    pg.click("#g-ano-tabela summary")
+    pg.locator('#g-ano-tabela .botao-filtro[data-filtro="2006"]').press("Enter")
+    pg.wait_for_selector("#desfazer-clique")
+    filtro = 'import("/static/js/nucleo/estado.js").then(({ estado: { f } }) => [f.ini, f.fim, f.semini, f.semfim])'
+    assert pg.evaluate(filtro) == [2006, 2006, 10, 20]
+    pg.keyboard.press("Enter")  # o foco está no Desfazer: volta só o período
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert pg.evaluate(filtro) == [2006, 2007, 10, 20]
