@@ -80,6 +80,7 @@ def test_corta_o_ano_anterior_na_semana_de_referencia(cenario):
     v = cenario(_n(2023, "2023-03-10", 4) + _n(2023, "2023-10-01", 50) + _n(2024, "2024-03-08", 6),
                 date(2024, 5, 25), [2023, 2024])
     assert v["ano"] == 2024 and v["ano_anterior"] == 2023 and v["semana"] == 20
+    assert v["intervalo"] is False and v["semana_corte"] == 20
     assert v["notificacoes"] == 50.0  # 6 contra 4, não 6 contra 54
     assert v["confirmados"] == 50.0
 
@@ -154,6 +155,7 @@ def test_com_semanas_informa_o_intervalo_comparado(cenario, monkeypatch):
     f = cq.Filtro("DENG", 2023, 2024, sem_ini=10, sem_fim=15)
     v = cenario(_n(2023, "2023-03-01", 1), date(2024, 5, 25), [2023, 2024], f=f)  # referência: semana 20
     assert (v["semana_ini"], v["semana"], v["notificacoes"]) == (10, 15, 50.0)
+    assert (v["intervalo"], v["semana_corte"]) == (True, 20)  # notificadas até a semana de referência
     # semana de referência antes do intervalo: ainda não há semana do intervalo para comparar
     sem = cq.Filtro("DENG", 2023, 2024, sem_ini=25, sem_fim=30)
     assert cenario(_n(2023, "2023-03-01", 1), date(2024, 5, 25), [2023, 2024], f=sem) is None
@@ -166,3 +168,4 @@ def test_com_semanas_cada_ano_so_conta_as_suas_semanas(cenario):
     v = cenario(_n(2023, "2023-12-26", 1) + _n(2024, "2024-12-24", 1) + _n(2024, "2024-01-03", 1, ano_epi=2023),
                 date(2025, 3, 1), [2023, 2024], f=f)
     assert (v["semana_ini"], v["semana"], v["notificacoes"]) == (52, 52, 0.0)
+    assert (v["intervalo"], v["semana_corte"]) == (True, 53)  # ano encerrado: o ano inteiro de notificação
