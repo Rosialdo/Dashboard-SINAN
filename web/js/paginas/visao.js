@@ -1,11 +1,11 @@
 /* Tela "Visão geral": indicadores e curvas por semana epidemiológica, ano e mês. */
 
 import { erroHtml } from "../componentes/blocos.js";
-import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, dicaFiltro, layoutBase, plot } from "../componentes/graficos.js";
 import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
-import { query, termo } from "../nucleo/filtros.js";
+import { filtrarPeloGrafico, query, termo } from "../nucleo/filtros.js";
 import { urlInfoDengue } from "../nucleo/infodengue.js";
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
@@ -32,6 +32,9 @@ export async function montar(raiz, pedido) {
   $("#t-ano").textContent = `${t} por ano de notificação`;
   $("#t-mes").textContent = `${t} por mês de início dos sintomas`;
 
+  // com um ano só no período não há o que filtrar
+  const filtraAno = estado.f.ini !== estado.f.fim;
+  const dicaAno = filtraAno ? dicaFiltro("este ano") : "";
   const desenhar = () => {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
@@ -41,9 +44,10 @@ export async function montar(raiz, pedido) {
     plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 4 }, text: d.ano.map((r) => fmt(r.casos)), textposition: "outside",
-      textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: "%{x}: %{y:,.0f}<extra></extra>",
+      textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: `%{x}: %{y:,.0f}${dicaAno}<extra></extra>`,
     }], layoutBase({ bargap: 0.28, xaxis: { ...layoutBase().xaxis, type: "category", showgrid: false }, margin: { l: 44, r: 8, t: 22, b: 30 } }),
-    { categoria: "Ano" });
+    // o eixo é de texto ("2023"): o filtro guarda o ano como número
+    { categoria: "Ano", filtrar: filtraAno ? (c, focar) => filtrarPeloGrafico({ ini: +c, fim: +c }, `ano ${c}`, focar) : null });
     if (d.mes) plot($("#g-mes"), [{
       x: d.mes.map((r) => r.mes), y: d.mes.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 2 }, hovertemplate: "%{x|%m/%Y}: %{y:,.0f}<extra></extra>",

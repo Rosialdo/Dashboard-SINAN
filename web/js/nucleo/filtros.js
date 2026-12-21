@@ -95,3 +95,45 @@ export function recorteTexto() {
   if (f.faixa.length) partes.push(`Faixa etária: ${f.faixa.join(", ")} anos`);
   return partes.join(" · ");
 }
+
+// ---------------------------------------------------------------- clique no gráfico (N21)
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Aplica o filtro de um clique num gráfico ou no mapa e guarda o que havia antes, para o aviso "Desfazer".
+    Cliques seguidos se somam: o Desfazer volta ao recorte de antes do primeiro.
+    ``focar``: leva o foco ao "Desfazer" (quem usou um botão); no clique na barra, o foco fica e só a tela rola até o aviso.
+    Devolve false, sem mudar nada, se o filtro já é esse. */
+export function filtrarPeloGrafico(mudancas, texto, focar = true) {
+  const f = estado.f;
+  if (Object.entries(mudancas).every(([k, v]) => igual(f[k], v))) return false;
+  const ant = cliqueAtivo();
+  const antes = { ...Object.fromEntries(Object.keys(mudancas).map((k) => [k, structuredClone(f[k])])), ...ant?.antes };
+  // um texto por grupo de campos: clicar outra faixa troca a faixa do texto em vez de somar
+  const textos = { ...ant?.textos, [Object.keys(mudancas).join()]: texto };
+  estado.cliqueFiltro = { textos, texto: Object.values(textos).join(" e "), antes, depois: { ...ant?.depois, ...mudancas } };
+  mudarFiltro(mudancas); // o aviso é desenhado antes da primeira espera da tela, então já existe aqui
+  const desfazer = document.getElementById("desfazer-clique");
+  if (focar) desfazer?.focus();
+  else {
+    desfazer?.closest(".alerta").scrollIntoView({ block: "nearest" }); // gráfico abaixo da dobra: a pessoa vê o aviso
+    // o aviso nasce com a tela redesenhada e não é anunciado; #anuncio fica fora da tela e já existe antes
+    const anuncio = document.getElementById("anuncio"), txt = document.getElementById("texto-clique")?.textContent || "";
+    if (anuncio) { anuncio.textContent = ""; setTimeout(() => { anuncio.textContent = txt; }, 50); } // limpar antes: o mesmo texto de novo é anunciado
+  }
+  return true;
+}
+
+/** O clique guardado, enquanto os filtros ainda são os que ele aplicou; mudou pela barra, o clique é esquecido. */
+export function cliqueAtivo() {
+  const c = estado.cliqueFiltro;
+  if (c && !Object.entries(c.depois).every(([k, v]) => igual(estado.f[k], v))) estado.cliqueFiltro = null;
+  return estado.cliqueFiltro;
+}
+
+/** Volta os filtros que o clique mudou para os valores de antes; o foco vai para o conteúdo (o botão some). */
+export function desfazerClique() {
+  const c = estado.cliqueFiltro;
+  estado.cliqueFiltro = null;
+  if (c) mudarFiltro(c.antes);
+  document.getElementById("pagina")?.focus();
+}

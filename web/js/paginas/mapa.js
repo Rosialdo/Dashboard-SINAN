@@ -7,7 +7,7 @@ import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
-import { areaNome, mudarFiltro, query, termo } from "../nucleo/filtros.js";
+import { areaNome, filtrarPeloGrafico, query, termo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { irPara } from "../nucleo/navegacao.js";
@@ -293,7 +293,7 @@ function desenharLateral(d) {
     ${!f.mun && estado.mapaSel ? `<p class="card-sub" style="margin-top:14px">Clique de novo no município, ou escolha Toda a área na lista, para voltar ao total da área.</p>` : ""}
     <div class="acao"><button class="btn btn-prim btn-grande" id="ver-perfil"><span class="rot">${ico("vars")}${botao}</span>${ico("direita")}</button></div>`;
   $("#ver-perfil").onclick = () => {
-    if (cod && !f.mun) { mudarFiltro({ mun: cod }); return; }
+    if (cod && !f.mun) { filtrarPeloGrafico({ mun: cod }, `município de ${nome}`); return; }
     irPara("perfil");
   };
 }

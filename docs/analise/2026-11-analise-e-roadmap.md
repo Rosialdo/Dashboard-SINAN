@@ -679,6 +679,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
 - **Branch:** `feature/clique-filtra`, criada a partir da `develop`
+- **Entregue (ISSUE #42):** pirâmide etária (faixa), gráfico por ano (período) e o botão "Filtrar este município" do mapa, com aviso e Desfazer; pelo teclado, o nome da linha em "Ver em tabela" filtra. Ficaram de fora: clicar em semanas (o filtro por semanas, N20/#41, já está na `develop`; fica como continuação) e raça/cor, que não é filtro do painel.
 
 ### 4.5 Exportação, compartilhamento e alertas
 
