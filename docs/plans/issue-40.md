@@ -94,9 +94,16 @@ O CSV gerado fica versionado em `referencia/` (o painel continua funcionando sem
 - [ ] Lista vazia é "verdadeira" no JS: **todos** os `f.mun` (`grep -rn "f\.mun" web/js`) trocam para `recorteMunicipal()`/`municipioUnico()`; `mudarFiltro({ mun: cod })` vira `[cod]` e `mun: ""` vira `[]`. Mapa com recorte desenha só os municípios da resposta.
 - [ ] Abrir a tela de verdade (servidor na porta 8601 com os dados de RR, só leitura) e capturar: regional escolhida, dois municípios escolhidos. Commit.
 
+### Tarefa 6: soma por regional (decidida depois da revisão)
+
+**Arquivos:** `sinan/api/servicos.py` (`somar_por_regional`, `tabela_regionais`), `sinan/api/rotas/painel.py` (`regionais` no `/api/mapa`), `sinan/api/rotas/registros.py` (`formato=regionais`), `web/js/paginas/mapa.js`, `web/js/paginas/sobre.js`.
+
+- [x] `/api/mapa` manda uma linha por regional da área quando não há município escolhido: municípios, casos, óbitos, população e incidência (soma dos casos ÷ soma das pessoas-ano; vazia se faltar a população de algum município). No publicado, sem óbitos.
+- [x] Exportação `formato=regionais`, com as mesmas colunas.
+- [x] "Ver por: Município | Regional de saúde" no mapa: a tabela vira uma linha por regional e o mapa pinta cada município com o valor da sua regional (faixas de cor contam cada regional uma vez). Suavizada e alerta da semana somem por regional, porque são de cada município.
+
 ## Fora do escopo
 
-- Tabela somando os números **por regional** (uma linha por regional) e mapa colorido por regional: a ficha diz "agrupar … no mapa e na tabela"; aqui a tabela ganha a coluna "Regional de saúde" (ordenável, o que agrupa as linhas) e o mapa mostra só a regional escolhida. A soma por regional precisa de decisão do grupo (fica registrada na PR).
 - Macrorregiões de saúde.
 - Escolher várias regionais de uma vez (dá para escolher os municípios um a um).
 - Parâmetro `reg` nas rotas da API: a tela manda a lista de municípios.

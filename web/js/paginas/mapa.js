@@ -45,6 +45,11 @@ export async function montar(raiz, pedido) {
           <button data-medida="casos" aria-pressed="${estado.medida === "casos"}">${cap(termo())}</button>
           <button data-medida="alerta" aria-pressed="${estado.medida === "alerta"}" hidden data-tip="Compara os casos da última semana considerada com o que costuma acontecer nessa semana em cada município. É um sinal para investigar, não a declaração de uma epidemia.">Alerta da semana</button>
         </div>
+        <div id="ver-por" style="margin-top:8px" hidden><span class="rotulo" id="ver-por-rot">Ver por </span>
+          <div class="segmentado peq" role="group" aria-labelledby="ver-por-rot">
+            <button data-por="mun">Município</button>
+            <button data-por="reg" data-tip="Soma os municípios de cada regional de saúde no mapa e na tabela.">Regional de saúde</button>
+          </div></div>
         <div class="campo escolha-mun" hidden><label for="sel-mun">Ver detalhes do município</label><select id="sel-mun" class="select"></select></div>
         <p class="card-sub" id="alerta-indisponivel" hidden></p>
         <div class="mapa-area" id="mapa-area">${esqueleto(470)}</div>
@@ -53,7 +58,7 @@ export async function montar(raiz, pedido) {
       <section class="card lateral" id="lateral">${esqueleto(300)}</section>
     </div>
     <section class="card card-corpo" style="margin-bottom:14px">
-      <div class="card-titulo"><h2>${municipioUnico() ? "Município selecionado" : "Municípios"}</h2>
+      <div class="card-titulo"><h2 id="tit-tabela">${municipioUnico() ? "Município selecionado" : "Municípios"}</h2>
         <div class="acoes-tabela">
           <div class="busca">${ico("busca")}<input id="busca-mun" type="search" placeholder="Buscar município..." aria-label="Buscar município"></div>
           <button class="btn" id="exp-mun">${ico("baixar")}Exportar</button>
@@ -71,10 +76,8 @@ export async function montar(raiz, pedido) {
   d.incidencia = d.municipios.some((m) => m.incidencia != null);
   $('[data-medida="incidencia"]').hidden = !d.incidencia;
   d.suavizada = d.municipios.some((m) => m.incidencia_suavizada != null);
-  $('[data-medida="incidencia_suavizada"]').hidden = !d.suavizada;
   if (!d.suavizada && estado.medida === "incidencia_suavizada") estado.medida = "incidencia";
   if (!d.incidencia && estado.medida.startsWith("incidencia")) estado.medida = "casos";
-  $('[data-medida="alerta"]').hidden = !d.semana_alerta;
   const indisp = $("#alerta-indisponivel");
   indisp.hidden = !!d.semana_alerta;
   if (!d.semana_alerta) {
@@ -82,7 +85,9 @@ export async function montar(raiz, pedido) {
     indisp.textContent = `Alerta da semana indisponível: ${typeof motivo === "function" ? motivo(d) : motivo}`;
   }
   if (!d.semana_alerta && estado.medida === "alerta") estado.medida = d.incidencia ? "incidencia" : "casos";
-  marcarMedida();
+  $("#ver-por").hidden = !(d.regionais?.length > 1); // uma regional só: a soma é o total da área
+  if ($("#ver-por").hidden) estado.porRegional = false;
+  marcarMedida(d);
   const redesenharTabela = tabelaMunicipios(d);
   // escolher o município sem mouse: uma lista só (uma parada de Tab), em vez de foco em cada forma do mapa
   if (!municipioUnico()) {
@@ -92,11 +97,17 @@ export async function montar(raiz, pedido) {
   }
   $$("[data-medida]").forEach((b) => b.onclick = () => {
     estado.medida = b.dataset.medida;
-    marcarMedida();
+    marcarMedida(d);
     desenharMapa(d, geo);
     redesenharTabela();
   });
-  $("#exp-mun").onclick = () => baixar(`/api/exportar?${query({ formato: "municipios" })}`, $("#exp-mun"));
+  $$("[data-por]").forEach((b) => b.onclick = () => {
+    estado.porRegional = b.dataset.por === "reg";
+    marcarMedida(d);
+    desenharMapa(d, geo);
+    redesenharTabela();
+  });
+  $("#exp-mun").onclick = () => baixar(`/api/exportar?${query({ formato: estado.porRegional ? "regionais" : "municipios" })}`, $("#exp-mun"));
   desenharMapa(d, geo);
   desenharLateral(d);
   definirRedesenho(() => desenharMapa(d, geo));
@@ -127,8 +138,16 @@ function selecionarMunicipio(cod, d) {
   desenharLateral(d);
 }
 
-function marcarMedida() {
+function marcarMedida(d) {
+  const reg = estado.porRegional; // por regional não há suavizada nem alerta: são de cada município
+  $('[data-medida="incidencia_suavizada"]').hidden = reg || !d.suavizada;
+  $('[data-medida="alerta"]').hidden = reg || !d.semana_alerta;
+  if (reg && ["incidencia_suavizada", "alerta"].includes(estado.medida)) estado.medida = d.incidencia ? "incidencia" : "casos";
   $$("[data-medida]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.medida === estado.medida)));
+  $$("[data-por]").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.por === "reg") === reg)));
+  if (!municipioUnico()) $("#tit-tabela").textContent = reg ? "Regionais de saúde" : "Municípios";
+  $("#busca-mun").placeholder = reg ? "Buscar regional..." : "Buscar município...";
+  $("#busca-mun").setAttribute("aria-label", reg ? "Buscar regional" : "Buscar município");
 }
 
 // ---------------------------------------------------------------- cores
@@ -164,13 +183,16 @@ function desenharMapa(d, geo) {
   const W = 1000, H = 1000 * (maxY - minY) / ((maxX - minX) * k || 1);
   const sx = (x) => ((x - minX) * k) / ((maxX - minX) * k) * W;
   const sy = (y) => (maxY - y) / (maxY - minY) * H;
-  const valores = feats.map((ft) => porCod[ft.properties.cod6]?.[medida]).filter(Number.isFinite);
+  // por regional: cada município com o valor da sua regional; as faixas de cor contam cada regional uma vez
+  const regs = estado.porRegional ? Object.fromEntries(d.regionais.map((r) => [r.regional_cod, r])) : null;
+  const valor = (cod) => (regs ? regs[porCod[cod]?.regional_cod] : porCod[cod])?.[medida];
+  const valores = (regs ? d.regionais.map((r) => r[medida]) : feats.map((ft) => valor(ft.properties.cod6))).filter(Number.isFinite);
   const fx = faixas(valores); // sem nenhum valor: nenhuma faixa, todos os municípios saem como "Sem dado"
 
   const caminhos = feats.map((ft) => {
     const cod = ft.properties.cod6, m = porCod[cod] || {};
     const dd = aneis(ft.geometry).map((anel) => "M" + anel.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join("L") + "Z").join("");
-    const i = classe(fx, m[medida]);
+    const i = classe(fx, valor(cod));
     // sem dado (ex.: sem população) fica listrado, para não se confundir com zero casos
     const cor = alerta ? (m.alerta ? COR[m.alerta] : "url(#sem-dado)") : i < 0 ? "url(#sem-dado)" : rampa(tom(fx, i));
     return `<path class="mun ${estado.mapaSel === cod ? "sel" : ""}" d="${dd}" fill="${cor}" data-cod="${cod}"></path>`;
@@ -181,7 +203,7 @@ function desenharMapa(d, geo) {
     const cx = anel.reduce((s, p) => s + sx(p[0]), 0) / anel.length, cy = anel.reduce((s, p) => s + sy(p[1]), 0) / anel.length;
     rotulo = `<text class="rot" x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" style="font-size:${W / 28}px">${esc(porCod[feats[0].properties.cod6]?.municipio || "")}</text>`;
   }
-  const semDado = feats.some((ft) => !Number.isFinite((porCod[ft.properties.cod6] || {})[medida]));
+  const semDado = feats.some((ft) => !Number.isFinite(valor(ft.properties.cod6)));
   const sem = d.semana_alerta;
   const legendaAlerta = alerta ? `<div class="escala escala-alerta"><div class="escala-tit">Alerta da semana</div>
       ${["acima", "dentro", "abaixo"].map((n) => `<div class="escala-sem"><i class="amostra" style="background:${COR[n]}"></i>${NIVEIS[n]}</div>`).join("")}
@@ -202,12 +224,12 @@ function desenharMapa(d, geo) {
   const linhasFaixa = fx.map((f, i) => `<div class="escala-sem escala-faixa"><i class="amostra" style="background:${rampa(tom(fx, i))}"></i>${
     f.min === f.max ? num(f.min) : `${num(f.min)} a ${num(f.max)}`}</div>`).reverse().join("");
   area.innerHTML = `
-    <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por município; os números de cada município estão na tabela abaixo">${hachura}${caminhos}${rotulo}</svg>
+    <svg class="mapa" viewBox="${vb0.x} ${vb0.y} ${vb0.w} ${vb0.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de ${alerta ? "alerta da semana" : inc ? (medida === "incidencia" ? "incidência" : "incidência suavizada") : "casos"} por ${regs ? "regional de saúde" : "município"}; os números de cada ${regs ? "regional" : "município"} estão na tabela abaixo">${hachura}${caminhos}${rotulo}</svg>
     <div class="zoom"><button data-z="1.4" aria-label="Aproximar">${ico("mais")}</button><button data-z="0.7" aria-label="Afastar">${ico("menos")}</button><button data-z="tela" aria-label="Tela cheia">${ico("tela")}</button></div>
     ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(${unidadeIncidencia(estado.f)})` : cap(termo())}</div>
       ${linhasFaixa}
       ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>Sem dado</div>` : ""}</div>`}
-    <div class="mapa-nota">${municipioUnico() ? "Recorte municipal selecionado" : `${feats.length} municípios · clique no mapa ou escolha na lista para ver detalhes`}</div>`;
+    <div class="mapa-nota">${municipioUnico() ? "Recorte municipal selecionado" : `${regs ? `${d.regionais.length} regionais de saúde, ${feats.length} municípios` : `${feats.length} municípios`} · clique no mapa ou escolha na lista para ver detalhes`}</div>`;
   ligarInteracao(area, vb0, porCod, d);
 }
 
@@ -249,6 +271,12 @@ function ligarInteracao(area, vb0, porCod, d) {
     const alvo = e.target.closest("path.mun");
     if (!alvo) { esconderDica(); return; }
     const m = porCod[alvo.dataset.cod] || {};
+    const r = estado.porRegional && d.regionais.find((x) => x.regional_cod === m.regional_cod);
+    if (r) {
+      mostrarDica(`<b>${esc(r.regional)}</b><br>${esc(m.municipio || "")}<br>${cap(termo())} na regional: ${fmt(r.casos)}${d.incidencia ? `<br>Incidência: ${fmt(r.incidencia, 1)} ${unidadeIncidencia(estado.f)}` : ""}`,
+                  e.clientX + 14, e.clientY + 14);
+      return;
+    }
     mostrarDica(`<b>${esc(m.municipio || alvo.dataset.cod)}</b><br>${cap(termo())}: ${fmt(m.casos)}${d.incidencia ? `<br>Incidência: ${fmt(m.incidencia, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.suavizada ? `<br>Suavizada: ${fmt(m.incidencia_suavizada, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.semana_alerta ? `<br>Alerta da semana: ${textoNivel(m)}` : ""}`,
                 e.clientX + 14, e.clientY + 14);
   });
@@ -307,29 +335,34 @@ function tabelaMunicipios(d) {
   const sem = d.semana_alerta;
   let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
-  let escolhida = false, medida = estado.medida;
-  const cols = [["municipio", "Município"], ["uf", "UF"], ["regional", "Regional de saúde"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
+  let escolhida = false, medida = estado.medida, porRegional = estado.porRegional;
+  const colsMun = [["municipio", "Município"], ["uf", "UF"], ["regional", "Regional de saúde"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", `Incidência (${unidadeIncidencia(estado.f)})`, "num"],
                 ["incidencia_suavizada", `Suavizada (${unidadeIncidencia(estado.f)})`, "num"], ["obitos", "Óbitos", "num"], ["populacao", `População média${d.incidencia ? textoGrupo() : ""}`, "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
+  // por regional: uma linha por regional e quantos municípios ela tem; alerta e suavizada são de cada município
+  const colsReg = [["regional", "Regional de saúde"], ["uf", "UF"], ["municipios", "Municípios", "num"],
+                   ...colsMun.filter(([c]) => ["casos", "incidencia", "obitos", "populacao"].includes(c))];
   const desenhar = () => {
+    const reg = estado.porRegional, cols = reg ? colsReg : colsMun, nome = reg ? "regional" : "municipio", cod = reg ? "regional_cod" : "cod6";
+    if (reg !== porRegional) { porRegional = reg; escolhida = false; ordem = { col: estado.medida, desc: true }; } // outra tabela
     if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };
     medida = estado.medida;
-    // no celular ficam só o município e a coluna da medida que colore o mapa
-    const cl = (c, extra) => [extra, c === "municipio" || c === estado.medida ? "" : "so-largo"].filter(Boolean).join(" ");
-    let linhas = d.municipios.filter((r) => !busca || norm(r.municipio).includes(norm(busca)));
+    // no celular ficam só o nome e a coluna da medida que colore o mapa
+    const cl = (c, extra) => [extra, c === nome || c === estado.medida ? "" : "so-largo"].filter(Boolean).join(" ");
+    let linhas = (reg ? d.regionais : d.municipios).filter((r) => !busca || norm(r[nome]).includes(norm(busca)));
     linhas = [...linhas].sort((a, b) => {
       const v = (r) => ordem.col === "alerta" ? PESO[r.alerta] ?? 0 : r[ordem.col] ?? -1;
       const x = v(a), y = v(b);
       const c = typeof x === "string" ? x.localeCompare(y, "pt-BR", { numeric: true }) : x - y; // "2ª RS" antes de "10ª RS"
-      return (ordem.desc ? -c : c) || a.municipio.localeCompare(b.municipio, "pt-BR") || a.cod6.localeCompare(b.cod6); // desempate: nome e código (há nomes repetidos entre UFs)
+      return (ordem.desc ? -c : c) || a[nome].localeCompare(b[nome], "pt-BR", { numeric: true }) || a[cod].localeCompare(b[cod]); // desempate: nome e código (há nomes repetidos entre UFs)
     });
     // padrão de tabela ordenável: botão no título, aria-sort só na coluna ordenada, seta só visual
-    el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">Municípios. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
+    el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">${reg ? "Regionais de saúde" : "Municípios"}. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
       `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
       <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
           c === "municipio" || c === "uf" || c === "regional" ? esc(r[c] ?? "") : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
-        || `<tr><td colspan="${cols.length}">Nenhum município encontrado.</td></tr>`}</tbody></table></div>`;
+        || `<tr><td colspan="${cols.length}">${reg ? "Nenhuma regional encontrada." : "Nenhum município encontrado."}</td></tr>`}</tbody></table></div>`;
     $$("th.ord button", el).forEach((b) => b.onclick = () => {
       const col = b.parentElement.dataset.col;
       escolhida = true;

@@ -35,6 +35,7 @@ export const estado = {
   filtrosAberto: false,   // celular: filtros recolhidos ou abertos (sobrevive ao redesenho da tela)
   anosAnteriores: false,  // curva semanal: mostrar também os anos anteriores do período
   medida: "incidencia",   // cor do mapa: incidência ou casos
+  porRegional: false,     // mapa e tabela somados por regional de saúde (só sem município escolhido)
   cliqueFiltro: null,     // filtro aplicado por clique num gráfico: {texto, antes, depois}, para o "Desfazer"
 };
 

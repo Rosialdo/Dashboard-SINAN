@@ -351,3 +351,26 @@ def test_regional_e_varios_municipios(abrir):
     pg.wait_for_function("el => !el.isConnected", arg=antigo)
     assert pg.locator("[data-tirar-mun]").count() == 1
     assert pg.evaluate("document.activeElement.id") == "f-mun"  # o botão sumiu: o foco não se perde
+
+
+def test_mapa_e_tabela_por_regional(abrir):
+    pg = abrir("mapa", COMPUTADOR)
+    pg.wait_for_selector("#tab-mun tbody tr")
+    regs = pg.evaluate("import('/static/js/nucleo/filtros.js').then((m) => fetch('/api/mapa?' + m.query())).then((r) => r.json())")
+    n_mun = pg.locator("#tab-mun tbody tr").count()
+    pg.click('[data-por="reg"]')
+    # uma linha por regional, com o nome da regional na primeira coluna
+    assert pg.locator("#tab-mun tbody tr").count() == len(regs["regionais"]) > 1
+    assert pg.inner_text("#tit-tabela") == "Regionais de saúde"
+    assert pg.locator('#tab-mun th[data-col="regional"]').count() == 1
+    assert pg.locator('#tab-mun th[data-col="incidencia_suavizada"], [data-medida="alerta"]:not([hidden])').count() == 0
+    # no mapa, os municípios de uma mesma regional têm a mesma cor
+    cores = pg.evaluate("""(muns) => { const reg = Object.fromEntries(muns.map((m) => [m.cod6, m.regional_cod])), c = {};
+        document.querySelectorAll('path.mun').forEach((p) => (c[reg[p.dataset.cod]] ??= new Set()).add(p.getAttribute('fill')));
+        return Object.values(c).map((s) => s.size); }""", regs["municipios"])
+    assert cores and max(cores) == 1
+    with pg.expect_request(lambda r: "formato=regionais" in r.url):
+        pg.click("#exp-mun")
+    pg.click('[data-por="mun"]')
+    assert pg.locator("#tab-mun tbody tr").count() == n_mun
+    assert pg.inner_text("#tit-tabela") == "Municípios"
