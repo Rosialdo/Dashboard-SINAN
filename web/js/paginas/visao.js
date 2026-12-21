@@ -20,7 +20,8 @@ export async function montar(raiz, pedido) {
     </section>
     <div class="grade g2">
       <section class="card card-corpo"><div class="card-titulo"><h2 id="t-ano">Casos por ano de notificação</h2>${botaoImagem("g-ano")}</div><div id="g-ano" class="grafico" style="height:240px"></div></section>
-      <section class="card card-corpo"><div class="card-titulo"><h2 id="t-mes">Casos por mês de início dos sintomas</h2>${botaoImagem("g-mes")}</div><div id="g-mes" class="grafico" style="height:240px"></div></section>
+      <section class="card card-corpo"><div class="card-titulo"><div><h2 id="t-mes">Casos por mês de início dos sintomas</h2>${estado.f.semini ? `
+        <p class="card-sub">O primeiro e o último mês podem estar incompletos: as semanas escolhidas não começam nem terminam junto com os meses.</p>` : ""}</div>${botaoImagem("g-mes")}</div><div id="g-mes" class="grafico" style="height:240px"></div></section>
     </div>`);
   let d;
   try { d = await api(`/api/visao?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
