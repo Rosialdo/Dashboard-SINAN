@@ -11,7 +11,8 @@ from sinan.api import cache, servicos
 
 
 def _sintetico(tmp_path, monkeypatch, linhas):
-    """Parquet de DENG sem dado real: linhas = (ano do arquivo, data de notificação, confirmado, óbito, ano_epi)."""
+    """Parquet de DENG sem dado real: linhas = (ano do arquivo, data de notificação, confirmado, óbito, ano_epi).
+    Toda ficha é da semana epidemiológica 52 (só pesa com o filtro de semanas)."""
     from conftest import _redirecionar
 
     _redirecionar(monkeypatch, tmp_path)
@@ -22,7 +23,7 @@ def _sintetico(tmp_path, monkeypatch, linhas):
     df = pd.DataFrame({
         "ano": [a for a, *_ in linhas], "data_notificacao": [pd.Timestamp(d) for _, d, *_ in linhas],
         "confirmado": [c for _, _, c, *_ in linhas], "obito": [o for *_, o, _ in linhas],
-        "ano_epi": [e for *_, e in linhas], "situacao": "Confirmado", "uf_res": "RR", "mun_res": "140010",
+        "ano_epi": [e for *_, e in linhas], "sem_epi": 52, "situacao": "Confirmado", "uf_res": "RR", "mun_res": "140010",
         "sexo": "Feminino", "faixa_etaria": "20-29",
     })
     for ano, parte in df.groupby("ano"):  # um arquivo por ano, como o processamento grava
@@ -156,3 +157,12 @@ def test_com_semanas_informa_o_intervalo_comparado(cenario, monkeypatch):
     # semana de referência antes do intervalo: ainda não há semana do intervalo para comparar
     sem = cq.Filtro("DENG", 2023, 2024, sem_ini=25, sem_fim=30)
     assert cenario(_n(2023, "2023-03-01", 1), date(2024, 5, 25), [2023, 2024], f=sem) is None
+
+
+def test_com_semanas_cada_ano_so_conta_as_suas_semanas(cenario):
+    # semana 52 de 2023 notificada em 2024: com o filtro de semanas, não é da semana 52 de 2024 (fica fora
+    # do indicador de 2024 sozinho), então também não entra na comparação
+    f = cq.Filtro("DENG", 2024, 2024, sem_ini=52, sem_fim=52)
+    v = cenario(_n(2023, "2023-12-26", 1) + _n(2024, "2024-12-24", 1) + _n(2024, "2024-01-03", 1, ano_epi=2023),
+                date(2025, 3, 1), [2023, 2024], f=f)
+    assert (v["semana_ini"], v["semana"], v["notificacoes"]) == (52, 52, 0.0)

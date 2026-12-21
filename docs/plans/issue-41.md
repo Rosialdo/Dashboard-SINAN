@@ -11,8 +11,10 @@ epidemiológica: a semana (`sem_epi`, `ano_epi`) já é calculada em `processar.
 - `consultas.Filtro` ganha `sem_ini: int | None = None` e `sem_fim: int | None = None`, **no fim** do
   dataclass (construções posicionais existentes continuam valendo). Os dois juntos ou nenhum.
 - `Filtro.where()` (dono da montagem do WHERE comum) acrescenta, com o filtro ativo,
-  `sem_epi BETWEEN ? AND ? AND ano_epi BETWEEN ? AND ?` (parâmetros `?`). O `ano_epi` evita contar como
-  "semana 1 de 2024" a ficha notificada em 2024 que é da semana 1 de 2025 (virada do ano). Como toda
+  `sem_epi BETWEEN ? AND ? AND ano_epi = ano` (parâmetros `?`). O `ano_epi = ano` evita contar como
+  "semana 1 de 2024" a ficha notificada em 2024 que é da semana 1 de 2025 (virada do ano) e como "semana 52
+  de 2024" a da semana 52 de 2023 notificada em janeiro. Assim cada ano conta igual escolhido sozinho ou num
+  período, e a variação sobre o ano anterior não muda por abrir o filtro para os dois anos. Como toda
   consulta usa `where()`, visão, curva, mês, ano, mapa, perfil, outras variáveis, tabela, exportação e
   qualidade passam a respeitar o filtro sem mudar cada função.
 - API (`sinan/api/filtros.py::contexto`): parâmetros `semini` e `semfim` no **fim** da assinatura,
