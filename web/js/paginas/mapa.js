@@ -7,7 +7,7 @@ import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
-import { areaNome, filtrarPeloGrafico, query, termo } from "../nucleo/filtros.js";
+import { areaNome, filtrarPeloGrafico, query, termo, textoGrupo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { irPara } from "../nucleo/navegacao.js";
@@ -307,7 +307,7 @@ function tabelaMunicipios(d) {
   let escolhida = false, medida = estado.medida;
   const cols = [["municipio", "Município"], ["uf", "UF"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
                 ["incidencia", `Incidência (${unidadeIncidencia(estado.f)})`, "num"],
-                ["incidencia_suavizada", `Suavizada (${unidadeIncidencia(estado.f)})`, "num"], ["obitos", "Óbitos", "num"], ["populacao", "População média", "num"]]
+                ["incidencia_suavizada", `Suavizada (${unidadeIncidencia(estado.f)})`, "num"], ["obitos", "Óbitos", "num"], ["populacao", `População média${d.incidencia ? textoGrupo() : ""}`, "num"]]
     .filter(([c]) => (c !== "alerta" || sem) && (c !== "obitos" || !estado.meta.publico) && (c !== "incidencia" || d.incidencia) && (c !== "incidencia_suavizada" || d.suavizada)); // publicado: sem óbitos por município; suavizada só quando a API a calcula
   const desenhar = () => {
     if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };

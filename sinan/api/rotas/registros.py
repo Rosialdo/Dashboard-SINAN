@@ -51,8 +51,9 @@ def api_exportar(request: Request, ctx: Filtros,
         colunas = ["municipio", "uf", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
         t = servicos.tabela_municipios(f, area)[colunas]
         unid = _unidade_incidencia(f)
+        do_grupo = servicos.texto_grupo(f) if servicos.incidencia_disponivel(f) else ""
         t.columns = ["Município", "UF", "Casos", f"Incidência {unid}",
-                     f"Incidência suavizada {unid}", "Óbitos", "População média"]
+                     f"Incidência suavizada {unid}", "Óbitos", f"População média{do_grupo}"]
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)

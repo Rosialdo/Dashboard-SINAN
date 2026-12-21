@@ -14,6 +14,7 @@ PASTA_REFERENCIA = RAIZ / "referencia"
 PASTA_TABNET = PASTA_REFERENCIA / "tabnet"
 ARQ_MUNICIPIOS = PASTA_REFERENCIA / "municipios.csv"
 ARQ_POPULACAO = PASTA_REFERENCIA / "populacao.csv"
+ARQ_POPULACAO_SEXO_IDADE = PASTA_REFERENCIA / "populacao_sexo_idade.csv.gz"  # DATASUS, por município, sexo e faixa
 ARQ_MAPA = PASTA_REFERENCIA / "municipios.geojson"
 
 

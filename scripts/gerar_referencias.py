@@ -5,6 +5,7 @@ sem internet. Só é preciso rodar este script de novo para atualizar a
 população do IBGE ou os rótulos do TabNet:
 
     uv run python scripts/gerar_referencias.py
+    uv run python scripts/gerar_referencias.py populacao_sexo_idade   # ~46 MB de download
 """
 
 from __future__ import annotations
@@ -146,6 +147,60 @@ def gerar_populacao(municipios: list[dict]) -> None:
     print(f"População: {len(linhas)} linhas")
 
 
+# ------------------------------------------------- População por sexo e idade
+# ~3,5 MB por ano (2025: 8,3 MB); 2015-2026 cobre os anos baixados hoje com menos de 50 MB
+ANOS_SEXO_IDADE = range(2015, 2027)
+SEXO_POPSVS = {"1": "Masculino", "2": "Feminino"}  # os mesmos textos de processar.SEXO
+
+
+def gerar_populacao_sexo_idade() -> None:
+    """Estimativas do DATASUS por município, sexo e idade (as do TabNet), uma coluna por faixa do painel.
+
+    Fonte: ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS (POPSBRaa.zip, um DBF por ano com
+    COD_MUN, ANO, SEXO, IDADE de 0 a 80 (80 = 80 ou mais) e POP). Nada é interpolado.
+    """
+    import tempfile
+
+    import pandas as pd
+
+    sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
+    from sinan.dbf import iterar_dbf
+    from sinan.processar import _LIMITES, FAIXAS
+
+    partes = []
+    ftp = FTP("ftp.datasus.gov.br", timeout=120)
+    ftp.login()
+    ftp.cwd("/dissemin/publicos/IBGE/POPSVS")
+    with tempfile.TemporaryDirectory() as tmp:
+        for ano in ANOS_SEXO_IDADE:
+            buf = io.BytesIO()
+            ftp.retrbinary(f"RETR POPSBR{ano % 100:02d}.zip", buf.write)
+            with zipfile.ZipFile(buf) as z:
+                nome = next(n for n in z.namelist() if n.lower().endswith(".dbf"))
+                dbf = Path(tmp) / f"pop{ano}.dbf"
+                dbf.write_bytes(z.read(nome))
+            df = pd.concat(iterar_dbf(dbf))
+            dbf.unlink()
+            df = pd.DataFrame({
+                "cod6": df["COD_MUN"].str[:6], "ano": df["ANO"].astype(int),
+                "sexo": df["SEXO"].map(SEXO_POPSVS),
+                "faixa": pd.cut(df["IDADE"].astype(int), _LIMITES, right=False, labels=FAIXAS).astype(str),
+                "populacao": df["POP"].astype(int),
+            })
+            if df["sexo"].isna().any() or set(df["ano"]) != {ano} or df["faixa"].eq("nan").any():
+                raise ValueError(f"POPSBR{ano % 100:02d}: sexo, ano ou idade fora do esperado")
+            partes.append(df.groupby(["cod6", "ano", "sexo", "faixa"], as_index=False, observed=True)["populacao"].sum())
+            print(f"  população por sexo e idade {ano}: {df['cod6'].nunique()} municípios")
+    ftp.quit()
+    # uma coluna por faixa: o arquivo fica com metade do tamanho do formato longo
+    tabela = (pd.concat(partes).pivot(index=["cod6", "ano", "sexo"], columns="faixa", values="populacao")
+              .reindex(columns=FAIXAS).fillna(0).astype(int).reset_index())
+    # mtime=0: o mesmo conteúdo gera o mesmo arquivo (o git não vê mudança à toa)
+    with gzip.GzipFile(REF / "populacao_sexo_idade.csv.gz", "wb", mtime=0) as fh:
+        fh.write(tabela.to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    print(f"População por sexo e idade: {len(tabela)} linhas")
+
+
 # ------------------------------------------------------------------ Mapa
 def gerar_mapa() -> None:
     url = (f"{IBGE}/v3/malhas/paises/BR?formato=application/vnd.geo%2Bjson"
@@ -169,3 +224,5 @@ if __name__ == "__main__":
         gerar_populacao(gerar_municipios())
     if "mapa" in etapas:
         gerar_mapa()
+    if "populacao_sexo_idade" in etapas:  # fora do padrão: ~46 MB de download
+        gerar_populacao_sexo_idade()

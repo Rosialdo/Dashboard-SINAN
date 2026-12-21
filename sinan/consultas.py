@@ -16,7 +16,7 @@ import pandas as pd
 
 from . import agravos as cat
 from . import processar
-from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, PASTA_PARQUET
+from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, ARQ_POPULACAO_SEXO_IDADE, PASTA_PARQUET
 
 _local = threading.local()
 _base: duckdb.DuckDBPyConnection | None = None
@@ -45,6 +45,10 @@ def _conexao_base() -> duckdb.DuckDBPyConnection:
             con.execute(f"""CREATE TABLE pop AS SELECT cod6, CAST(ano AS INTEGER) AS ano,
                             CAST(populacao AS BIGINT) AS populacao
                             FROM read_csv({_sql_texto(ARQ_POPULACAO.as_posix())}, types={{'cod6': 'VARCHAR'}})""")
+            # uma coluna por faixa no arquivo; aqui, uma linha por município, ano, sexo e faixa
+            con.execute(f"""CREATE TABLE pop_si AS UNPIVOT (SELECT * FROM read_csv(
+                            {_sql_texto(ARQ_POPULACAO_SEXO_IDADE.as_posix())}, types={{'cod6': 'VARCHAR'}}))
+                            ON COLUMNS(* EXCLUDE (cod6, ano, sexo)) INTO NAME faixa VALUE populacao""")
             _base = con
         return _base
 
@@ -176,17 +180,43 @@ def municipios_da_uf(ufs: list[str]) -> pd.DataFrame:
     return _q(f"SELECT cod6, cod7, municipio, uf FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
 
 
+def _populacao_do_filtro(f: Filtro) -> tuple[str, list]:
+    """Tabela de população que corresponde aos casos (com sexo ou faixa, a do grupo) e os anos do filtro."""
+    tabela, cond, params = "pop", ["ano BETWEEN ? AND ?"], [f.ano_ini, f.ano_fim]
+    for coluna, valores in (("sexo", f.sexo), ("faixa", f.faixas)):
+        if valores:
+            tabela = "pop_si"
+            cond.append(f"{coluna} IN ({','.join('?' * len(valores))})")
+            params += list(valores)
+    return f"{tabela} WHERE {' AND '.join(cond)}", params
+
+
+def anos_populacao_sexo_idade() -> tuple[int, int]:
+    """Primeiro e último ano do arquivo de população por sexo e idade."""
+    ini, fim = conexao().execute("SELECT min(ano), max(ano) FROM pop_si").fetchone()
+    return int(ini), int(fim)
+
+
 def populacao(f: Filtro, ufs_base: list[str]) -> float:
-    """Soma da população dos anos selecionados (pessoas-ano) da área filtrada."""
+    """Soma da população dos anos selecionados (pessoas-ano) da área filtrada; 0 se faltar algum ano."""
     if f.municipios:
         cond, params = f"cod6 IN ({','.join('?' * len(f.municipios))})", list(f.municipios)
     else:
         ufs = list(f.ufs) or ufs_base
         cond = f"cod6 IN (SELECT cod6 FROM mun WHERE uf IN ({','.join('?' * len(ufs))}))"
         params = ufs
-    df = _q(f"SELECT sum(populacao) p FROM pop WHERE ano BETWEEN ? AND ? AND {cond}",
-            [f.ano_ini, f.ano_fim] + params)
+    fonte, pp = _populacao_do_filtro(f)
+    df = _q(f"SELECT CASE WHEN count(DISTINCT ano) = ? THEN sum(populacao) ELSE 0 END p FROM {fonte} AND {cond}",
+            [f.ano_fim - f.ano_ini + 1] + pp + params)
     return float(df["p"].iloc[0] or 0)
+
+
+def populacao_municipios(f: Filtro) -> pd.DataFrame:
+    """População média anual e pessoas-ano (``pa``) de cada município com todos os anos do filtro."""
+    fonte, pp = _populacao_do_filtro(f)
+    n = f.ano_fim - f.ano_ini + 1
+    return _q(f"SELECT cod6, sum(populacao) / ? populacao, sum(populacao) pa FROM {fonte} "
+              "GROUP BY 1 HAVING count(DISTINCT ano) = ?", [n] + pp + [n])
 
 
 def indicadores(f: Filtro) -> dict:
@@ -199,6 +229,7 @@ def indicadores(f: Filtro) -> dict:
                        count(*) FILTER (WHERE situacao = 'Descartado') descartados,
                        count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Inconclusivo')) em_aberto,
                        count(*) FILTER (WHERE obito AND confirmado) obitos,
+                       count(*) FILTER (WHERE {processar.SQL_OBITO_INVESTIGACAO}) obitos_investigacao,
                        count(*) FILTER (WHERE hospitalizado = 'Sim' AND confirmado) hospitalizados,
                        count(*) FILTER (WHERE hospitalizado IN ('Sim','Não') AND confirmado) hosp_informado,
                        max(data_notificacao) ultima_notificacao
