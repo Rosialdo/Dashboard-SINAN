@@ -31,7 +31,7 @@ export const botaoImagem = (id) => {
 };
 
 /** Desenha (ou atualiza) um gráfico em ``el``, com a tabela "Ver em tabela" logo abaixo.
-    ``tabela``: {categoria (título da primeira coluna), rotulo?(c), limites? (ver dadosDaTabela)}. A promessa termina com o gráfico desenhado. */
+    ``tabela``: {categoria (título da primeira coluna), rotulo?(c), limites?, inicio? (ver dadosDaTabela)}. A promessa termina com o gráfico desenhado. */
 export function plot(el, traces, layout, tabela) {
   if (!graficos.includes(el)) graficos.push(el);
   // gráfico trocado por aviso de privacidade não passa por aqui, então o botão e a tabela dele não aparecem
@@ -43,11 +43,11 @@ export function plot(el, traces, layout, tabela) {
 }
 
 /** Alternativa em texto do gráfico (leitor de tela): o gráfico vira imagem com nome e a tabela fica ao lado, fora dele. */
-function verEmTabela(el, traces, { categoria, rotulo = String, limites = null }) {
+function verEmTabela(el, traces, { categoria, rotulo = String, limites = null, inicio = 1 }) {
   const titulo = el.closest(".card")?.querySelector("h2")?.textContent || "";
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", `${titulo}. Os valores estão em “Ver em tabela”, logo abaixo.`);
-  const { categorias, series } = dadosDaTabela(traces, { limites });
+  const { categorias, series } = dadosDaTabela(traces, { limites, inicio });
   // casas decimais por série, para a coluna não misturar "1" e "1,5"
   const casas = series.map((s) => s.valores.some((v) => typeof v === "number" && !Number.isInteger(v)) ? 1 : 0);
   const cel = (v, i) => v === null ? "–" : typeof v === "number" ? fmt(v, casas[i]) : esc(v);
