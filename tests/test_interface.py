@@ -631,3 +631,9 @@ def test_quadro_diz_a_base_dos_obitos_em_investigacao():
     kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
     assert "em investigação entre os prováveis`" in kpis
 
+
+def test_sobre_avisa_que_a_populacao_por_sexo_difere_bastante_ate_2021():
+    # até 2021 centenas de municípios diferem mais de 20% da população do IBGE; de 2022 em diante, quase nada
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "difere um pouco" not in sobre
+    assert "Até 2021" in sobre and "mais de 20%" in sobre
