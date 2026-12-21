@@ -43,7 +43,7 @@ botão que aplica o mesmo filtro do clique na barra.
   Depois de filtrar pelo botão, o foco vai para o **Desfazer**. Depois de desfazer, o foco vai para `#pagina`
   (o mesmo destino do link "Pular para o conteúdo").
 - A dica do Plotly ganha a linha "Clique para filtrar"; o cursor vira a mãozinha nos gráficos que filtram.
-- Celular (`(hover: none)`): o primeiro toque mostra a dica e só um segundo toque na mesma barra, em até 5 segundos, filtra; depois disso o toque volta a ser o primeiro.
+- Celular (`(hover: none)`): o primeiro toque mostra a dica e só um segundo toque na mesma barra, em até 5 segundos, filtra; depois disso o toque volta a ser o primeiro. Caso aceito: tocar em outro lugar e voltar à mesma barra dentro dos 5 segundos filtra sem mostrar o valor de novo (o Desfazer fica à mão).
 - Leitor de tela: o aviso nasce com a tela redesenhada e não é região viva. Nos cliques com mouse ou toque, o texto do aviso vai para `#anuncio` (região `role="status"` escondida em `index.html`, fora de `#pagina`), que já existe antes. Pelo teclado, nada é anunciado além do foco no Desfazer.
 - Com o filtro por semanas (#41), clicar num ano troca só `ini/fim`: as semanas escolhidas ficam, e o Desfazer também não mexe nelas.
 
