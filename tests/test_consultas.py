@@ -364,3 +364,27 @@ def test_com_semanas_cada_ano_conta_igual_sozinho_ou_no_periodo(tmp_path, monkey
     assert sozinhos == [2, 3]
     assert cq.total_registros(cq.Filtro("DENG", 2023, 2024, **sem)) == 5
     assert cq.por_ano(cq.Filtro("DENG", 2023, 2024, **sem))["casos"].tolist() == [2, 3]
+
+
+@pytest.mark.parametrize(("semanas", "casos"), [((1, 3), 3), ((10, 12), 0)])  # as fichas são da semana 2
+def test_incidencia_com_semanas_e_sexo_usa_a_populacao_do_grupo_no_ano(dados_dengue, semanas, casos):
+    from sinan.api import servicos
+    f = cq.Filtro("DENG", 2024, 2024, sexo=("Feminino",), sem_ini=semanas[0], sem_fim=semanas[1])
+    ind = servicos.indicadores(f, ("RR",))
+    assert ind["casos"] == casos
+    assert ind["incidencia"] == pytest.approx(casos * 1e5 / _pop_si("14", 2024, ("Feminino",)))
+
+
+def test_exportacao_por_municipio_com_semanas_e_sexo(dados_dengue):
+    import io
+
+    import pandas as pd
+    from starlette.testclient import TestClient
+
+    from sinan.api import app
+    with TestClient(app, base_url="http://localhost:8501") as c:
+        r = c.get("/api/exportar", params={"agravo": "DENG", "ini": 2024, "fim": 2024, "formato": "municipios",
+                                           "sexo": "Feminino", "semini": 1, "semfim": 10})
+    cab = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep=";", nrows=0).columns
+    assert "Incidência por 100 mil hab., semanas 1 a 10" in cab
+    assert "População média do mesmo sexo" in cab
