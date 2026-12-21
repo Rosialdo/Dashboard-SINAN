@@ -46,11 +46,16 @@ def api_visao(ctx: Filtros):
 @router.get("/mapa", summary="Casos e incidência por município")
 def api_mapa(ctx: Filtros):
     def calcular():
-        ind, tabela = servicos.indicadores(ctx.filtro, ctx.area), servicos.tabela_municipios(ctx.filtro, ctx.area)
+        ind, base = servicos.indicadores(ctx.filtro, ctx.area), servicos.municipios_com_pa(ctx.filtro, ctx.area)
+        tabela = base.drop(columns="pa")
         if ctx.restrito:
             ind = servicos.sem_sensiveis(ind)
+        # por regional só sem município escolhido (com um recorte, a soma seria a do próprio recorte)
+        regionais = None if ctx.filtro.municipios else servicos.somar_por_regional(
+            base, servicos.incidencia_disponivel(ctx.filtro))
         if ctx.publico:  # óbitos por município, mesmo sem filtro, também é detalhe municipal
             tabela = tabela.drop(columns="obitos")
+            regionais = None if regionais is None else regionais.drop(columns="obitos")
         semana, alerta = servicos.alerta_municipios(ctx.filtro, ctx.area)
         alerta = alerta.drop(columns="q1").astype({"casos_semana": "Int64"})
         motivo_geral = ano_ref = sem_ref = None
@@ -68,6 +73,7 @@ def api_mapa(ctx: Filtros):
             alerta[["casos_semana", "esperado_ate"]] = None
         tabela = tabela.merge(alerta, on="cod6", how="left")
         return {"indicadores": ind, "municipios": registros(tabela), "area": list(ctx.area),
+                "regionais": None if regionais is None else registros(regionais),
                 "semana_alerta": semana, "contagem_alerta": "nao_descartadas", "contagens_ocultas": ctx.publico,
                 "alerta_motivo_geral": motivo_geral, "alerta_ano_referencia": ano_ref,
                 "alerta_semana_referencia": sem_ref}

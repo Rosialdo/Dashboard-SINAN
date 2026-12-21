@@ -111,6 +111,14 @@ def test_publico_exporta_resumo_por_municipio(cliente_publico):
     assert "attachment" in r.headers["content-disposition"]
 
 
+def test_publico_soma_por_regional_sem_obitos(cliente_publico):
+    # como na tabela por município: os óbitos de uma regional pequena também são detalhe local
+    regs = cliente_publico.get("/api/mapa?agravo=ACBI").json()["regionais"]
+    assert len(regs) > 1 and all("obitos" not in r for r in regs)
+    r = cliente_publico.get("/api/exportar?agravo=ACBI&formato=regionais")
+    assert r.status_code == 200 and "Óbitos" not in r.content.decode("utf-8-sig").splitlines()[0]
+
+
 def test_publico_mapa_e_exportacao_com_suavizada(cliente_publico, municipio):
     muns = cliente_publico.get("/api/mapa?agravo=ACBI").json()["municipios"]
     assert any(m["incidencia_suavizada"] is not None for m in muns)

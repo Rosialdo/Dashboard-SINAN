@@ -41,8 +41,8 @@ def api_registros(request: Request, ctx: Filtros, pagina: Annotated[int, Query(g
 
 @router.get("/exportar", summary="Baixa os dados filtrados (Excel ou CSV)")
 def api_exportar(request: Request, ctx: Filtros,
-                 formato: Literal["xlsx", "csv", "csv_completo", "municipios"] = "xlsx"):
-    if request.app.state.publico and formato != "municipios":
+                 formato: Literal["xlsx", "csv", "csv_completo", "municipios", "regionais"] = "xlsx"):
+    if request.app.state.publico and formato not in ("municipios", "regionais"):
         return erro(SO_LOCAL, 403)  # fichas individuais não saem do servidor publicado
     f, area = ctx.filtro, ctx.area
     nome = f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}" + (f"_sem{f.sem_ini}-{f.sem_fim}" if f.sem_ini else "")
@@ -57,6 +57,16 @@ def api_exportar(request: Request, ctx: Filtros,
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)
+
+    if formato == "regionais":
+        unid = _unidade_incidencia(f)
+        do_grupo = servicos.texto_grupo(f) if servicos.incidencia_disponivel(f) else ""
+        t = servicos.tabela_regionais(f, area)[["regional", "uf", "municipios", "casos", "incidencia", "obitos", "populacao"]]
+        t.columns = ["Regional de saúde", "UF", "Municípios", "Casos", f"Incidência {unid}", "Óbitos",
+                     f"População média{do_grupo}"]
+        if ctx.publico:  # mesma regra da tabela por município
+            t = t.drop(columns="Óbitos")
+        return anexo(_csv(t), f"{nome}_regionais.csv", CSV)
 
     completo = formato == "csv_completo"
     df = cq.registros(f, limite=LIMITE_EXCEL if formato == "xlsx" else None, todas_colunas=completo)
