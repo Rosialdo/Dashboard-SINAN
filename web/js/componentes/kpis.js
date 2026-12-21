@@ -64,7 +64,7 @@ export function htmlKpis(ind) {
       : `${cap(t)} por 100 mil habitantes${grupo}${ind.n_anos > 1 ? " por ano (média do período)" : ""}. `)
           + (grupo ? "População por sexo e idade: estimativas do DATASUS." : "População: IBGE."),
           unidadeIncidencia(estado.f, ind.n_anos > 1));
-  const investigacao = ind.obitos_investigacao == null ? "" : `${fmt(ind.obitos_investigacao)} em investigação`;
+  const investigacao = ind.obitos_investigacao == null ? "" : `${fmt(ind.obitos_investigacao)} em investigação entre os prováveis`;
   const hosp = ind.hosp_informado
     ? kpi("Hospitalizados", fmt(ind.hospitalizados), "Casos confirmados com hospitalização registrada.", "",
           `${fmt(100 * ind.hospitalizados / ind.hosp_informado, 1)}% dos informados`)
