@@ -28,6 +28,12 @@ export function normalizarFiltros() {
   if (ag.todos_casos) f.contagem = "todas";
   else if (f.contagem === "provaveis" && !ag.provaveis) f.contagem = "confirmados";
   else if (f.contagem === "todas" && !ag.todos_casos && !f._todasEscolhida) f.contagem = "confirmados";
+  // semanas epidemiológicas: as duas ou nenhuma, em ordem; 1 a 53 é o ano inteiro. No site publicado não valem.
+  const sem = (v) => (Number.isInteger(v) && v >= 1 && v <= 53 ? v : null);
+  if (!m.publico && (sem(f.semini) || sem(f.semfim))) {
+    [f.semini, f.semfim] = [sem(f.semini) ?? 1, sem(f.semfim) ?? 53].sort((a, b) => a - b);
+  }
+  if (m.publico || !sem(f.semini) || (f.semini === 1 && f.semfim === 53)) f.semini = f.semfim = null;
   guardar.gravar("filtros", f);
 }
 
@@ -35,7 +41,8 @@ export function normalizarFiltros() {
 export function query(extra = {}) {
   const f = estado.f;
   const p = new URLSearchParams({ agravo: f.agravo, ini: f.ini, fim: f.fim, local: f.local, contagem: f.contagem,
-                                  mun: f.mun, sexo: f.sexo.join(","), faixa: f.faixa.join(","), ufs: f.ufs.join(","), ...extra });
+                                  mun: f.mun, sexo: f.sexo.join(","), faixa: f.faixa.join(","), ufs: f.ufs.join(","),
+                                  ...(f.semini ? { semini: f.semini, semfim: f.semfim } : {}), ...extra });
   return p.toString();
 }
 
@@ -63,7 +70,14 @@ export function areaNome() {
 
 export function periodoTexto() {
   const f = estado.f;
-  return f.ini === f.fim ? `${f.ini}` : `${f.ini} a ${f.fim}`;
+  return (f.ini === f.fim ? `${f.ini}` : `${f.ini} a ${f.fim}`) + semanasTexto();
+}
+
+/** ", semanas 1 a 20" com o filtro de semanas epidemiológicas; "" no ano inteiro. */
+export function semanasTexto() {
+  const f = estado.f;
+  if (!f.semini) return "";
+  return f.semini === f.semfim ? `, semana ${f.semini}` : `, semanas ${f.semini} a ${f.semfim}`;
 }
 
 /** O que está sendo contado: "casos confirmados", "casos prováveis", "notificações". */
@@ -92,4 +106,46 @@ export function recorteTexto() {
   if (f.sexo.length) partes.push(`Sexo: ${f.sexo.map((s) => SEXOS.find(([v]) => v === s)?.[1] || s).join(", ")}`);
   if (f.faixa.length) partes.push(`Faixa etária: ${f.faixa.join(", ")} anos`);
   return partes.join(" · ");
+}
+
+// ---------------------------------------------------------------- clique no gráfico (N21)
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Aplica o filtro de um clique num gráfico ou no mapa e guarda o que havia antes, para o aviso "Desfazer".
+    Cliques seguidos se somam: o Desfazer volta ao recorte de antes do primeiro.
+    ``focar``: leva o foco ao "Desfazer" (quem usou um botão); no clique na barra, o foco fica e só a tela rola até o aviso.
+    Devolve false, sem mudar nada, se o filtro já é esse. */
+export function filtrarPeloGrafico(mudancas, texto, focar = true) {
+  const f = estado.f;
+  if (Object.entries(mudancas).every(([k, v]) => igual(f[k], v))) return false;
+  const ant = cliqueAtivo();
+  const antes = { ...Object.fromEntries(Object.keys(mudancas).map((k) => [k, structuredClone(f[k])])), ...ant?.antes };
+  // um texto por grupo de campos: clicar outra faixa troca a faixa do texto em vez de somar
+  const textos = { ...ant?.textos, [Object.keys(mudancas).join()]: texto };
+  estado.cliqueFiltro = { textos, texto: Object.values(textos).join(" e "), antes, depois: { ...ant?.depois, ...mudancas } };
+  mudarFiltro(mudancas); // o aviso é desenhado antes da primeira espera da tela, então já existe aqui
+  const desfazer = document.getElementById("desfazer-clique");
+  if (focar) desfazer?.focus();
+  else {
+    desfazer?.closest(".alerta").scrollIntoView({ block: "nearest" }); // gráfico abaixo da dobra: a pessoa vê o aviso
+    // o aviso nasce com a tela redesenhada e não é anunciado; #anuncio fica fora da tela e já existe antes
+    const anuncio = document.getElementById("anuncio"), txt = document.getElementById("texto-clique")?.textContent || "";
+    if (anuncio) { anuncio.textContent = ""; setTimeout(() => { anuncio.textContent = txt; }, 50); } // limpar antes: o mesmo texto de novo é anunciado
+  }
+  return true;
+}
+
+/** O clique guardado, enquanto os filtros ainda são os que ele aplicou; mudou pela barra, o clique é esquecido. */
+export function cliqueAtivo() {
+  const c = estado.cliqueFiltro;
+  if (c && !Object.entries(c.depois).every(([k, v]) => igual(estado.f[k], v))) estado.cliqueFiltro = null;
+  return estado.cliqueFiltro;
+}
+
+/** Volta os filtros que o clique mudou para os valores de antes; o foco vai para o conteúdo (o botão some). */
+export function desfazerClique() {
+  const c = estado.cliqueFiltro;
+  estado.cliqueFiltro = null;
+  if (c) mudarFiltro(c.antes);
+  document.getElementById("pagina")?.focus();
 }

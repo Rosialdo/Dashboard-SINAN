@@ -96,3 +96,10 @@ def test_limites_sem_faixa_mostram_o_ano_inteiro(js):
     assert r["categorias"] == list(range(1, 53))
     v = r["series"][0]["valores"]
     assert v[:5] == [0, 0, 1, 0, 2] and v[51] == 0
+
+
+def test_inicio_corta_as_semanas_antes_do_intervalo(js):
+    # filtro de semanas 10 a 20: antes da 10 é fora do recorte, não zero
+    r = js('dadosDaTabela([{name:"2024",x:[12,14],y:[1,2]}], {limites:{"2024":20}, inicio:10})')
+    assert r["categorias"] == list(range(10, 21))
+    assert r["series"][0]["valores"][:5] == [0, 0, 1, 0, 2]

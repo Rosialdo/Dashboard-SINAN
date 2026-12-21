@@ -20,6 +20,15 @@ def test_filtro_confirmados_e_todas():
     assert sql == "ano BETWEEN ? AND ?" and params == [2024, 2024]
 
 
+def test_filtro_por_semanas_epidemiologicas():
+    sql, params = cq.Filtro("DENG", 2024, 2024, contagem="todas", sem_ini=1, sem_fim=20).where()
+    # o ano epidemiológico evita contar a semana 1 do ano seguinte, notificada no fim de dezembro
+    assert sql == "ano BETWEEN ? AND ? AND sem_epi BETWEEN ? AND ? AND ano_epi = ano"
+    assert params == [2024, 2024, 1, 20]
+    # sem semanas (e na construção posicional antiga), nada muda
+    assert cq.Filtro("DENG", 2024, 2024, True, (), (), "todas").where() == ("ano BETWEEN ? AND ?", [2024, 2024])
+
+
 @pytest.mark.parametrize("codigo", ["", "D", "DENG'); DROP TABLE mun; --", "../../x", "DENG/..", "ABCDEFGHIJ"])
 def test_codigo_de_agravo_invalido(codigo):
     with pytest.raises(cq.AgravoInvalido):
@@ -329,3 +338,29 @@ def test_incidencia_por_sexo_em_varios_anos_e_media_anual(dados_dengue):
 def test_texto_do_grupo_da_populacao(sexo, faixa, texto):
     from sinan.api import servicos
     assert servicos.texto_grupo(cq.Filtro("DENG", 2024, 2024, sexo=sexo, faixas=faixa)) == texto
+
+
+def test_semanas_valem_em_todas_as_consultas(dados_teste):
+    f = cq.Filtro("ACBI", 2006, 2006, contagem="todas")
+    fs = cq.Filtro("ACBI", 2006, 2006, contagem="todas", sem_ini=1, sem_fim=10)
+    s = cq.por_semana(f)
+    esperado = int(s.loc[s["sem_epi"].between(1, 10), "casos"].sum())
+    assert 0 < esperado < cq.total_registros(f)
+    assert cq.total_registros(fs) == esperado == cq.indicadores(fs)["notificacoes"]
+    assert cq.por_semana(fs)["sem_epi"].between(1, 10).all()
+    assert cq.por_ano(fs)["casos"].sum() == esperado
+    assert cq.contagem(fs, "sexo")["casos"].sum() == esperado
+    assert len(cq.registros(fs, limite=None)) == esperado
+
+
+def test_com_semanas_cada_ano_conta_igual_sozinho_ou_no_periodo(tmp_path, monkeypatch):
+    # semana 52 de 2023 notificada em janeiro de 2024: não conta nem em 2024 sozinho nem em 2023-2024
+    from test_variacao import _n, _sintetico
+
+    _sintetico(tmp_path, monkeypatch, _n(2023, "2023-12-26", 2) + _n(2024, "2024-12-24", 3)
+               + _n(2024, "2024-01-03", 1, ano_epi=2023))
+    sem = {"contagem": "todas", "sem_ini": 52, "sem_fim": 52}
+    sozinhos = [cq.total_registros(cq.Filtro("DENG", a, a, **sem)) for a in (2023, 2024)]
+    assert sozinhos == [2, 3]
+    assert cq.total_registros(cq.Filtro("DENG", 2023, 2024, **sem)) == 5
+    assert cq.por_ano(cq.Filtro("DENG", 2023, 2024, **sem))["casos"].tolist() == [2, 3]

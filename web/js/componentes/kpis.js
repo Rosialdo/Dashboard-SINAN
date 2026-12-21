@@ -3,6 +3,7 @@
 import { estado } from "../nucleo/estado.js";
 import { agravoAtual, anosPopulacaoGrupo, termo, textoGrupo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
+import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
 import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
@@ -58,9 +59,11 @@ export function htmlKpis(ind) {
   const grupo = textoGrupo();
   const inc = ind.incidencia === null
     ? kpi("Incidência", "–", `Não é calculada na contagem pelo município de notificação, com sexo “Não informado”, nem com filtro de sexo ou faixa etária fora dos anos de ${anosPopulacaoGrupo()}, porque não há população que corresponda aos casos.`)
-    : kpi("Incidência", fmt(ind.incidencia, 1), `${cap(t)} por 100 mil habitantes${grupo}${ind.n_anos > 1 ? " por ano (média do período)" : ""}. `
+    : kpi("Incidência", fmt(ind.incidencia, 1), (estado.f.semini
+      ? `${cap(t)} ${unidadeIncidencia(estado.f)}: acumulada nessas semanas, sobre a população${grupo} do ano. `
+      : `${cap(t)} por 100 mil habitantes${grupo}${ind.n_anos > 1 ? " por ano (média do período)" : ""}. `)
           + (grupo ? "População por sexo e idade: estimativas do DATASUS." : "População: IBGE."),
-          ind.n_anos > 1 ? "por 100 mil hab./ano" : "por 100 mil hab.");
+          unidadeIncidencia(estado.f, ind.n_anos > 1));
   const investigacao = ind.obitos_investigacao == null ? "" : `${fmt(ind.obitos_investigacao)} em investigação`;
   const hosp = ind.hosp_informado
     ? kpi("Hospitalizados", fmt(ind.hospitalizados), "Casos confirmados com hospitalização registrada.", "",

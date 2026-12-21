@@ -1,11 +1,11 @@
 /* Tela "Visão geral": indicadores e curvas por semana epidemiológica, ano e mês. */
 
 import { erroHtml } from "../componentes/blocos.js";
-import { botaoImagem, definirRedesenho, layoutBase, plot } from "../componentes/graficos.js";
+import { botaoImagem, definirRedesenho, dicaFiltro, layoutBase, plot } from "../componentes/graficos.js";
 import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
-import { query, termo } from "../nucleo/filtros.js";
+import { filtrarPeloGrafico, query, termo } from "../nucleo/filtros.js";
 import { urlInfoDengue } from "../nucleo/infodengue.js";
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
@@ -20,7 +20,8 @@ export async function montar(raiz, pedido) {
     </section>
     <div class="grade g2">
       <section class="card card-corpo"><div class="card-titulo"><h2 id="t-ano">Casos por ano de notificação</h2>${botaoImagem("g-ano")}</div><div id="g-ano" class="grafico" style="height:240px"></div></section>
-      <section class="card card-corpo"><div class="card-titulo"><h2 id="t-mes">Casos por mês de início dos sintomas</h2>${botaoImagem("g-mes")}</div><div id="g-mes" class="grafico" style="height:240px"></div></section>
+      <section class="card card-corpo"><div class="card-titulo"><div><h2 id="t-mes">Casos por mês de início dos sintomas</h2>${estado.f.semini ? `
+        <p class="card-sub">O primeiro e o último mês podem estar incompletos: as semanas escolhidas não começam nem terminam junto com os meses.</p>` : ""}</div>${botaoImagem("g-mes")}</div><div id="g-mes" class="grafico" style="height:240px"></div></section>
     </div>`);
   let d;
   try { d = await api(`/api/visao?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
@@ -31,6 +32,9 @@ export async function montar(raiz, pedido) {
   $("#t-ano").textContent = `${t} por ano de notificação`;
   $("#t-mes").textContent = `${t} por mês de início dos sintomas`;
 
+  // com um ano só no período não há o que filtrar
+  const filtraAno = estado.f.ini !== estado.f.fim;
+  const dicaAno = filtraAno ? dicaFiltro("este ano") : "";
   const desenhar = () => {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
@@ -40,9 +44,10 @@ export async function montar(raiz, pedido) {
     plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 4 }, text: d.ano.map((r) => fmt(r.casos)), textposition: "outside",
-      textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: "%{x}: %{y:,.0f}<extra></extra>",
+      textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: `%{x}: %{y:,.0f}${dicaAno}<extra></extra>`,
     }], layoutBase({ bargap: 0.28, xaxis: { ...layoutBase().xaxis, type: "category", showgrid: false }, margin: { l: 44, r: 8, t: 22, b: 30 } }),
-    { categoria: "Ano" });
+    // o eixo é de texto ("2023"): o filtro guarda o ano como número
+    { categoria: "Ano", filtrar: filtraAno ? (c, focar) => filtrarPeloGrafico({ ini: +c, fim: +c }, `ano ${c}`, focar) : null });
     if (d.mes) plot($("#g-mes"), [{
       x: d.mes.map((r) => r.mes), y: d.mes.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 2 }, hovertemplate: "%{x|%m/%Y}: %{y:,.0f}<extra></extra>",
@@ -71,21 +76,26 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   // com faixa, o destaque é o último ano do período, mesmo sem casos nele
   const ult = canal ? canal.ano : anos.at(-1), pen = anos.filter((a) => a !== ult).at(-1);
   const corDe = (a) => a === ult ? "--serie-1" : a === pen ? "--serie-2" : "--serie-ctx";
+  const ini = estado.f.semini ?? 1, fim = estado.f.semfim ?? 53;
+  // uma semana só: linha sem segundo ponto não aparece; vira ponto, e a faixa vira uma barra de q1 a q3
+  const uma = ini === fim, modo = uma ? "lines+markers" : "lines";
   const faixa = canal ? [
     { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.q1), type: "scatter", mode: "lines",
       line: { width: 0 }, hoverinfo: "skip", showlegend: false },
     { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.q3), type: "scatter", mode: "lines",
       line: { width: 0 }, fill: "tonexty", fillcolor: css("--faixa"), name: "Faixa histórica",
+      ...(uma ? { mode: "markers", marker: { size: 0.1 }, error_y: { type: "data", symmetric: false, array: [0],
+        arrayminus: canal.semanas.map((r) => r.q3 - r.q1), color: css("--faixa"), thickness: 18, width: 0 } } : {}),
       customdata: canal.semanas.map((r) => `${fmt(r.q1, 1)} a ${fmt(r.q3, 1)}`), hovertemplate: "Faixa histórica: de %{customdata}<extra></extra>" },
-    { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.mediana), type: "scatter", mode: "lines",
-      line: { color: css("--faixa-linha"), width: 1.4, dash: "dash" }, hoverinfo: "skip", name: "Mediana" },
+    { x: canal.semanas.map((r) => r.sem_epi), y: canal.semanas.map((r) => r.mediana), type: "scatter", mode: modo,
+      line: { color: css("--faixa-linha"), width: 1.4, dash: "dash" }, marker: { size: uma ? 8 : 6 }, hoverinfo: "skip", name: "Mediana" },
   ] : [];
   const todos = !canal || estado.anosAnteriores;
   const visiveis = anos.filter((a) => todos || a === canal.ano);
   const traces = visiveis.map((a) => {
     const pts = semana.filter((r) => r.ano_epi === a);
-    return { x: pts.map((r) => r.sem_epi), y: pts.map((r) => r.casos), name: String(a), type: "scatter", mode: "lines",
-             line: { color: css(corDe(a)), width: a === ult ? 2.6 : a === pen ? 2 : 1.3 },
+    return { x: pts.map((r) => r.sem_epi), y: pts.map((r) => r.casos), name: String(a), type: "scatter", mode: modo,
+             line: { color: css(corDe(a)), width: a === ult ? 2.6 : a === pen ? 2 : 1.3 }, marker: { size: uma ? 10 : 6 },
              hovertemplate: `${a}: %{y:,.0f}<extra></extra>` };
   });
   const fx = canal ? `<span><span class="q faixa"></span>Faixa histórica (anos usados: ${canal.anos.join(", ")}${canal.excluidos.length ? `; fora por terem muito mais casos: ${canal.excluidos.join(", ")}` : ""})</span><span><i style="border-color:var(--faixa-linha);border-top-style:dashed"></i>Mediana</span>` : "";
@@ -105,8 +115,8 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   if (!canal) sub.insertAdjacentHTML("beforeend", ` <span class="aviso-faixa">${faltaFaixa}</span>`);
   plot($("#g-semana"), [...faixa, ...traces], layoutBase({
     hovermode: "x unified",
-    xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [0.5, 53.5], dtick: 4, tick0: 4, showgrid: false },
+    xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [ini - 0.5, fim + 0.5], dtick: fim - ini < 12 ? 1 : 4, tick0: 4, showgrid: false },
     yaxis: { ...layoutBase().yaxis, title: { text: titulo, font: { size: 13 } } },
     margin: { l: 58, r: 12, t: 10, b: 46 },
-  }), { categoria: "Semana epidemiológica", limites: encerradas }); // a consulta só traz semanas com casos
+  }), { categoria: "Semana epidemiológica", limites: encerradas, inicio: ini }); // a consulta só traz semanas com casos
 }

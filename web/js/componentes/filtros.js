@@ -1,7 +1,7 @@
 /* Barra de filtros do topo das telas de análise. */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, mudarFiltro, SEXOS } from "../nucleo/filtros.js";
+import { agravoAtual, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 import { suspenso } from "./suspenso.js";
@@ -14,7 +14,7 @@ export function htmlFiltros() {
   const variasUf = new Set(muns.map((x) => x.uf)).size > 1;
   const opcMun = `<option value="">Todos</option>` + muns.map((x) =>
     `<option value="${x.cod6}" ${x.cod6 === f.mun ? "selected" : ""}>${esc(x.municipio)}${variasUf || f.mun === x.cod6 ? ` (${x.uf})` : ""}</option>`).join("");
-  const extras = [f.sexo, f.faixa, f.ufs].filter((l) => l.length).length; // grupos com escolha, não opções
+  const extras = [f.sexo, f.faixa, f.ufs].filter((l) => l.length).length + (f.semini ? 1 : 0); // grupos com escolha, não opções
   const selo = extras ? ` <span class="badge"><span aria-hidden="true">${extras}</span><span class="so-leitor">${extras} filtro${extras > 1 ? "s" : ""} a mais</span></span>` : "";
   const aberto = !!estado.filtrosAberto;
   return `
@@ -24,7 +24,7 @@ export function htmlFiltros() {
     <div class="campo campo-agravo"><label for="f-agravo">Agravo</label><select id="f-agravo" class="select" title="${esc(ag.nome)}">${opcAg}</select></div>
     <div class="campo campo-periodo"><span class="rotulo">Período</span>
       <div class="suspenso" id="periodo">
-        <button class="select" id="periodo-btn" aria-haspopup="true">${f.ini === f.fim ? f.ini : `${f.ini} – ${f.fim}`}</button>
+        <button class="select" id="periodo-btn" aria-haspopup="true" title="${periodoTexto()}">${f.ini === f.fim ? f.ini : `${f.ini} – ${f.fim}`}${semanasTexto()}</button>
         <div class="suspenso-menu esq painel-periodo">
           <div class="linha">
             <div class="campo"><label for="f-ini">De</label><select id="f-ini" class="select">${ag.anos.map((a) => `<option ${a === f.ini ? "selected" : ""}>${a}</option>`).join("")}</select></div>
@@ -54,12 +54,26 @@ export function htmlFiltros() {
           `<button class="chip" data-sexo="${s}" aria-pressed="${f.sexo.includes(s)}">${r}</button>`).join("")}</div></div>
         <div class="grupo"><span class="rotulo">Faixa etária (anos)</span><div class="chips">${m.faixas.map((s) =>
           `<button class="chip" data-faixa="${s}" aria-pressed="${f.faixa.includes(s)}">${s}</button>`).join("")}</div></div>
+        ${m.publico ? "" : htmlSemanas(f)}
         <button class="btn-link" id="limpar-extras">Limpar estes filtros</button>
       </div>
     </div>
     ${htmlContagem(ag, f)}
     </div>
   </section>`;
+}
+
+/** Intervalo de semanas epidemiológicas (ex.: 1 a 20), para comparar "até a semana X". */
+function htmlSemanas(f) {
+  const opcoes = (atual) => Array.from({ length: 53 }, (_, i) => i + 1)
+    .map((s) => `<option ${s === atual ? "selected" : ""}>${s}</option>`).join("");
+  return `<div class="grupo semanas" role="group" aria-labelledby="semanas-rotulo">
+    <span class="rotulo" id="semanas-rotulo" title="Semana epidemiológica do início dos sintomas, de domingo a sábado">Semanas epidemiológicas</span>
+    <div class="linha">
+      <div class="campo"><label for="f-semini">Da semana</label><select id="f-semini" class="select">${opcoes(f.semini ?? 1)}</select></div>
+      <div class="campo"><label for="f-semfim">Até a semana</label><select id="f-semfim" class="select">${opcoes(f.semfim ?? 53)}</select></div>
+    </div>
+  </div>`;
 }
 
 /** Botões Confirmados / Prováveis / Notificações. */
@@ -83,13 +97,18 @@ export function ligarFiltros(raiz) {
     const anos = agravoAtual().anos, n = +b.dataset.anos;
     mudarFiltro({ ini: n ? anos[Math.max(0, anos.length - n)] : anos[0], fim: anos[anos.length - 1] });
   });
+  const semini = $("#f-semini", raiz); // não existe no site publicado
+  if (semini) {
+    semini.onchange = (e) => mudarFiltro({ semini: +e.target.value });
+    $("#f-semfim", raiz).onchange = (e) => mudarFiltro({ semfim: +e.target.value });
+  }
   $$("[data-contagem]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ contagem: b.dataset.contagem }));
   const alternar = (lista, v) => lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v];
   $$("[data-sexo]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ sexo: alternar(f.sexo, b.dataset.sexo) }));
   $$("[data-faixa]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ faixa: alternar(f.faixa, b.dataset.faixa) }));
   $$("[data-uf]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ ufs: alternar(f.ufs, b.dataset.uf), mun: "" }));
   const limpar = $("#limpar-extras", raiz);
-  if (limpar) limpar.onclick = () => mudarFiltro({ sexo: [], faixa: [], ufs: [] });
+  if (limpar) limpar.onclick = () => mudarFiltro({ sexo: [], faixa: [], ufs: [], semini: null, semfim: null });
   const resumo = $(".filtros-resumo", raiz);
   resumo.onclick = () => {
     estado.filtrosAberto = !estado.filtrosAberto;
