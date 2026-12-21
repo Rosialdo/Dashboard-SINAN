@@ -4,7 +4,9 @@ Reaproveita o servidor e o navegador de test_primeira_tela.py (sem Chrome, pula;
 A amostra tem SP: a lista de municípios do mapa passa de 600 nomes.
 """
 
-from test_primeira_tela import NOTEBOOK, abrir, endereco, navegador  # noqa: F401 (fixtures)
+from urllib.parse import parse_qs, urlparse
+
+from test_primeira_tela import NOTEBOOK, abrir, endereco, escolher, navegador  # noqa: F401 (fixtures)
 
 DICA_ABERTA = 'getComputedStyle(document.querySelector("#tooltip")).display === "block"'
 
@@ -219,6 +221,24 @@ def test_filtrar_municipio_pelo_mapa_mostra_aviso(abrir):  # noqa: F811
     pg.click("#desfazer-clique")
     pg.wait_for_selector(".filtro-clique", state="detached")
     assert "mun=" not in pg.evaluate("location.hash")
+
+
+def test_filtrar_municipio_pelo_mapa_com_regional_escolhida(abrir):  # noqa: F811
+    # o município entra no lugar da regional (nunca os dois); o Desfazer volta à regional
+    pg = abrir("mapa", NOTEBOOK)
+    regional = pg.locator('#f-mun optgroup[label="Regionais de saúde"] option').first.get_attribute("value")
+    escolher(pg, regional)
+    pg.wait_for_selector("#sel-mun option:nth-child(2)", state="attached")
+    cod = pg.eval_on_selector("#sel-mun", "el => el.options[1].value")
+    pg.select_option("#sel-mun", cod)
+    with pg.expect_request(lambda r: "/api/mapa?" in r.url) as pedido:
+        pg.click("#ver-perfil")
+    assert parse_qs(urlparse(pedido.value.url).query)["mun"] == [cod]
+    pg.wait_for_selector("#desfazer-clique")
+    assert f"mun={cod}" in pg.evaluate("location.hash") and "reg=" not in pg.evaluate("location.hash")
+    pg.click("#desfazer-clique")
+    pg.wait_for_selector(".filtro-clique", state="detached")
+    assert f"reg={regional[2:]}" in pg.evaluate("location.hash") and "mun=" not in pg.evaluate("location.hash")
 
 
 def test_clique_sem_mudanca_nao_cria_aviso(abrir):  # noqa: F811
