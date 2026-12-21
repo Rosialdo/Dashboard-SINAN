@@ -664,9 +664,9 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Esforço:** M — o `Filtro` ganha dois campos e todas as consultas passam a respeitá-los.
 - **Dependências técnicas:** nenhuma.
 - **Arquivos afetados:** `sinan/consultas.py`, `sinan/api/filtros.py`, `web/js/componentes/filtros.js`, `web/js/nucleo/filtros.js`, `tests/test_consultas.py`
-- **Modo de uso:** Os dois
+- **Modo de uso:** Local. No publicado, as semanas ficam desligadas (a API ignora `semini`/`semfim` e a tela não mostra o campo) até o grupo decidir outra coisa. Motivo: com uma semana só, a tabela do mapa daria a contagem semanal por município, que a regra D7 esconde, e com município escolhido os indicadores dariam a contagem semanal ou mensal que já é ocultada. **Um intervalo mínimo não protege:** subtrair "semanas 1 a 19" de "semanas 1 a 20" revela a semana 20 de cada município. Uma saída segura seria aceitar as semanas no publicado só onde não há divisão por município (indicadores e curvas da UF inteira), ignorando-as no mapa e no recorte por município.
 - **Muda regra epidemiológica?** Não
-- **Branch:** `feature/filtro-semanas`, criada a partir da `develop`
+- **Branch:** `feature/filtro-semanas`, criada a partir da `develop` (feita em `feature/issue-41-filtro-semanas`, ISSUE #41)
 
 #### N21 — Clicar no gráfico para filtrar
 - **Descrição:** clicar numa barra (faixa etária, raça, ano) ou num município aplica esse filtro em todo o painel, com um aviso de filtro ativo.

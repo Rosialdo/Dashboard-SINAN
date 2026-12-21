@@ -106,6 +106,8 @@ class Filtro:
     contagem: str = "confirmados"  # "confirmados", "provaveis" (exceto descartados) ou "todas"
     sexo: tuple[str, ...] = ()
     faixas: tuple[str, ...] = ()
+    sem_ini: int | None = None  # semanas epidemiológicas (os dois juntos ou nenhum)
+    sem_fim: int | None = None
 
     @property
     def col_uf(self) -> str:
@@ -117,6 +119,11 @@ class Filtro:
 
     def where(self) -> tuple[str, list]:
         cond, params = ["ano BETWEEN ? AND ?"], [self.ano_ini, self.ano_fim]
+        if self.sem_ini is not None:
+            # a semana precisa ser do ano da ficha: assim a semana 1 do ano seguinte (notificada em dezembro) e a
+            # semana 52 do anterior (notificada em janeiro) ficam fora, e cada ano conta igual sozinho ou num período
+            cond.append("sem_epi BETWEEN ? AND ? AND ano_epi = ano")
+            params += [self.sem_ini, self.sem_fim]
         if self.ufs:
             cond.append(f"{self.col_uf} IN ({','.join('?' * len(self.ufs))})")
             params += list(self.ufs)

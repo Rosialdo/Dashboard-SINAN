@@ -28,6 +28,12 @@ export function normalizarFiltros() {
   if (ag.todos_casos) f.contagem = "todas";
   else if (f.contagem === "provaveis" && !ag.provaveis) f.contagem = "confirmados";
   else if (f.contagem === "todas" && !ag.todos_casos && !f._todasEscolhida) f.contagem = "confirmados";
+  // semanas epidemiológicas: as duas ou nenhuma, em ordem; 1 a 53 é o ano inteiro. No site publicado não valem.
+  const sem = (v) => (Number.isInteger(v) && v >= 1 && v <= 53 ? v : null);
+  if (!m.publico && (sem(f.semini) || sem(f.semfim))) {
+    [f.semini, f.semfim] = [sem(f.semini) ?? 1, sem(f.semfim) ?? 53].sort((a, b) => a - b);
+  }
+  if (m.publico || !sem(f.semini) || (f.semini === 1 && f.semfim === 53)) f.semini = f.semfim = null;
   guardar.gravar("filtros", f);
 }
 
@@ -35,7 +41,8 @@ export function normalizarFiltros() {
 export function query(extra = {}) {
   const f = estado.f;
   const p = new URLSearchParams({ agravo: f.agravo, ini: f.ini, fim: f.fim, local: f.local, contagem: f.contagem,
-                                  mun: f.mun, sexo: f.sexo.join(","), faixa: f.faixa.join(","), ufs: f.ufs.join(","), ...extra });
+                                  mun: f.mun, sexo: f.sexo.join(","), faixa: f.faixa.join(","), ufs: f.ufs.join(","),
+                                  ...(f.semini ? { semini: f.semini, semfim: f.semfim } : {}), ...extra });
   return p.toString();
 }
 
@@ -63,7 +70,14 @@ export function areaNome() {
 
 export function periodoTexto() {
   const f = estado.f;
-  return f.ini === f.fim ? `${f.ini}` : `${f.ini} a ${f.fim}`;
+  return (f.ini === f.fim ? `${f.ini}` : `${f.ini} a ${f.fim}`) + semanasTexto();
+}
+
+/** ", semanas 1 a 20" com o filtro de semanas epidemiológicas; "" no ano inteiro. */
+export function semanasTexto() {
+  const f = estado.f;
+  if (!f.semini) return "";
+  return f.semini === f.semfim ? `, semana ${f.semini}` : `, semanas ${f.semini} a ${f.semfim}`;
 }
 
 /** O que está sendo contado: "casos confirmados", "casos prováveis", "notificações". */
