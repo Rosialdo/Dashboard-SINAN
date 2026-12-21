@@ -80,3 +80,17 @@ def test_arredondamento_simetrico(js, pct, texto):
 def test_dica_fala_das_semanas_de_notificacao(js):
     assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20})').startswith(
         "Fichas notificadas nas semanas epidemiológicas 1 a 20 de 2024 e de 2023")
+
+
+def test_dica_com_intervalo_de_semanas(js):
+    # o intervalo filtra a semana do início dos sintomas; o corte do ano em curso é pela notificação
+    assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 15, semana_ini: 10, intervalo: true, '
+              'semana_corte: 20})').startswith(
+        "Fichas das semanas epidemiológicas 10 a 15 (pelo início dos sintomas), notificadas até a semana 20 "
+        "de 2024 e de 2023")
+    # ano encerrado: todas as fichas do ano dessas semanas
+    assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 20, semana_ini: 1, intervalo: true, '
+              'semana_corte: 53})').startswith(
+        "Fichas das semanas epidemiológicas 1 a 20 (pelo início dos sintomas) de 2024 e de 2023")
+    assert js('dicaVariacao({ano: 2024, ano_anterior: 2023, semana: 52, semana_ini: 52, intervalo: true, '
+              'semana_corte: 53})').startswith("Fichas da semana epidemiológica 52 (pelo início dos sintomas) de 2024")

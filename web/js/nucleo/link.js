@@ -4,7 +4,7 @@ Sem import: o teste roda este arquivo sozinho no node. Quem confere agravo, anos
 e UFs contra os dados é normalizarFiltros (nucleo/filtros.js).
 */
 
-const CHAVES = ["agravo", "ini", "fim", "local", "contagem", "mun", "sexo", "faixa", "ufs", "reg"];
+const CHAVES = ["agravo", "ini", "fim", "local", "contagem", "mun", "sexo", "faixa", "ufs", "semini", "semfim", "reg"];
 const LISTAS = ["sexo", "faixa", "ufs", "mun"];
 const SEXOS = ["Feminino", "Masculino", "Ignorado"];
 const CONTAGENS = ["confirmados", "provaveis", "todas"];
@@ -22,9 +22,11 @@ export function lerLink(hash) {
   const p = new URLSearchParams(hash.slice(i + 1));
   const lista = (k) => (p.get(k) || "").split(",").filter(Boolean);
   const ano = (k) => (/^\d{4}$/.test(p.get(k)) ? Number(p.get(k)) : null);
+  const semana = (k) => (/^\d{1,2}$/.test(p.get(k)) && +p.get(k) >= 1 && +p.get(k) <= 53 ? Number(p.get(k)) : null);
   const f = { agravo: "", ini: ano("ini"), fim: ano("fim"), local: "res", contagem: "confirmados", mun: listaMun(p.get("mun")),
               sexo: lista("sexo").filter((s) => SEXOS.includes(s)), faixa: lista("faixa"), ufs: lista("ufs"),
-              reg: /^\d{5}$/.test(p.get("reg")) ? p.get("reg") : "", _todasEscolhida: false };
+              semini: semana("semini"), semfim: semana("semfim"), reg: /^\d{5}$/.test(p.get("reg")) ? p.get("reg") : "",
+              _todasEscolhida: false };
   if (/^[A-Z0-9]{2,8}$/.test(p.get("agravo"))) f.agravo = p.get("agravo");
   if (["res", "not"].includes(p.get("local"))) f.local = p.get("local");
   if (CONTAGENS.includes(p.get("contagem"))) f.contagem = p.get("contagem");

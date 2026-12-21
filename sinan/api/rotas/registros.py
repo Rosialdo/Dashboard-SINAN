@@ -45,13 +45,15 @@ def api_exportar(request: Request, ctx: Filtros,
     if request.app.state.publico and formato != "municipios":
         return erro(SO_LOCAL, 403)  # fichas individuais não saem do servidor publicado
     f, area = ctx.filtro, ctx.area
-    nome = f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}"
+    nome = f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}" + (f"_sem{f.sem_ini}-{f.sem_fim}" if f.sem_ini else "")
 
     if formato == "municipios":
         colunas = ["municipio", "uf", "regional", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
         t = servicos.tabela_municipios(f, area)[colunas]
-        t.columns = ["Município", "UF", "Regional de saúde", "Casos", "Incidência por 100 mil hab./ano",
-                     "Incidência suavizada por 100 mil hab./ano", "Óbitos", "População média"]
+        unid = _unidade_incidencia(f)
+        do_grupo = servicos.texto_grupo(f) if servicos.incidencia_disponivel(f) else ""
+        t.columns = ["Município", "UF", "Regional de saúde", "Casos", f"Incidência {unid}",
+                     f"Incidência suavizada {unid}", "Óbitos", f"População média{do_grupo}"]
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)
@@ -71,3 +73,15 @@ def api_exportar(request: Request, ctx: Filtros,
 
     sufixo = "_completo" if completo else ""
     return anexo(_csv(df), f"{nome}{sufixo}.csv", CSV)
+
+
+def _unidade_incidencia(f) -> str:
+    """Mesmo texto da tela (web/js/nucleo/incidencia.js): com semanas, a incidência é a acumulada no
+    intervalo, não uma taxa anual; com vários anos, a média por ano dessas semanas."""
+    if not f.sem_ini:
+        return "por 100 mil hab./ano"
+    uma = f.sem_ini == f.sem_fim
+    sem = f"semana {f.sem_ini}" if uma else f"semanas {f.sem_ini} a {f.sem_fim}"
+    if f.ano_fim > f.ano_ini:
+        return f"por 100 mil hab., média por ano {'da' if uma else 'das'} {sem}"
+    return f"por 100 mil hab., {sem}"

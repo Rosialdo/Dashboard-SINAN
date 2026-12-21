@@ -26,7 +26,7 @@ export const guardar = {
 export const estado = {
   meta: null,             // resposta de /api/meta (agravos, anos, UFs, municípios)
   f: Object.assign({ agravo: "", ini: null, fim: null, mun: [], local: "res", contagem: "confirmados",
-                     sexo: [], faixa: [], ufs: [], reg: "" }, guardar.ler("filtros", {})),
+                     sexo: [], faixa: [], ufs: [], semini: null, semfim: null, reg: "" }, guardar.ler("filtros", {})),
   dispensados: new Set(), // avisos que o usuário fechou
   pedido: 0,              // aumenta a cada troca de tela: respostas antigas são ignoradas
   varId: null,            // variável aberta na tela "Outras variáveis"
@@ -35,6 +35,7 @@ export const estado = {
   filtrosAberto: false,   // celular: filtros recolhidos ou abertos (sobrevive ao redesenho da tela)
   anosAnteriores: false,  // curva semanal: mostrar também os anos anteriores do período
   medida: "incidencia",   // cor do mapa: incidência ou casos
+  cliqueFiltro: null,     // filtro aplicado por clique num gráfico: {texto, antes, depois}, para o "Desfazer"
 };
 
 // ---------------------------------------------------------------- ganchos

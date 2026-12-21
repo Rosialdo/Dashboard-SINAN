@@ -49,6 +49,7 @@ def api_meta(request: Request):
         "municipios": registros(mun.drop(columns="regional")),  # o nome vem uma vez só, em "regionais"
         "regionais": registros(regionais),
         "faixas": FAIXAS,
+        "anos_populacao_sexo_idade": list(cq.anos_populacao_sexo_idade()),  # fora deles, sem incidência por sexo/faixa
         "amazonia_legal": sorted(config.AMAZONIA_LEGAL),
         "atualizado_em": atualizado,
         "publico": request.app.state.publico,

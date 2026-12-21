@@ -12,17 +12,19 @@ abrir a impressão, para os gráficos medirem a largura real da folha: as duas l
 html.imprimindo .sidebar, html.imprimindo .sidebar-fundo, html.imprimindo .menu-abrir,
 html.imprimindo .cabecalho-acoes, html.imprimindo .filtros, html.imprimindo .tooltip,
 html.imprimindo .suspenso-menu, html.imprimindo [data-imagem], html.imprimindo label:has(#anos-ant),
-html.imprimindo .btn, html.imprimindo .zoom, html.imprimindo .busca, html.imprimindo .alerta .fechar, html.imprimindo #link-infodengue, html.imprimindo .tabela-grafico > summary, html.imprimindo .pular,
+html.imprimindo .btn, html.imprimindo .zoom, html.imprimindo .busca, html.imprimindo .alerta .fechar, html.imprimindo #desfazer-clique, html.imprimindo #link-infodengue, html.imprimindo .tabela-grafico > summary, html.imprimindo .pular,
 html.imprimindo .escolha-mun { display: none !important; }
 html.imprimindo .layout { display: block; }
+html.imprimindo .botao-filtro { color: inherit; text-decoration: none; } /* nome da linha da tabela do gráfico sai como texto */
 html.imprimindo .conteudo { width: 186mm; padding: 0; } /* A4 menos as margens de 12 mm */
 html.imprimindo .grade { grid-template-columns: 1fr !important; }
 
 @media print {
   .sidebar, .sidebar-fundo, .menu-abrir, .cabecalho-acoes, .filtros, .tooltip,
   .suspenso-menu, [data-imagem], label:has(#anos-ant),
-  .btn, .zoom, .busca, .alerta .fechar, #link-infodengue, .escolha-mun, .tabela-grafico > summary, .pular { display: none !important; }
+  .btn, .zoom, .busca, .alerta .fechar, #desfazer-clique, #link-infodengue, .escolha-mun, .tabela-grafico > summary, .pular { display: none !important; }
   .layout { display: block; }
+  .botao-filtro { color: inherit; text-decoration: none; }
   .conteudo { padding: 0; }
   .grade { grid-template-columns: 1fr !important; }
 

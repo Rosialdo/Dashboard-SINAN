@@ -9,4 +9,5 @@
 .alerta.info svg { color: var(--info-text); }
 .alerta.erro { background: var(--erro-bg); border-color: transparent; color: var(--erro-text); }
 .alerta .fechar { margin-left: auto; border: 0; background: none; color: var(--text-2); padding: 2px; display: flex; }
+.filtro-clique .btn-link { margin-left: auto; }
 .alerta .fechar svg { color: var(--text-2); width: 18px; height: 18px; }

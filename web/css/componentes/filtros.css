@@ -23,6 +23,7 @@ select.select option { background: var(--card); color: var(--text); }
 .painel-periodo { padding: 14px; min-width: 300px; }
 .painel-periodo .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .atalhos { display: flex; flex-wrap: wrap; gap: 6px; }
+.painel-filtros .semanas .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 .painel-filtros { padding: 16px; width: 360px; }
 .painel-filtros .grupo { margin-bottom: 14px; }
 .painel-filtros .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

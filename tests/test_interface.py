@@ -161,8 +161,9 @@ def test_mapa_tem_incidencia_suavizada():
     assert "Number.isFinite" in mapa.split("function desenharMapa")[1]  # escala só com números
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "Incidência suavizada" in sobre
-    assert ("A incidência não aparece com filtro de sexo ou faixa etária, "
-            "nem na contagem pelo município de notificação, porque a população não corresponde aos casos.") in sobre
+    assert ("A incidência também não aparece na contagem pelo município de notificação, "
+            "porque a população não corresponde aos casos.") in sobre
+    assert "divide pela população do mesmo sexo e faixa etária" in sobre  # N26
 
 
 def test_painel_lateral_mostra_incidencia_suavizada():
@@ -595,3 +596,44 @@ def test_aria_label_so_com_papel():
     assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
     filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
     assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros
+
+
+def test_obitos_em_investigacao_no_quadro_e_no_sobre():
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert "obitos_investigacao" in kpis and "em investigação" in kpis
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "<dt>Óbito em investigação</dt>" in sobre
+
+
+def test_anos_da_populacao_por_sexo_vem_do_servidor():
+    # fixos no JS, ficariam errados quando o arquivo de população for atualizado
+    for arq in ("js/componentes/kpis.js", "js/paginas/sobre.js"):
+        texto = (WEB / arq).read_text(encoding="utf-8")
+        assert "2015" not in texto and "anos_populacao_sexo_idade" in texto, arq
+
+
+def test_clique_filtra_so_categorias_que_sao_filtros():
+    # N21: só faixa etária (pirâmide), ano e município filtram; raça/cor não é filtro do painel
+    perfil = (WEB / "js/paginas/perfil.js").read_text(encoding="utf-8")
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    barras = (WEB / "js/componentes/barras.js").read_text(encoding="utf-8")
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert "filtrar:" in perfil and "faixa: [" in perfil
+    assert "filtrar:" in visao and "ini: +" in visao
+    assert "filtrarPeloGrafico({ mun: [cod], reg: \"\" }" in mapa
+    assert "button" not in barras  # quadros do perfil (raça/cor, evolução...) não filtram
+    assert graf.count('"plotly_click"') == 1 and "el._clique" in graf  # um ouvinte só, mesmo ao redesenhar pelo tema
+
+
+def test_quadro_diz_a_base_dos_obitos_em_investigacao():
+    # o quadro conta as não descartadas (prováveis); o gráfico Evolução segue a contagem escolhida
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert "em investigação entre os prováveis`" in kpis
+
+
+def test_sobre_avisa_que_a_populacao_por_sexo_difere_bastante_ate_2021():
+    # até 2021 centenas de municípios diferem mais de 20% da população do IBGE; de 2022 em diante, quase nada
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "difere um pouco" not in sobre
+    assert "Até 2021" in sobre and "mais de 20%" in sobre

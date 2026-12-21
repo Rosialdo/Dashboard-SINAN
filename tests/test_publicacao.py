@@ -384,3 +384,39 @@ def test_publico_regional_esconde_o_que_e_sensivel(cliente_publico, municipios_d
     assert len(linhas) > 1 and all("obitos" not in r for r in linhas)
     csv = cliente_publico.get(f"/api/exportar?{q}&formato=municipios").content.decode("utf-8-sig")
     assert "Óbitos" not in csv.splitlines()[0]
+
+
+# ---------------------------------------------------------------- óbitos em investigação (N26)
+@pytest.fixture
+def publico_dengue(dados_dengue, monkeypatch):
+    monkeypatch.setenv("SINAN_MODO", "publico")
+    monkeypatch.setenv("SINAN_HOSTS", DOMINIO)
+    with TestClient(criar_app(), base_url=f"https://{DOMINIO}") as c:
+        yield c
+
+
+def test_publico_municipio_sem_obitos_em_investigacao(publico_dengue):
+    for rota in ("visao", "mapa", "perfil"):
+        ind = publico_dengue.get(f"/api/{rota}?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+        assert ind["obitos_investigacao"] is None, rota
+        assert ind["notificacoes"] == 7
+    csv = publico_dengue.get("/api/exportar?agravo=DENG&ini=2024&fim=2024&formato=municipios&mun=140010").content
+    assert "investiga" not in csv.decode("utf-8-sig").lower()
+
+
+def test_publico_estado_mostra_obitos_em_investigacao(publico_dengue):
+    ind = publico_dengue.get("/api/visao?agravo=DENG&ini=2024&fim=2024").json()["indicadores"]
+    assert ind["obitos_investigacao"] == 3
+
+
+def test_local_municipio_mostra_obitos_em_investigacao(dados_dengue):
+    from starlette.testclient import TestClient as Cliente
+
+    from sinan.api import app
+    with Cliente(app, base_url="http://localhost:8501") as c:
+        ind = c.get("/api/visao?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+    assert ind["obitos_investigacao"] == 3
+
+
+def test_agravo_sem_a_categoria_nao_mostra_zero(cliente):
+    assert cliente.get("/api/visao?agravo=ACBI&contagem=todas").json()["indicadores"]["obitos_investigacao"] is None

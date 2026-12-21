@@ -6,15 +6,16 @@
     valor que falta vira null, para a tela mostrar "sem dado" e não zero.
     ``limites`` ({nome da série: última categoria completa}) é para contagens que só vêm quando há casos, como as
     semanas: as categorias vão de 1 até o maior limite, e o que falta numa série vale 0 até o limite dela e null depois.
-    Série sem limite (faixa histórica, ano sem os arquivos baixados) continua com null onde falta. */
-export function dadosDaTabela(traces, { limites = null } = {}) {
+    Série sem limite (faixa histórica, ano sem os arquivos baixados) continua com null onde falta.
+    ``inicio`` é a primeira categoria com limites (filtro de semanas: antes dela é fora do recorte, não zero). */
+export function dadosDaTabela(traces, { limites = null, inicio = 1 } = {}) {
   const comNome = traces.filter((t) => t.name);
   const eixos = comNome.map((t) => t.orientation === "h" ? { cat: t.y, val: t.x } : { cat: t.x, val: t.y });
   let categorias = [...new Set(eixos.flatMap((e) => e.cat || []))];
   if (categorias.length && categorias.every((c) => typeof c === "number")) {
     categorias.sort((a, b) => a - b);
     if (limites) {
-      const ini = Math.min(1, categorias[0]), fim = Math.max(categorias.at(-1), ...Object.values(limites));
+      const ini = Math.min(inicio, categorias[0]), fim = Math.max(categorias.at(-1), ...Object.values(limites));
       categorias = Array.from({ length: fim - ini + 1 }, (_, i) => ini + i);
     }
   }

@@ -19,7 +19,8 @@ FONTE = RAIZ / "web/js/nucleo/link.js"
 pytestmark = pytest.mark.skipif(not shutil.which("node") and not os.environ.get("CI"), reason="node não instalado")
 
 VAZIOS = {"agravo": "", "ini": None, "fim": None, "local": "res", "contagem": "confirmados",
-          "mun": [], "sexo": [], "faixa": [], "ufs": [], "reg": "", "_todasEscolhida": False}
+          "mun": [], "sexo": [], "faixa": [], "ufs": [], "semini": None, "semfim": None, "reg": "",
+          "_todasEscolhida": False}
 
 
 @pytest.fixture(scope="module")
@@ -46,7 +47,8 @@ def test_modulo_nao_importa_nada():
 def test_ida_e_volta(js):
     # "<1" e "80+" são faixas reais (sinan/processar.py FAIXAS) com caracteres que dão problema na URL
     f = {"agravo": "DENG", "ini": 2023, "fim": 2024, "local": "not", "contagem": "provaveis",
-         "mun": ["140010", "140005"], "sexo": ["Feminino"], "faixa": ["<1", "80+"], "ufs": ["RR", "AM"], "reg": "14001"}
+         "mun": ["140010", "140005"], "sexo": ["Feminino"], "faixa": ["<1", "80+"], "ufs": ["RR", "AM"],
+         "semini": 1, "semfim": 20, "reg": "14001"}
     link = js(f"montarLink('mapa', {json.dumps(f)})")
     assert "ufs=RR,AM" in link and "mun=140010,140005" in link and "reg=14001" in link
     assert js(f"lerLink({json.dumps(link)})") == {"pagina": "mapa", "filtros": {**f, "_todasEscolhida": False}}
@@ -106,3 +108,9 @@ def test_lista_de_municipios(js):
 
 def test_municipio_repetido_conta_uma_vez(js):
     assert js("lerLink('#/mapa?mun=140010,140010')")["filtros"]["mun"] == ["140010"]
+
+
+def test_semanas_fora_de_1_a_53_sao_ignoradas(js):
+    assert js("lerLink('#/mapa?semini=0&semfim=54')")["filtros"] == VAZIOS
+    assert js("lerLink('#/mapa?semini=abc&semfim=1.5')")["filtros"] == VAZIOS
+    assert js("lerLink('#/mapa?semini=53&semfim=1')")["filtros"] == {**VAZIOS, "semini": 53, "semfim": 1}
