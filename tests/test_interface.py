@@ -268,7 +268,7 @@ def test_esperado_ate_com_uma_casa_e_motivos_do_alerta():
 
 def test_tabela_comeca_pelo_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
-    assert 'col: sem ? "alerta" : "casos"' in t
+    assert 'estado.porRegional ? estado.medida : sem ? "alerta" : "casos"' in t  # por município, com alerta, começa por ele
     assert "casos_semana" not in t.split(".sort(")[1].split("});")[0]  # D7: a ordem não revela a contagem da semana
 
 
@@ -621,7 +621,7 @@ def test_clique_filtra_so_categorias_que_sao_filtros():
     mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert "filtrar:" in perfil and "faixa: [" in perfil
     assert "filtrar:" in visao and "ini: +" in visao
-    assert "filtrarPeloGrafico({ mun: cod }" in mapa
+    assert "filtrarPeloGrafico({ mun: [cod], reg: \"\" }" in mapa
     assert "button" not in barras  # quadros do perfil (raça/cor, evolução...) não filtram
     assert graf.count('"plotly_click"') == 1 and "el._clique" in graf  # um ouvinte só, mesmo ao redesenhar pelo tema
 

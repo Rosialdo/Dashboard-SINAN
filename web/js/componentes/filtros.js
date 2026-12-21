@@ -1,7 +1,7 @@
 /* Barra de filtros do topo das telas de análise. */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
+import { agravoAtual, municipiosDaArea, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 import { suspenso } from "./suspenso.js";
@@ -9,11 +9,8 @@ import { suspenso } from "./suspenso.js";
 export function htmlFiltros() {
   const m = estado.meta, f = estado.f, ag = agravoAtual();
   const opcAg = m.agravos.map((a) => `<option value="${a.codigo}" ${a.codigo === f.agravo ? "selected" : ""}>${esc(a.nome)}</option>`).join("");
-  const ufsArea = f.ufs.length ? f.ufs : m.ufs;
-  const muns = m.municipios.filter((x) => !ufsArea.length || ufsArea.includes(x.uf));
-  const variasUf = new Set(muns.map((x) => x.uf)).size > 1;
-  const opcMun = `<option value="">Todos</option>` + muns.map((x) =>
-    `<option value="${x.cod6}" ${x.cod6 === f.mun ? "selected" : ""}>${esc(x.municipio)}${variasUf || f.mun === x.cod6 ? ` (${x.uf})` : ""}</option>`).join("");
+  const opcMun = opcoesMunicipio();
+  const chips = htmlEscolhidos();
   const extras = [f.sexo, f.faixa, f.ufs].filter((l) => l.length).length + (f.semini ? 1 : 0); // grupos com escolha, não opções
   const selo = extras ? ` <span class="badge"><span aria-hidden="true">${extras}</span><span class="so-leitor">${extras} filtro${extras > 1 ? "s" : ""} a mais</span></span>` : "";
   const aberto = !!estado.filtrosAberto;
@@ -39,7 +36,7 @@ export function htmlFiltros() {
         </div>
       </div>
     </div>
-    <div class="campo campo-mun"><label for="f-mun">Município</label><select id="f-mun" class="select">${opcMun}</select></div>
+    <div class="campo campo-mun"><label for="f-mun">${opcMun.includes("<optgroup") ? "Município ou regional" : "Município"}</label><select id="f-mun" class="select">${opcMun}</select></div>
     <div class="campo campo-local"><label for="f-local">Contar por</label>
       <select id="f-local" class="select" title="Município de residência do paciente ou município onde o caso foi notificado">
         <option value="res" ${f.local === "res" ? "selected" : ""}>Residência</option>
@@ -59,8 +56,44 @@ export function htmlFiltros() {
       </div>
     </div>
     ${htmlContagem(ag, f)}
+    ${chips}
     </div>
   </section>`;
+}
+
+const ordemNome = (a, b) => a.localeCompare(b, "pt-BR", { numeric: true }); // "2ª RS" antes de "10ª RS"
+
+/**
+ * Opções da lista de município: as regionais de saúde da área e os municípios. A regional (uma só) fica
+ * marcada na lista; com município escolhido, a lista só acrescenta outro município, e os escolhidos viram botões.
+ */
+function opcoesMunicipio() {
+  const m = estado.meta, f = estado.f;
+  const ufs = f.ufs.length ? f.ufs : m.ufs;
+  const regs = m.regionais.filter((r) => ufs.includes(r.uf)).sort((a, b) => ordemNome(a.nome, b.nome) || a.codigo.localeCompare(b.codigo));
+  const muns = municipiosDaArea(), variasUf = new Set(muns.map((x) => x.uf)).size > 1;
+  const atual = f.reg ? `r:${f.reg}` : "";
+  const opc = (v, texto) => `<option value="${v}"${v === atual ? " selected" : ""}>${esc(texto)}</option>`;
+  const lista = muns.filter((x) => !f.mun.includes(x.cod6)).map((x) => opc(x.cod6, `${x.municipio}${variasUf ? ` (${x.uf})` : ""}`)).join("");
+  const vazio = opc("", f.mun.length ? "Acrescentar município" : "Todos");
+  // com município escolhido, sem regionais: no Chrome e no Edge a seta na lista fechada já aplica a opção, e
+  // trocar por uma regional apagaria os municípios sem aviso ("Tirar todos" traz as regionais de volta)
+  if (!regs.length || f.mun.length) return vazio + lista;
+  return vazio + `<optgroup label="Regionais de saúde">${regs.map((r) => opc(`r:${r.codigo}`, r.nome)).join("")}</optgroup>`
+    + `<optgroup label="Municípios">${lista}</optgroup>`;
+}
+
+/** Botões com os municípios escolhidos, para tirar um a um. */
+function htmlEscolhidos() {
+  const m = estado.meta, f = estado.f;
+  if (!f.mun.length) return "";
+  const variasUf = new Set(f.mun.map((c) => c.slice(0, 2))).size > 1;
+  const nomes = Object.fromEntries(m.municipios.map((x) => [x.cod6, `${x.municipio}${variasUf ? ` (${x.uf})` : ""}`]));
+  return `<div class="muns-escolhidos" role="group" aria-label="Municípios escolhidos">
+    ${f.mun.map((c) => `<button class="chip" data-tirar-mun="${c}" aria-label="Tirar ${esc(nomes[c] || c)} do filtro">${
+      esc(nomes[c] || c)}<span aria-hidden="true"> ×</span></button>`).join("")}
+    ${f.mun.length > 1 ? `<button class="btn-link" id="limpar-mun">Tirar todos</button>` : ""}
+    <p class="so-leitor" id="aviso-mun" aria-live="polite"></p></div>`;
 }
 
 /** Intervalo de semanas epidemiológicas (ex.: 1 a 20), para comparar "até a semana X". */
@@ -89,7 +122,21 @@ function htmlContagem(ag, f) {
 export function ligarFiltros(raiz) {
   const f = estado.f;
   $("#f-agravo", raiz).onchange = (e) => mudarFiltro({ agravo: e.target.value, ini: null, fim: null });
-  $("#f-mun", raiz).onchange = (e) => mudarFiltro({ mun: e.target.value });
+  $("#f-mun", raiz).onchange = (e) => {
+    const v = e.target.value;
+    if (v.startsWith("r:")) mudarFiltro({ reg: v.slice(2), mun: [] });
+    else if (v) {
+      mudarFiltro({ mun: [...f.mun, v], reg: "" }); // um município a mais; com regional, troca por ele
+      const nome = estado.meta.municipios.find((x) => x.cod6 === v)?.municipio;
+      // a região viva é desenhada de novo: o texto entra depois, para o leitor de tela perceber a mudança
+      setTimeout(() => { const a = $("#aviso-mun"); if (a && nome) a.textContent = `${nome} acrescentado ao filtro. ${f.mun.length} ${f.mun.length === 1 ? "município escolhido" : "municípios escolhidos"}.`; }, 100);
+    }
+    else if (!f.mun.length) mudarFiltro({ reg: "" }); // "Todos"; com municípios, a opção vazia é só o aviso de acrescentar
+  };
+  const tirar = (mudancas) => { mudarFiltro(mudancas); $("#f-mun")?.focus(); }; // o botão sumiu: o foco vai para a lista
+  $$("[data-tirar-mun]", raiz).forEach((b) => b.onclick = () => tirar({ mun: f.mun.filter((c) => c !== b.dataset.tirarMun) }));
+  const limparMun = $("#limpar-mun", raiz);
+  if (limparMun) limparMun.onclick = () => tirar({ mun: [] });
   $("#f-local", raiz).onchange = (e) => mudarFiltro({ local: e.target.value });
   $("#f-ini", raiz).onchange = (e) => mudarFiltro({ ini: +e.target.value });
   $("#f-fim", raiz).onchange = (e) => mudarFiltro({ fim: +e.target.value });
@@ -106,7 +153,7 @@ export function ligarFiltros(raiz) {
   const alternar = (lista, v) => lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v];
   $$("[data-sexo]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ sexo: alternar(f.sexo, b.dataset.sexo) }));
   $$("[data-faixa]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ faixa: alternar(f.faixa, b.dataset.faixa) }));
-  $$("[data-uf]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ ufs: alternar(f.ufs, b.dataset.uf), mun: "" }));
+  $$("[data-uf]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ ufs: alternar(f.ufs, b.dataset.uf), mun: [], reg: "" }));
   const limpar = $("#limpar-extras", raiz);
   if (limpar) limpar.onclick = () => mudarFiltro({ sexo: [], faixa: [], ufs: [], semini: null, semfim: null });
   const resumo = $(".filtros-resumo", raiz);

@@ -77,6 +77,7 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Síndrome respiratória aguda grave (SRAG), só no modo local | SIVEP-Gripe no OpenDataSUS, `dadosabertos.saude.gov.br/dataset/srag-2019-a-2026` (um Parquet nacional por ano) |
 | Rótulos das variáveis | Arquivos `.def`/`.cnv` do tabulador TabNet do SINAN (pasta `referencia/tabnet`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
+| Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
 | População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
 
 **Atualize a população por sexo e idade todo ano.** O arquivo só cobre os anos de `ANOS_SEXO_IDADE`
@@ -130,7 +131,7 @@ web/                 interface: HTML, CSS e módulos JavaScript nativos (sem bui
   css/main.css       importa os estilos na ordem: base/ (cores do tema, estrutura), componentes/, paginas/
                      e, por último, impressao.css (regras de impressão e PDF de todas as telas)
 tests/               testes automáticos (pytest), com uma amostra real de .dbc em tests/fixtures
-referencia/          municípios, população, mapa e rótulos (já vêm prontos)
+referencia/          municípios, regionais de saúde, população, mapa e rótulos (já vêm prontos)
 scripts/gerar_referencias.py   regenera a pasta referencia/
 scripts/atualizar_servidor.sh  atualização dos dados do painel publicado (roda no container)
 scripts/painel.sh   gerencia o painel publicado (status, iniciar, atualizar-dados, implantar...)

@@ -38,13 +38,16 @@ def api_meta(request: Request):
     else:
         ufs_disp = area_base()
     mun = cq.municipios_da_uf(ufs_disp)
+    regionais = (mun.dropna(subset="regional_cod").drop_duplicates("regional_cod").sort_values(["regional", "regional_cod"])
+                 [["regional_cod", "regional", "uf"]].set_axis(["codigo", "nome", "uf"], axis=1))
     atualizado = max((v.get("processado_em", "") for v in inv.values()), default="")
     return json_resp({
         "agravos": agravos,
         "ufs": ufs_disp,
         "ufs_nome": {u: UF_NOME.get(u, u) for u in ufs_disp},
         "brasil": "BR" in cfg["ufs"],
-        "municipios": registros(mun),
+        "municipios": registros(mun.drop(columns="regional")),  # o nome vem uma vez só, em "regionais"
+        "regionais": registros(regionais),
         "faixas": FAIXAS,
         "anos_populacao_sexo_idade": list(cq.anos_populacao_sexo_idade()),  # fora deles, sem incidência por sexo/faixa
         "amazonia_legal": sorted(config.AMAZONIA_LEGAL),

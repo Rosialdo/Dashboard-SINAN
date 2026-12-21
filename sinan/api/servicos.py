@@ -141,6 +141,26 @@ def suavizada_disponivel(f: cq.Filtro) -> bool:
 
 def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     """Todos os municípios da área (inclusive os sem casos), com casos e incidência."""
+    return municipios_com_pa(f, area).drop(columns="pa")
+
+
+def tabela_regionais(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
+    """Uma linha por regional de saúde da área, somando os seus municípios."""
+    return somar_por_regional(municipios_com_pa(f, area), incidencia_disponivel(f))
+
+
+def somar_por_regional(t: pd.DataFrame, incidencia: bool) -> pd.DataFrame:
+    """Soma casos, óbitos e população dos municípios de cada regional; a incidência é a soma dos casos sobre
+    a soma das pessoas-ano (como a do município), vazia se faltar a população de algum município."""
+    completa = lambda s: s.sum(min_count=len(s))  # noqa: E731 - um NaN deixa a soma vazia
+    r = (t.groupby(["regional_cod", "regional", "uf"], as_index=False)
+         .agg(municipios=("cod6", "size"), casos=("casos", "sum"), obitos=("obitos", "sum"),
+              populacao=("populacao", completa), pa=("pa", completa)))
+    r["incidencia"] = r["casos"] * 1e5 / r["pa"].where(r["pa"] > 0) if incidencia else None
+    return r.drop(columns="pa").sort_values(["casos", "regional_cod"], ascending=[False, True])
+
+
+def municipios_com_pa(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     dados = cq.por_municipio(f)
     base = cq.municipios_da_uf(list(area)).drop(columns="cod7", errors="ignore")  # cod7 só serve ao link do InfoDengue
     if f.municipios:
@@ -153,7 +173,7 @@ def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
     # sem população: vazio, não infinito
     t["incidencia"] = t["casos"] * 1e5 / t["pa"].where(t["pa"] > 0) if incidencia_disponivel(f) else None
     t["incidencia_suavizada"] = taxa_suavizada(t["casos"], t["pa"]) if suavizada_disponivel(f) else None
-    return t.drop(columns="pa").sort_values(["casos", "incidencia", "cod6"], ascending=[False, False, True])
+    return t.sort_values(["casos", "incidencia", "cod6"], ascending=[False, False, True])
 
 
 # ------------------------------------------------------------- canal endêmico

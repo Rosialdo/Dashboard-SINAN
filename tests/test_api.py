@@ -1,5 +1,6 @@
 """API do dashboard e proteção do servidor local (sinan/api/)."""
 
+import numpy as np
 import pandas as pd
 import pytest
 from conftest import UFS_TESTE
@@ -396,6 +397,85 @@ def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
     assert ctx(list(range(2024, 2027))).ano_ini == 2024  # menos de 6 anos: todos
     assert ctx(list(range(2018, 2027)), fim=2022).ano_ini == 2018  # o fim escolhido manda
     assert ctx(list(range(2018, 2027)), ini=2019).ano_ini == 2019  # ano escolhido não muda
+
+
+# ---------------------------------------------------------------- regionais de saúde (N18)
+def test_meta_traz_regionais(cliente):
+    d = cliente.get("/api/meta").json()
+    regionais = {r["codigo"]: r for r in d["regionais"]}
+    assert {r["uf"] for r in regionais.values()} == {"PR", "SP"}
+    assert all(r["nome"] for r in regionais.values())
+    for m in d["municipios"]:
+        assert m["regional_cod"] in regionais and regionais[m["regional_cod"]]["uf"] == m["uf"]
+
+
+def test_varios_municipios(cliente):
+    muns = [m["cod6"] for m in cliente.get("/api/mapa?agravo=ACBI&contagem=todas").json()["municipios"][:2]]
+    d = cliente.get(f"/api/mapa?agravo=ACBI&contagem=todas&mun={','.join(muns)}").json()
+    assert sorted(m["cod6"] for m in d["municipios"]) == sorted(muns)
+    um = [cliente.get(f"/api/visao?agravo=ACBI&contagem=todas&mun={m}").json()["indicadores"]["notificacoes"] for m in muns]
+    assert d["indicadores"]["notificacoes"] == sum(um) > 0
+
+
+def test_tabela_e_exportacao_trazem_a_regional(cliente):
+    import io
+
+    api = pd.DataFrame(cliente.get("/api/mapa?agravo=ACBI").json()["municipios"])
+    assert api["regional"].notna().all()
+    r = cliente.get("/api/exportar?agravo=ACBI&formato=municipios")
+    csv = pd.read_csv(io.BytesIO(r.content), sep=";", decimal=",", encoding="utf-8-sig")
+    assert list(csv.columns[:3]) == ["Município", "UF", "Regional de saúde"]
+    assert list(csv["Regional de saúde"]) == list(api["regional"])
+
+
+def test_tabela_por_regional_soma_os_municipios(cliente):
+    d = cliente.get("/api/mapa?agravo=ACBI&ini=2006&fim=2006").json()
+    mun, reg = pd.DataFrame(d["municipios"]), pd.DataFrame(d["regionais"]).set_index("regional_cod")
+    soma = mun.groupby("regional_cod").agg(casos=("casos", "sum"), obitos=("obitos", "sum"),
+                                           populacao=("populacao", "sum"), municipios=("cod6", "size"))
+    assert len(reg) > 1 and sorted(reg.index) == sorted(soma.index)
+    for c in ["casos", "obitos", "municipios"]:
+        assert (reg[c] == soma.loc[reg.index, c]).all(), c
+    assert np.allclose(reg["populacao"], soma.loc[reg.index, "populacao"])
+    # um ano: incidência é a soma dos casos sobre a soma das populações (não a média das taxas)
+    assert np.allclose(reg["incidencia"], reg["casos"] * 1e5 / reg["populacao"])
+    assert list(reg["casos"]) == sorted(reg["casos"], reverse=True)
+
+
+def test_tabela_por_regional_some_com_municipio_escolhido(cliente):
+    cod = cliente.get("/api/mapa?agravo=ACBI").json()["municipios"][0]["cod6"]
+    assert cliente.get(f"/api/mapa?agravo=ACBI&mun={cod}").json()["regionais"] is None
+
+
+def test_soma_por_regional_sem_populacao_de_um_municipio():
+    from sinan.api import servicos
+
+    t = pd.DataFrame({"cod6": ["1", "2", "3"], "uf": "RR", "regional_cod": ["A", "A", "B"],
+                      "regional": ["Norte", "Norte", "Sul"], "casos": [3, 1, 0], "obitos": [1, 0, 0],
+                      "populacao": [1000.0, np.nan, 500.0], "pa": [1000.0, np.nan, 500.0]})
+    r = servicos.somar_por_regional(t, incidencia=True).set_index("regional_cod")
+    # sem a população de um município, a taxa da regional sairia alta demais: fica vazia
+    assert pd.isna(r.loc["A", "incidencia"]) and r.loc["A", "casos"] == 4 and r.loc["A", "municipios"] == 2
+    assert r.loc["B", "incidencia"] == 0
+    assert servicos.somar_por_regional(t, incidencia=False)["incidencia"].isna().all()
+    # dois anos: pessoas-ano = 2 × população média, e a incidência é a média anual
+    dois = t.fillna({"populacao": 1000.0}).assign(pa=lambda x: 2 * x["populacao"])
+    r = servicos.somar_por_regional(dois, incidencia=True).set_index("regional_cod")
+    assert r.loc["A", "incidencia"] == 4 * 1e5 / 4000 and r.loc["A", "populacao"] == 2000
+
+
+def test_exportacao_por_regional(cliente):
+    import io
+
+    r = cliente.get("/api/exportar?agravo=ACBI&formato=regionais")
+    assert r.headers["content-disposition"].endswith('_regionais.csv"')
+    csv = pd.read_csv(io.BytesIO(r.content), sep=";", decimal=",", encoding="utf-8-sig")
+    assert list(csv.columns[:3]) == ["Regional de saúde", "UF", "Municípios"]
+    api = pd.DataFrame(cliente.get("/api/mapa?agravo=ACBI").json()["regionais"])
+    assert list(csv["Casos"]) == list(api["casos"])
+    api_mun = cliente.get("/api/mapa?agravo=ACBI").json()["municipios"][0]["cod6"]
+    r = cliente.get(f"/api/exportar?agravo=ACBI&formato=regionais&mun={api_mun}")
+    assert r.status_code == 400 and "sem município escolhido" in r.json()["erro"]
 
 
 def _filtro(monkeypatch, publico=False, **kw):

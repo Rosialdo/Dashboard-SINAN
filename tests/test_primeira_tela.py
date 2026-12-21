@@ -11,6 +11,7 @@ import os
 import socket
 import threading
 import time
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -316,3 +317,69 @@ def test_impressao_tres_mais_tres(abrir):
     pg.emulate_media(media="print")
     topos = pg.evaluate("[...document.querySelectorAll('#kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().top))")
     assert sorted({t: topos.count(t) for t in topos}.values()) == [3, 3]
+
+
+# ------------------------------------------------------------ regional de saúde e vários municípios (N18)
+
+def escolher(pg, valor):
+    """Escolhe ``valor`` na lista de município e espera a tela ser redesenhada."""
+    antigo = pg.query_selector("#f-mun")
+    pg.select_option("#f-mun", valor)
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+
+
+def test_regional_e_varios_municipios(abrir):
+    pg = abrir(tamanho=COMPUTADOR)
+    regional = pg.locator('#f-mun optgroup[label="Regionais de saúde"] option').first.get_attribute("value")
+    meta = pg.evaluate("fetch('/api/meta').then((r) => r.json())")
+    da_regional = sorted(m["cod6"] for m in meta["municipios"] if m["regional_cod"] == regional[2:])
+    with pg.expect_request(lambda r: "/api/visao?" in r.url) as pedido:
+        escolher(pg, regional)
+    # a consulta leva exatamente os municípios da regional (é o que conta nos números da tela)
+    assert parse_qs(urlparse(pedido.value.url).query)["mun"] == [",".join(da_regional)]
+    assert pg.eval_on_selector("#f-mun", "el => el.value") == regional
+    assert f"reg={regional[2:]}" in pg.url and "mun=" not in pg.url
+    muns = pg.locator('#f-mun optgroup[label="Municípios"] option')
+    a, b = muns.nth(0).get_attribute("value"), muns.nth(1).get_attribute("value")
+    escolher(pg, a)  # município no lugar da regional: nunca os dois juntos
+    assert "reg=" not in pg.url and pg.locator("[data-tirar-mun]").count() == 1
+    assert pg.eval_on_selector("#f-mun", "el => el.selectedOptions[0].text") == "Acrescentar município"
+    escolher(pg, b)
+    assert pg.locator("[data-tirar-mun]").count() == 2 and f"mun={a},{b}" in pg.url
+    antigo = pg.query_selector("#f-mun")
+    pg.click(f'[data-tirar-mun="{a}"]')
+    pg.wait_for_function("el => !el.isConnected", arg=antigo)
+    assert pg.locator("[data-tirar-mun]").count() == 1
+    assert pg.evaluate("document.activeElement.id") == "f-mun"  # o botão sumiu: o foco não se perde
+
+
+def test_mapa_e_tabela_por_regional(abrir):
+    pg = abrir("mapa", COMPUTADOR)
+    pg.wait_for_selector("#tab-mun tbody tr")
+    regs = pg.evaluate("import('/static/js/nucleo/filtros.js').then((m) => fetch('/api/mapa?' + m.query())).then((r) => r.json())")
+    n_mun = pg.locator("#tab-mun tbody tr").count()
+    pg.click('[data-por="reg"]')
+    # uma linha por regional, com o nome da regional na primeira coluna
+    assert pg.locator("#tab-mun tbody tr").count() == len(regs["regionais"]) > 1
+    assert pg.inner_text("#tit-tabela") == "Regionais de saúde"
+    assert pg.locator('#tab-mun th[data-col="regional"]').count() == 1
+    assert pg.locator('#tab-mun th[data-col="incidencia_suavizada"], [data-medida="alerta"]:not([hidden])').count() == 0
+    # no mapa, os municípios de uma mesma regional têm a mesma cor
+    cores = pg.evaluate("""(muns) => { const reg = Object.fromEntries(muns.map((m) => [m.cod6, m.regional_cod])), c = {};
+        document.querySelectorAll('path.mun').forEach((p) => (c[reg[p.dataset.cod]] ??= new Set()).add(p.getAttribute('fill')));
+        return Object.values(c).map((s) => s.size); }""", regs["municipios"])
+    assert cores and max(cores) == 1
+    with pg.expect_request(lambda r: "formato=regionais" in r.url):
+        pg.click("#exp-mun")
+    # tela desenhada de novo (outro filtro, ida e volta) com a visão por regional: ordenada pela medida do mapa
+    antiga = pg.query_selector("#tab-mun table")
+    pg.evaluate("import('/static/js/nucleo/estado.js').then((m) => m.renderizar())")
+    pg.wait_for_function("el => !el.isConnected", arg=antiga)
+    pg.wait_for_selector("#tab-mun tbody tr")
+    medida = pg.evaluate("import('/static/js/nucleo/estado.js').then((m) => m.estado.medida)")
+    assert pg.get_attribute("#tab-mun th[aria-sort]", "data-col") == medida
+    pg.fill("#busca-mun", "Regional que não existe")
+    pg.click('[data-por="mun"]')
+    assert pg.input_value("#busca-mun") == ""  # a busca de uma tabela não vale para a outra
+    assert pg.locator("#tab-mun tbody tr").count() == n_mun
+    assert pg.inner_text("#tit-tabela") == "Municípios"
