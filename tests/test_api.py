@@ -460,9 +460,31 @@ def test_mapa_semana_de_referencia_fora_das_semanas(cliente, dados_teste, cache_
     assert (d["alerta_ano_referencia"], d["alerta_semana_referencia"]) == (2006, 45)
 
 
-def test_exportar_municipios_com_semanas_diz_a_unidade(cliente, dados_teste):
+@pytest.mark.parametrize(("ini", "semanas", "unidade"), [
+    (2006, (1, 20), "por 100 mil hab., semanas 1 a 20"),
+    (2005, (1, 20), "por 100 mil hab., média por ano das semanas 1 a 20"),  # vários anos: média por ano
+    (2006, (7, 7), "por 100 mil hab., semana 7"),
+    (2005, None, "por 100 mil hab./ano"),
+])
+def test_exportar_municipios_diz_a_unidade_da_incidencia(cliente, dados_teste, ini, semanas, unidade):
     import io
-    r = cliente.get("/api/exportar", params={"agravo": "ACBI", "formato": "municipios", "semini": 1, "semfim": 20})
+    params = {"agravo": "ACBI", "formato": "municipios", "ini": ini, "fim": 2006}
+    if semanas:
+        params |= {"semini": semanas[0], "semfim": semanas[1]}
+    r = cliente.get("/api/exportar", params=params)
     cab = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep=";", nrows=0).columns
-    assert "Incidência por 100 mil hab. (semanas 1 a 20)" in cab
-    assert "Incidência suavizada por 100 mil hab. (semanas 1 a 20)" in cab
+    assert f"Incidência {unidade}" in cab
+    assert f"Incidência suavizada {unidade}" in cab
+
+
+@pytest.mark.parametrize(("formato", "semanas", "nome"), [
+    ("municipios", (1, 20), "sinan_ACBI_2006-2006_sem1-20_municipios.csv"),
+    ("csv", (1, 20), "sinan_ACBI_2006-2006_sem1-20.csv"),
+    ("csv", None, "sinan_ACBI_2006-2006.csv"),
+])
+def test_nome_do_arquivo_exportado_diz_as_semanas(cliente, dados_teste, formato, semanas, nome):
+    params = {"agravo": "ACBI", "formato": formato, "ini": 2006, "fim": 2006}
+    if semanas:
+        params |= {"semini": semanas[0], "semfim": semanas[1]}
+    r = cliente.get("/api/exportar", params=params)
+    assert r.headers["content-disposition"] == f'attachment; filename="{nome}"'
