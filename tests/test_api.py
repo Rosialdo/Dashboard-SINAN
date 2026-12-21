@@ -458,6 +458,10 @@ def test_soma_por_regional_sem_populacao_de_um_municipio():
     assert pd.isna(r.loc["A", "incidencia"]) and r.loc["A", "casos"] == 4 and r.loc["A", "municipios"] == 2
     assert r.loc["B", "incidencia"] == 0
     assert servicos.somar_por_regional(t, incidencia=False)["incidencia"].isna().all()
+    # dois anos: pessoas-ano = 2 × população média, e a incidência é a média anual
+    dois = t.fillna({"populacao": 1000.0}).assign(pa=lambda x: 2 * x["populacao"])
+    r = servicos.somar_por_regional(dois, incidencia=True).set_index("regional_cod")
+    assert r.loc["A", "incidencia"] == 4 * 1e5 / 4000 and r.loc["A", "populacao"] == 2000
 
 
 def test_exportacao_por_regional(cliente):
@@ -469,6 +473,9 @@ def test_exportacao_por_regional(cliente):
     assert list(csv.columns[:3]) == ["Regional de saúde", "UF", "Municípios"]
     api = pd.DataFrame(cliente.get("/api/mapa?agravo=ACBI").json()["regionais"])
     assert list(csv["Casos"]) == list(api["casos"])
+    api_mun = cliente.get("/api/mapa?agravo=ACBI").json()["municipios"][0]["cod6"]
+    r = cliente.get(f"/api/exportar?agravo=ACBI&formato=regionais&mun={api_mun}")
+    assert r.status_code == 400 and "sem município escolhido" in r.json()["erro"]
 
 
 def _filtro(monkeypatch, publico=False, **kw):

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Query, Request
 from ... import consultas as cq
 from .. import cache, servicos
 from ..filtros import Filtros
-from ..respostas import anexo, erro, json_resp, registros
+from ..respostas import ErroUsuario, anexo, erro, json_resp, registros
 
 router = APIRouter(tags=["Dados e exportação"])
 
@@ -59,6 +59,8 @@ def api_exportar(request: Request, ctx: Filtros,
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)
 
     if formato == "regionais":
+        if f.municipios:  # como no /api/mapa: o nome da regional com os números de parte dela enganaria
+            raise ErroUsuario("A soma por regional de saúde só existe sem município escolhido no filtro.")
         unid = _unidade_incidencia(f)
         do_grupo = servicos.texto_grupo(f) if servicos.incidencia_disponivel(f) else ""
         t = servicos.tabela_regionais(f, area)[["regional", "uf", "municipios", "casos", "incidencia", "obitos", "populacao"]]

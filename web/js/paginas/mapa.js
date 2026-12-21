@@ -333,7 +333,9 @@ function desenharLateral(d) {
 function tabelaMunicipios(d) {
   const el = $("#tab-mun");
   const sem = d.semana_alerta;
-  let ordem = { col: sem ? "alerta" : "casos", desc: true }, busca = ""; // com alerta, os municípios "Acima" primeiro
+  // com alerta, os municípios "Acima" primeiro; por regional (que não tem alerta), a medida do mapa
+  const ordemPadrao = () => ({ col: estado.porRegional ? estado.medida : sem ? "alerta" : "casos", desc: true });
+  let ordem = ordemPadrao(), busca = "";
   // sem ordem escolhida num cabeçalho, trocar a medida ordena por ela (no celular é a única coluna de número)
   let escolhida = false, medida = estado.medida, porRegional = estado.porRegional;
   const colsMun = [["municipio", "Município"], ["uf", "UF"], ["regional", "Regional de saúde"], ["alerta", `Na semana ${sem?.semana}`], ["casos", cap(termo()), "num"],
@@ -345,7 +347,9 @@ function tabelaMunicipios(d) {
                    ...colsMun.filter(([c]) => ["casos", "incidencia", "obitos", "populacao"].includes(c))];
   const desenhar = () => {
     const reg = estado.porRegional, cols = reg ? colsReg : colsMun, nome = reg ? "regional" : "municipio", cod = reg ? "regional_cod" : "cod6";
-    if (reg !== porRegional) { porRegional = reg; escolhida = false; ordem = { col: estado.medida, desc: true }; } // outra tabela
+    if (reg !== porRegional) { // outra tabela: ordem padrão e busca vazia (um nome de município não acha regional)
+      porRegional = reg; escolhida = false; ordem = ordemPadrao(); busca = ""; $("#busca-mun").value = "";
+    }
     if (!escolhida && (estado.medida !== medida || estreito.matches)) ordem = { col: estado.medida, desc: true };
     medida = estado.medida;
     // no celular ficam só o nome e a coluna da medida que colore o mapa

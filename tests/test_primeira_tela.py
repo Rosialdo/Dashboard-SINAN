@@ -371,6 +371,15 @@ def test_mapa_e_tabela_por_regional(abrir):
     assert cores and max(cores) == 1
     with pg.expect_request(lambda r: "formato=regionais" in r.url):
         pg.click("#exp-mun")
+    # tela desenhada de novo (outro filtro, ida e volta) com a visão por regional: ordenada pela medida do mapa
+    antiga = pg.query_selector("#tab-mun table")
+    pg.evaluate("import('/static/js/nucleo/estado.js').then((m) => m.renderizar())")
+    pg.wait_for_function("el => !el.isConnected", arg=antiga)
+    pg.wait_for_selector("#tab-mun tbody tr")
+    medida = pg.evaluate("import('/static/js/nucleo/estado.js').then((m) => m.estado.medida)")
+    assert pg.get_attribute("#tab-mun th[aria-sort]", "data-col") == medida
+    pg.fill("#busca-mun", "Regional que não existe")
     pg.click('[data-por="mun"]')
+    assert pg.input_value("#busca-mun") == ""  # a busca de uma tabela não vale para a outra
     assert pg.locator("#tab-mun tbody tr").count() == n_mun
     assert pg.inner_text("#tit-tabela") == "Municípios"
