@@ -26,6 +26,7 @@ export function layoutBase(extra = {}) {
 
 /** Tela sem mouse (celular): o primeiro toque numa barra mostra o valor e só o segundo, na mesma barra, filtra. */
 const toque = () => matchMedia("(hover: none)").matches;
+const TOQUE_MS = 5000; // o segundo toque precisa vir antes disso, senão vale como primeiro
 /** Linha da dica de uma barra que filtra o painel (``oque``: "este ano", "esta faixa etária"). */
 export const dicaFiltro = (oque) => `<br>${toque() ? "Toque de novo" : "Clique"} para filtrar ${oque}`;
 
@@ -52,7 +53,9 @@ export function plot(el, traces, layout, tabela) {
       const p = ev.points[0];
       if (!p || !el._filtrar) return;
       const c = p.data.orientation === "h" ? p.y : p.x;
-      if (toque() && el._tocado !== c) { el._tocado = c; return; } // o Plotly já mostra a dica deste toque
+      // o Plotly já mostra a dica deste toque; um primeiro toque antigo não vale mais
+      const ant = el._tocado;
+      if (toque() && (ant?.c !== c || Date.now() - ant.t > TOQUE_MS)) { el._tocado = { c, t: Date.now() }; return; }
       el._tocado = null;
       el._filtrar(c, false);
     });

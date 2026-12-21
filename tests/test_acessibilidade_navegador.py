@@ -251,26 +251,49 @@ def test_clique_do_mouse_abaixo_da_dobra_traz_o_aviso_para_a_tela(abrir):  # noq
     assert 0 <= caixa[0] and caixa[1] <= caixa[2]
 
 
-def test_no_toque_o_primeiro_toque_mostra_o_valor_e_o_segundo_filtra(navegador, endereco):  # noqa: F811
+def _celular_na_piramide(navegador, endereco):  # noqa: F811
+    """Contexto de tela de toque na pirâmide e o centro da maior barra feminina."""
     ctx = navegador.new_context(viewport={"width": 390, "height": 750}, has_touch=True, is_mobile=True)
+    pg = ctx.new_page()
+    pg.goto(f"{endereco}/?tema=light#/perfil")
+    pg.wait_for_selector("#g-pir .main-svg", timeout=20000)
+    assert pg.evaluate('matchMedia("(hover: none)").matches')
+    pg.locator("#g-pir").scroll_into_view_if_needed()
+    ponto = pg.evaluate("""() => {
+      const barras = [...document.querySelectorAll("#g-pir .trace.bars")[1].querySelectorAll(".point path")];
+      const r = barras.map((p) => p.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0];
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }""")
+    return ctx, pg, ponto
+
+
+def _toque_so_mostra_o_valor(pg, ponto):
+    pg.touchscreen.tap(ponto["x"], ponto["y"])
+    pg.wait_for_timeout(400)
+    assert pg.locator(".filtro-clique").count() == 0 and "faixa=" not in pg.evaluate("location.hash")
+    assert "Toque de novo para filtrar" in pg.locator("#g-pir .hoverlayer").text_content()
+
+
+def test_no_toque_o_primeiro_toque_mostra_o_valor_e_o_segundo_filtra(navegador, endereco):  # noqa: F811
+    ctx, pg, ponto = _celular_na_piramide(navegador, endereco)
     try:
-        pg = ctx.new_page()
-        pg.goto(f"{endereco}/?tema=light#/perfil")
-        pg.wait_for_selector("#g-pir .main-svg", timeout=20000)
-        assert pg.evaluate('matchMedia("(hover: none)").matches')
-        pg.locator("#g-pir").scroll_into_view_if_needed()
-        ponto = pg.evaluate("""() => {
-          const barras = [...document.querySelectorAll("#g-pir .trace.bars")[1].querySelectorAll(".point path")];
-          const r = barras.map((p) => p.getBoundingClientRect()).sort((a, b) => b.width - a.width)[0];
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }""")
-        pg.touchscreen.tap(ponto["x"], ponto["y"])
-        pg.wait_for_timeout(400)
-        assert pg.locator(".filtro-clique").count() == 0 and "faixa=" not in pg.evaluate("location.hash")
-        assert "Toque de novo para filtrar" in pg.locator("#g-pir .hoverlayer").text_content()
+        _toque_so_mostra_o_valor(pg, ponto)
         pg.touchscreen.tap(ponto["x"], ponto["y"])
         pg.wait_for_selector("#desfazer-clique")
         assert "faixa=" in pg.evaluate("location.hash")
+    finally:
+        ctx.close()
+
+
+def test_no_toque_o_primeiro_toque_antigo_nao_vale_mais(navegador, endereco):  # noqa: F811
+    # tocou, foi ler outra coisa e voltou à mesma barra: o toque de agora mostra o valor de novo, não filtra
+    ctx, pg, ponto = _celular_na_piramide(navegador, endereco)
+    try:
+        _toque_so_mostra_o_valor(pg, ponto)
+        pg.evaluate('document.querySelector("#g-pir")._tocado.t -= 60000')  # o primeiro toque foi há um minuto
+        _toque_so_mostra_o_valor(pg, ponto)
+        pg.touchscreen.tap(ponto["x"], ponto["y"])
+        pg.wait_for_selector("#desfazer-clique")
     finally:
         ctx.close()
 
