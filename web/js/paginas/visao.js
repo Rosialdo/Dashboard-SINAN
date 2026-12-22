@@ -9,12 +9,14 @@ import { filtrarPeloGrafico, municipioUnico, query, termo } from "../nucleo/filt
 import { urlInfoDengue } from "../nucleo/infodengue.js";
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
+const AVISO_GERAL = "As últimas semanas costumam estar incompletas por atraso de notificação.";
+
 export async function montar(raiz, pedido) {
   raiz.insertAdjacentHTML("beforeend", `
     <div id="kpis">${esqueletoKpis()}</div>
     <section class="card card-corpo" style="margin-bottom:14px">
       <div class="card-titulo"><div><h2 id="t-semana">Casos por semana epidemiológica</h2>
-        <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). As últimas semanas costumam estar incompletas por atraso de notificação.</p>${linkInfoDengue()}</div>
+        <p class="card-sub">Semana do início dos sintomas (ou do diagnóstico/notificação quando não informado). <span id="aviso-incompletas">${AVISO_GERAL}</span></p>${linkInfoDengue()}</div>
         <div class="legenda" id="leg-semana"></div>${botaoImagem("g-semana")}</div>
       <div id="g-semana" class="grafico" style="height:300px"></div>
     </section>
@@ -40,7 +42,7 @@ export async function montar(raiz, pedido) {
       $("#leg-semana").innerHTML = "";
       $("#g-semana").style.height = "auto";
       $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município ou de uma regional não é mostrada, para proteger a privacidade. Veja a curva do estado ou use o painel instalado no computador.</p>`;
-    } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas);
+    } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas, d.semanas_incompletas);
     plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 4 }, text: d.ano.map((r) => fmt(r.casos)), textposition: "outside",
@@ -71,7 +73,7 @@ function linkInfoDengue() {
 }
 
 /** Uma linha por ano; o último e o penúltimo em destaque, os demais em cinza. */
-function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
+function curvaSemanal(semana, titulo, canal, motivo, encerradas, incompletas) {
   const anos = [...new Set(semana.map((r) => r.ano_epi))].sort();
   // com faixa, o destaque é o último ano do período, mesmo sem casos nele
   const ult = canal ? canal.ano : anos.at(-1), pen = anos.filter((a) => a !== ult).at(-1);
@@ -92,8 +94,13 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   ] : [];
   const todos = !canal || estado.anosAnteriores;
   const visiveis = anos.filter((a) => todos || a === canal.ano);
+  // só com a linha de outro ano na tela, o sombreado pareceria ser dela; contra a faixa histórica ou sem linha nenhuma, zero casos também pode ser atraso
+  const inc = incompletas && (visiveis.includes(incompletas.ano) || (canal ? canal.ano === incompletas.ano : !anos.length)) ? incompletas : null;
+  const incIni = inc?.semanas[0], incFim = inc?.semanas.at(-1), nomeInc = `Semanas incompletas (${inc?.ano})`;
   const traces = visiveis.map((a) => {
     const pts = semana.filter((r) => r.ano_epi === a);
+    // semana em curso ainda sem casos: ponto vazio, para a tabela ir até ela
+    if (a === inc?.ano && incFim > (encerradas?.[a] ?? 0) && !pts.some((r) => r.sem_epi === incFim)) pts.push({ sem_epi: incFim, casos: null });
     return { x: pts.map((r) => r.sem_epi), y: pts.map((r) => r.casos), name: String(a), type: "scatter", mode: modo,
              line: { color: css(corDe(a)), width: a === ult ? 2.6 : a === pen ? 2 : 1.3 }, marker: { size: uma ? 10 : 6 },
              hovertemplate: `${a}: %{y:,.0f}<extra></extra>` };
@@ -105,9 +112,13 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
   const semCasos = !canal ? ""
     : !canal.ano_coberto ? `<span>Dados de ${canal.ano} não baixados para esta área</span>`
     : !anos.includes(canal.ano) ? `<span>Nenhum caso registrado em ${canal.ano} neste recorte</span>` : "";
-  $("#leg-semana").innerHTML = fx + visiveis.map((a) => `<span><i style="border-color:var(${corDe(a)})"></i>${a}</span>`).join("") + semCasos + caixa;
-  $("#anos-ant")?.addEventListener("change", (e) => { estado.anosAnteriores = e.target.checked; curvaSemanal(semana, titulo, canal, motivo, encerradas); });
+  const legInc = inc ? `<span><span class="q incompleta"></span>${nomeInc}</span>` : "";
+  $("#leg-semana").innerHTML = fx + legInc + visiveis.map((a) => `<span><i style="border-color:var(${corDe(a)})"></i>${a}</span>`).join("") + semCasos + caixa;
+  $("#anos-ant")?.addEventListener("change", (e) => { estado.anosAnteriores = e.target.checked; curvaSemanal(semana, titulo, canal, motivo, encerradas, incompletas); });
   const sub = $("#t-semana").parentElement.querySelector(".card-sub");
+  $("#aviso-incompletas").textContent = !inc ? AVISO_GERAL
+    : incIni === incFim ? `Semana sombreada (${incFim} de ${inc.ano}): ainda recebe fichas atrasadas, e uma queda nela pode ser só atraso.`
+    : `Semanas sombreadas (${incIni} a ${incFim} de ${inc.ano}): ainda recebem fichas atrasadas, e uma queda nelas pode ser só atraso.`;
   sub.querySelector(".aviso-faixa")?.remove();
   const faltaFaixa = motivo === "poucos_anos_validos"
     ? "Faixa histórica indisponível: depois de tirar os anos com muito mais casos que o normal, sobraram menos de 5 anos."
@@ -118,5 +129,7 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas) {
     xaxis: { ...layoutBase().xaxis, title: { text: "Semana epidemiológica", font: { size: 13 } }, range: [ini - 0.5, fim + 0.5], dtick: fim - ini < 12 ? 1 : 4, tick0: 4, showgrid: false },
     yaxis: { ...layoutBase().yaxis, title: { text: titulo, font: { size: 13 } } },
     margin: { l: 58, r: 12, t: 10, b: 46 },
-  }), { categoria: "Semana epidemiológica", limites: encerradas, inicio: ini }); // a consulta só traz semanas com casos
+    shapes: inc ? [{ type: "rect", name: nomeInc, showlegend: true, layer: "below", yref: "paper", y0: 0, y1: 1,
+      x0: incIni - 0.5, x1: incFim + 0.5, fillcolor: css("--incompleta"), line: { color: css("--incompleta-linha"), width: 1.2, dash: "dot" } }] : [],
+  }), { categoria: "Semana epidemiológica", rotulo: (s) => inc?.semanas.includes(s) ? `${s} (incompleta em ${inc.ano})` : String(s), limites: encerradas, inicio: ini }); // a consulta só traz semanas com casos
 }

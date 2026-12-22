@@ -1,9 +1,11 @@
 """Semanas incompletas da curva semanal (ISSUE #49): as últimas 4 semanas até a data de referência dos dados."""
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
+from test_primeira_tela import NOTEBOOK, abrir, endereco, navegador  # noqa: F401 (fixtures)
 
 from sinan import consultas as cq
 from sinan.api import cache, criar_app, servicos
@@ -50,6 +52,15 @@ def test_sem_dados_ou_sem_o_arquivo_do_ano_nao_tem_faixa(monkeypatch):
     assert _semanas(monkeypatch, date(2026, 11, 5), baixados=range(2018, 2026)) is None
 
 
+@pytest.mark.parametrize("data, baixados, tem", [
+    (date(2026, 1, 2), [2025], False),        # semana 53 de 2025: parte das fichas está no arquivo de 2026
+    (date(2026, 1, 2), [2025, 2026], True),
+    (date(2024, 12, 30), [2024], True),       # semana 1 de 2025: até essa data, todas estão no arquivo de 2024
+])
+def test_na_virada_vale_o_ano_de_notificacao(monkeypatch, data, baixados, tem):
+    assert (_semanas(monkeypatch, data, baixados=baixados) is not None) is tem
+
+
 # ------------------------------------------------------------- resposta da API
 VISAO = {"agravo": "ACBI", "ini": 2006, "fim": 2006}
 
@@ -83,3 +94,126 @@ def test_api_publicada_so_sem_municipio(publico, referencia):
     mun = publico.get("/api/mapa", params=VISAO).json()["municipios"][0]["cod6"]
     d = publico.get("/api/visao", params={**VISAO, "mun": mun}).json()
     assert d["contagens_ocultas"] is True and d["semanas_incompletas"] is None
+
+
+# ------------------------------------------------------------- tela, no navegador de verdade
+def _faixa(pg):
+    return pg.evaluate("""() => (document.querySelector('#g-semana').layout.shapes || [])
+        .map((s) => [s.x0, s.x1, s.yref, s.layer, s.line.dash])""")
+
+
+def _abrir_visao(pg, mudar=None, extra=""):
+    """Reabre a tela com o endereço ``extra``, trocando campos da resposta de /api/visao por ``mudar``."""
+    if mudar:
+        def trocar(rota):
+            r = rota.fetch()
+            rota.fulfill(response=r, json={**r.json(), **mudar})
+        pg.route("**/api/visao?*", trocar)
+    base = pg.url.split("#")[0]
+    pg.goto("about:blank")
+    pg.goto(f"{base}#/visao-geral?agravo=ACBI&ini=2006&fim=2006{extra}")
+    pg.wait_for_selector("#g-semana-tabela", state="attached", timeout=20000)
+
+
+@pytest.mark.parametrize("tema", ["claro", "escuro"])
+def test_tela_mostra_faixa_legenda_texto_e_tabela(referencia, abrir, tema):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK, tema)
+    pg.wait_for_selector("#g-semana-tabela", state="attached")
+    assert _faixa(pg) == [[20.5, 24.5, "paper", "below", "dot"]]
+    assert "Semanas incompletas (2006)" in pg.inner_text("#leg-semana")
+    texto = pg.inner_text("#aviso-incompletas")
+    assert "21 a 24 de 2006" in texto and "As últimas semanas costumam" not in texto
+    linhas = pg.locator("#g-semana-tabela tbody th").all_text_contents()
+    assert [x for x in linhas if "incompleta" in x] == [f"{s} (incompleta em 2006)" for s in range(21, 25)]
+    assert "20" in linhas
+
+
+def test_tela_sem_faixa_mantem_o_aviso_geral(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, extra="&semini=1&semfim=20")
+    assert _faixa(pg) == [] and "Semanas incompletas" not in pg.inner_text("#leg-semana")
+    assert "As últimas semanas costumam estar incompletas" in pg.inner_text("#aviso-incompletas")
+    assert "incompleta em" not in pg.locator("#g-semana-tabela").text_content()
+
+
+@pytest.mark.parametrize("semana", [23, 24], ids=["com casos", "sem nenhum caso"])
+def test_tela_com_uma_semana_so(referencia, abrir, semana):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, extra=f"&semini={semana}&semfim={semana}")
+    assert _faixa(pg) == [[semana - 0.5, semana + 0.5, "paper", "below", "dot"]]
+    assert f"Semana sombreada ({semana} de 2006)" in pg.inner_text("#aviso-incompletas")
+
+
+def test_semana_em_curso_sem_casos_aparece_na_tabela_sem_dado(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {"semana": [{"ano_epi": 2006, "sem_epi": 20, "casos": 7}], "semanas_encerradas": {"2006": 23}})
+    ultima = pg.locator("#g-semana-tabela tbody tr").last
+    assert ultima.locator("th").text_content() == "24 (incompleta em 2006)"
+    assert ultima.locator("td").text_content() == "–"  # ainda não encerrada: não é zero
+
+
+def test_semana_encerrada_sem_casos_continua_zero_na_tabela(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {"semana": [{"ano_epi": 2006, "sem_epi": 20, "casos": 7}], "semanas_encerradas": {"2006": 24}})
+    ultima = pg.locator("#g-semana-tabela tbody tr").last
+    assert ultima.locator("th").text_content() == "24 (incompleta em 2006)"
+    assert ultima.locator("td").text_content() == "0"
+
+
+CANAL_2007 = {"ano": 2007, "ano_coberto": True, "anos": [2001], "excluidos": [],
+              "semanas": [{"sem_epi": s, "q1": 1, "mediana": 2, "q3": 3} for s in range(1, 54)]}
+
+
+def test_faixa_de_ano_escondido_so_com_os_anos_anteriores(referencia, abrir):  # noqa: F811
+    # virada do ano: a curva mostra 2007 contra a faixa histórica, e as semanas incompletas são de 2006
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {"canal": CANAL_2007, "semanas_incompletas": {"ano": 2006, "semanas": [49, 50, 51, 52]}})
+    assert _faixa(pg) == [] and "Semanas incompletas" not in pg.inner_text("#leg-semana")
+    pg.check("#anos-ant")
+    pg.wait_for_function("(document.querySelector('#g-semana').layout.shapes || []).length === 1")
+    assert "49 a 52 de 2006" in pg.inner_text("#aviso-incompletas")
+    pg.uncheck("#anos-ant")
+    pg.wait_for_function("!(document.querySelector('#g-semana').layout.shapes || []).length")
+    assert "As últimas semanas costumam" in pg.inner_text("#aviso-incompletas")
+
+
+def test_ano_sem_casos_so_tem_faixa_contra_o_historico(referencia, abrir):  # noqa: F811
+    faixa = {"ano": 2007, "semanas": [1, 2, 3, 4]}
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {"semanas_incompletas": faixa})  # só a linha de 2006: a faixa pareceria ser dela
+    assert _faixa(pg) == []
+    _abrir_visao(pg, {"semanas_incompletas": faixa, "canal": CANAL_2007})
+    assert _faixa(pg) == [[0.5, 4.5, "paper", "below", "dot"]]
+
+
+def test_imagem_exportada_traz_a_legenda(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    pg.wait_for_selector('[data-imagem="g-semana"]:not([hidden])')
+    pg.evaluate("""() => { const f = Plotly.toImage;
+        Plotly.toImage = (g, o) => f(g, { ...o, format: 'svg' }).then((u) => (window._svg = decodeURIComponent(u))); }""")
+    pg.click('[data-imagem="g-semana"]')
+    pg.wait_for_function("window._svg")
+    svg = pg.evaluate("window._svg")
+    assert "Semanas incompletas (2006)" in svg and ">2006<" in svg  # uma linha só: a legenda aparece pela faixa
+
+
+def test_publicado_com_municipio_nao_mostra_faixa(referencia, abrir):  # noqa: F811
+    from sinan.api import app
+    app.state.publico = True  # como em test_favoritos_navegador.py
+    try:
+        pg = abrir("visao-geral", NOTEBOOK)
+        assert _faixa(pg) == [[20.5, 24.5, "paper", "below", "dot"]]
+        mun = pg.locator('#f-mun optgroup[label="Municípios"] option').first.get_attribute("value")
+        base = pg.url.split("#")[0]
+        pg.goto("about:blank")
+        pg.goto(f"{base}#/visao-geral?agravo=ACBI&ini=2006&fim=2006&mun={mun}")
+        pg.wait_for_selector("#g-semana p")
+        assert pg.inner_text("#leg-semana") == ""
+        assert "sombreada" not in pg.inner_text("#pagina")
+    finally:
+        app.state.publico = False
+
+
+def test_sobre_explica_as_semanas_incompletas():
+    t = (Path(__file__).parents[1] / "web/js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "<dt>Semanas incompletas</dt>" in t and f"últimas {servicos.SEMANAS_INCOMPLETAS} semanas" in t
