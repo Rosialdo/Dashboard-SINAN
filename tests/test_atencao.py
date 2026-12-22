@@ -269,3 +269,12 @@ def test_atencao_pendencias_com_uf_escolhida(cliente, monkeypatch):
     simular(monkeypatch, {"DENG": {}}, reg)
     _pedir(cliente, ufs="RR")
     assert reg["em_aberto"][-1].ufs == ("RR",)
+
+
+def test_atencao_ignora_as_semanas_do_filtro(cliente, monkeypatch):
+    # a tela é sobre a semana de referência: um intervalo que não a contém não pode zerar nem quebrar o item
+    reg = {}
+    simular(monkeypatch, {"DENG": {}}, reg)
+    i = _item(_pedir(cliente, semini=1, semfim=2), "DENG")
+    assert i["estado"] == "dentro" and i["casos"] == 3
+    assert all(f.sem_ini is None and f.sem_fim is None for k in ("canal", "por_semana", "em_aberto") for f in reg[k])

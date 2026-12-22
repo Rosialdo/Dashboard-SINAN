@@ -4,6 +4,7 @@
 .legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-2); align-items: center; }
 .legenda i { display: inline-block; width: 22px; height: 0; border-top: 2px solid; margin-right: 8px; vertical-align: middle; }
 .legenda .q.faixa { width: 22px; height: 10px; background: var(--faixa); border: 1px solid var(--faixa-linha); vertical-align: 0; }
+.legenda .q.incompleta { width: 22px; height: 12px; border-radius: 0; background: var(--incompleta); border: 1.5px dotted var(--incompleta-linha); }
 .legenda .q { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 
 /* botão "Salvar imagem" no título do cartão */
@@ -18,6 +19,15 @@
 .card:has(> .card-titulo > [data-imagem]) { position: relative; }
 .card-titulo:has(> [data-imagem]) { padding-right: 40px; }
 .card-titulo > [data-imagem] { position: absolute; top: 14px; right: 14px; }
+
+/* "Ver em tabela": números do gráfico para leitor de tela e para conferir; rolagem própria, para não esticar o cartão */
+.tabela-grafico { margin-top: 8px; font-size: 14px; }
+.tabela-grafico > summary { cursor: pointer; color: var(--accent-text); width: fit-content; }
+.tabela-grafico .tabela-wrap { max-height: 360px; overflow: auto; }
+.tabela-grafico caption { text-align: left; padding: 8px 16px; color: var(--text-2); }
+/* gráfico que filtra o painel ao clicar (N21): mãozinha na barra e nome da linha da tabela como botão */
+.filtra .nsewdrag { cursor: pointer !important; }
+.botao-filtro { padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: inherit; text-align: inherit; text-decoration: underline; }
 
 .barras { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .barra-linha { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 92px; gap: 12px; align-items: center; font-size: 14px; }

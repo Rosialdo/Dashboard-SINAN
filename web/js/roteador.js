@@ -7,6 +7,7 @@ Para criar uma tela nova:
 
 import { htmlAlertas, ligarAlertas } from "./componentes/alertas.js";
 import { htmlCabecalho, htmlRodape, ligarExportar } from "./componentes/cabecalho.js";
+import { reiniciarDica } from "./componentes/dica.js";
 import { htmlFiltros, ligarFiltros } from "./componentes/filtros.js";
 import { limparGraficos } from "./componentes/graficos.js";
 import { estado, PAGINAS } from "./nucleo/estado.js";
@@ -23,6 +24,7 @@ import * as perfil from "./paginas/perfil.js";
 import * as atencao from "./paginas/atencao.js";
 import * as qualidade from "./paginas/qualidade.js";
 import * as sobre from "./paginas/sobre.js";
+import * as tabulacao from "./paginas/tabulacao.js";
 import * as variaveis from "./paginas/variaveis.js";
 import * as visao from "./paginas/visao.js";
 
@@ -32,6 +34,7 @@ const MONTADORES = {
   "perfil": perfil.montar,
   "atencao": atencao.montar,
   "qualidade": qualidade.montar,
+  "tabulacao": tabulacao.montar,
   "variaveis": variaveis.montar,
   "dados": dados.montar,
   "atualizar": atualizar.montar,
@@ -62,6 +65,7 @@ export async function render() {
   history.replaceState(null, "", montarLink(id, PAGINAS[id].filtros ? estado.f : {}));
   const pedido = ++estado.pedido; // respostas que chegarem depois de trocar de tela são ignoradas
   limparGraficos();
+  reiniciarDica();
   montarMenu();
   $("#sidebar").classList.remove("aberta");
   document.title = `${PAGINAS[id].menu} · ${nomeMarca()}`;
@@ -75,15 +79,29 @@ export async function render() {
       <p>O painel é atualizado toda semana. Volte mais tarde.</p></section>`
       : `<section class="card vazio">${ico("nuvem")}<h2>Ainda não há dados no computador</h2>
       <p>Baixe os dados do SINAN uma vez (precisa de internet). Depois o painel funciona offline.</p>
-      <button class="btn btn-prim" onclick="location.hash='#/atualizar'">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
+      <button class="btn btn-prim" id="ir-atualizar">${ico("atualizar")}Ir para Atualizar dados</button></section>`);
+    // evento ligado aqui, não como atributo no HTML: o site publicado proíbe código embutido (CSP)
+    $("#ir-atualizar")?.addEventListener("click", () => { location.hash = "#/atualizar"; });
     return;
   }
+  const foco = seletorDoFoco(raiz);
   raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas() : "");
   if (p.filtros) { ligarFiltros(raiz); ligarAlertas(raiz); }
+  if (foco) $(foco, raiz)?.focus(); // quem usa teclado continua no mesmo controle depois de trocar um filtro
   ligarExportar(raiz);
   const conteudo = document.createElement("div");
   raiz.appendChild(conteudo);
   await MONTADORES[id](conteudo, pedido);
   if (pedido !== estado.pedido) return;
-  raiz.insertAdjacentHTML("beforeend", htmlRodape(id === "mapa" ? NOTA_MAPA : ""));
+  // "Exige atenção" usa a última semana de todos os agravos, não o agravo e o período da barra: sem as datas deles
+  raiz.insertAdjacentHTML("beforeend", htmlRodape(id === "mapa" ? NOTA_MAPA : "", p.filtros && id !== "atencao"));
+}
+
+/** Seletor do controle com foco dentro de ``raiz`` (pelo id ou pelo primeiro atributo data-). */
+function seletorDoFoco(raiz) {
+  const el = document.activeElement;
+  if (!el || !raiz.contains(el)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const d = [...el.attributes].find((a) => a.name.startsWith("data-"));
+  return d ? `[${d.name}="${CSS.escape(d.value)}"]` : null;
 }

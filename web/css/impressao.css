@@ -12,16 +12,19 @@ abrir a impressão, para os gráficos medirem a largura real da folha: as duas l
 html.imprimindo .sidebar, html.imprimindo .sidebar-fundo, html.imprimindo .menu-abrir,
 html.imprimindo .cabecalho-acoes, html.imprimindo .filtros, html.imprimindo .tooltip,
 html.imprimindo .suspenso-menu, html.imprimindo [data-imagem], html.imprimindo label:has(#anos-ant),
-html.imprimindo .btn, html.imprimindo .zoom, html.imprimindo .busca, html.imprimindo .alerta .fechar { display: none !important; }
+html.imprimindo .btn, html.imprimindo .zoom, html.imprimindo .busca, html.imprimindo .alerta .fechar, html.imprimindo #desfazer-clique, html.imprimindo #link-infodengue, html.imprimindo .tabela-grafico > summary, html.imprimindo .pular,
+html.imprimindo .escolha-mun { display: none !important; }
 html.imprimindo .layout { display: block; }
+html.imprimindo .botao-filtro { color: inherit; text-decoration: none; } /* nome da linha da tabela do gráfico sai como texto */
 html.imprimindo .conteudo { width: 186mm; padding: 0; } /* A4 menos as margens de 12 mm */
 html.imprimindo .grade { grid-template-columns: 1fr !important; }
 
 @media print {
   .sidebar, .sidebar-fundo, .menu-abrir, .cabecalho-acoes, .filtros, .tooltip,
   .suspenso-menu, [data-imagem], label:has(#anos-ant),
-  .btn, .zoom, .busca, .alerta .fechar { display: none !important; }
+  .btn, .zoom, .busca, .alerta .fechar, #desfazer-clique, #link-infodengue, .escolha-mun, .tabela-grafico > summary, .pular { display: none !important; }
   .layout { display: block; }
+  .botao-filtro { color: inherit; text-decoration: none; }
   .conteudo { padding: 0; }
   .grade { grid-template-columns: 1fr !important; }
 
@@ -32,10 +35,13 @@ html.imprimindo .grade { grid-template-columns: 1fr !important; }
 
   /* gráficos, mapa e indicadores não se partem; tabelas longas continuam na página seguinte */
   .card { box-shadow: none; }
-  .card:has(.js-plotly-plot), .card:has(svg.mapa), .kpis { break-inside: avoid; }
+  /* com a tabela do gráfico aberta (53 semanas) o cartão pode quebrar, mas o gráfico em si não */
+  .card:has(.js-plotly-plot):not(:has(details[open])), .card:has(svg.mapa), .kpis { break-inside: avoid; }
+  .js-plotly-plot { break-inside: avoid; }
   thead { display: table-header-group; }
   /* tabelas largas (tela Dados, 12 colunas) quebram o texto e diminuem a letra para caber na folha, sem rolagem */
   .tabela-wrap { overflow: visible; }
+  .tabela-grafico .tabela-wrap { max-height: none; } /* tabela aberta do gráfico sai inteira */
   table { font-size: 7.5pt; }
   th, td { white-space: normal; overflow-wrap: anywhere; padding: 3px 4px; }
   tr { break-inside: avoid; }

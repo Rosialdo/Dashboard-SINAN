@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .. import config
 from .. import consultas as cq
 from .respostas import ErroUsuario, erro
-from .rotas import ROUTERS, dados
+from .rotas import ROUTERS, dados, tabulacao
 from .seguranca import ProtecaoLocal
 
 PASTA_WEB = config.RAIZ / "web"
@@ -112,8 +112,9 @@ def criar_app() -> FastAPI:
     app.state.hosts = hosts
 
     for router in ROUTERS:
-        if publico and router is dados.router:
-            continue  # baixar e apagar dados: só no computador ou pelo cron do servidor
+        # baixar e apagar dados: só no computador ou pelo cron do servidor; cruzar variáveis: contagens pequenas demais
+        if publico and router in (dados.router, tabulacao.router):
+            continue
         app.include_router(router, prefix="/api")
 
     # ---------------------------------------------------------------- erros

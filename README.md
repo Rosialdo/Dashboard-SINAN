@@ -48,20 +48,31 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 - **Indicadores:** notificações, casos confirmados, incidência por 100 mil habitantes, óbitos,
   letalidade e hospitalizações.
 - **📈 Evolução no tempo:** curva epidêmica por semana epidemiológica comparando os anos, mais os
-  totais por ano e por mês.
+  totais por ano e por mês. As últimas 4 semanas até a data dos dados aparecem sombreadas, porque ainda
+  recebem fichas atrasadas. Para dengue, chikungunya e zika com um município escolhido, um link
+  leva à página do município no InfoDengue (nível de alerta e estimativa das últimas semanas).
 - **🗺️ Mapa e municípios:** mapa de incidência, de incidência suavizada (que aproxima da média os municípios pequenos) ou de número de casos e ranking dos municípios.
 - **👥 Perfil dos casos:** pirâmide etária, raça/cor, classificação final, evolução e critério de
-  confirmação.
+  confirmação. No modo local, também a proporção de pessoas indígenas (total e por município,
+  com as cidades na fronteira indicadas) e os casos com provável infecção fora do Brasil, por país.
 - **⚠️ Exige atenção esta semana:** para cada agravo baixado, se a última semana epidemiológica está acima
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
-  encerrados dentro do prazo, com o número de fichas avaliáveis.
+  encerrados dentro do prazo, com o número de fichas avaliáveis. No painel instalado, também por unidade
+  notificadora (código CNES), com as fichas em aberto há mais de 60 dias e exportação para Excel.
+- **🔀 Tabulação cruzada:** casos por duas variáveis à escolha (município × semana, faixa etária ×
+  evolução...), com totais e exportação em CSV. Só no modo local.
 - **📄 Dados e exportação:** tabela dos registros e exportação para Excel ou CSV.
 - **🔎 Outras variáveis** (seção "Avançado", no fim do menu): qualquer campo da ficha de
   notificação (sinais, sintomas, exames, escolaridade...), com os rótulos oficiais do TabNet.
 
 **Filtros:** doença, anos, UF, municípios, residência ou local de notificação, confirmados,
-prováveis ou todas as notificações, sexo e faixa etária.
+prováveis ou todas as notificações, sexo e faixa etária. **Limpar todos os filtros** volta ao recorte de quem
+abre o painel pela primeira vez. O rodapé mostra a data do arquivo do DATASUS de cada ano do período
+(menos em "Exige atenção esta semana", que não usa o agravo nem o período escolhidos).
+
+Em **Favoritos**, dá para salvar os filtros escolhidos com um nome e abrir de novo com um clique. Eles ficam
+guardados só no navegador.
 
 Na tela **ℹ️ Sobre os dados** estão as definições de cada número (confirmado, óbito, letalidade,
 incidência, incidência suavizada, semana epidemiológica) e os cuidados de interpretação.
@@ -75,7 +86,16 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Notificações (microdados anonimizados) | FTP do DATASUS, `ftp.datasus.gov.br/dissemin/publicos/SINAN/DADOS` (pastas FINAIS e PRELIM) |
 | Síndrome respiratória aguda grave (SRAG), só no modo local | SIVEP-Gripe no OpenDataSUS, `dadosabertos.saude.gov.br/dataset/srag-2019-a-2026` (um Parquet nacional por ano) |
 | Rótulos das variáveis | Arquivos `.def`/`.cnv` do tabulador TabNet do SINAN (pasta `referencia/tabnet`) |
+| Nomes dos países | Tabela `paisnet.dbf` do mesmo tabulador (`referencia/tabnet/paisnet.cnv`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
+| Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
+| População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
+
+**Atualize a população por sexo e idade todo ano.** O arquivo só cobre os anos de `ANOS_SEXO_IDADE`
+em `scripts/gerar_referencias.py`. Com filtro de sexo ou faixa etária num período fora deles (por
+exemplo, os dados de 2027 que entram em janeiro), o painel não calcula a incidência. Quando o DATASUS
+publicar o arquivo do ano novo em `IBGE/POPSVS`, aumente o fim de `ANOS_SEXO_IDADE` e rode
+`uv run python scripts/gerar_referencias.py populacao_sexo_idade`.
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.
@@ -100,7 +120,7 @@ baixar_dados.py      download e tratamento pelo terminal
 sinan/
   api/               servidor do painel (FastAPI)
     app.py           monta a aplicação: rotas, erros, arquivos da interface, segurança
-    rotas/           um arquivo por tela: meta, painel, variaveis, registros, dados
+    rotas/           um arquivo por tela: meta, painel, variaveis, tabulacao, registros, dados
     filtros.py       filtros da URL (dependência ctx: Filtros)
     servicos.py      cálculos usados por mais de uma rota
     tarefa.py        download em segundo plano · cache.py · seguranca.py · respostas.py
@@ -122,7 +142,7 @@ web/                 interface: HTML, CSS e módulos JavaScript nativos (sem bui
   css/main.css       importa os estilos na ordem: base/ (cores do tema, estrutura), componentes/, paginas/
                      e, por último, impressao.css (regras de impressão e PDF de todas as telas)
 tests/               testes automáticos (pytest), com uma amostra real de .dbc em tests/fixtures
-referencia/          municípios, população, mapa e rótulos (já vêm prontos)
+referencia/          municípios, regionais de saúde, população, mapa e rótulos (já vêm prontos)
 scripts/gerar_referencias.py   regenera a pasta referencia/
 scripts/atualizar_servidor.sh  atualização dos dados do painel publicado (roda no container)
 scripts/painel.sh   gerencia o painel publicado (status, iniciar, atualizar-dados, implantar...)

@@ -330,7 +330,7 @@ Outros pontos verificados no código:
 | ID | Critério | Nota | Evidência | Lacuna observada |
 |---|---|---|---|---|
 | G01 | 1 | Atende em parte | `sinan/api/servicos.py:16-26` | O gestor não consegue ver se os casos subiram ou caíram em relação ao mesmo período do ano anterior. |
-| G02 | 1, 6 | Atende em parte | `capturas/visao-geral-claro.png`, `capturas/visao-geral-celular.png` | Na primeira tela do notebook e do celular não aparece nenhum gráfico; filtros e indicadores ocupam tudo. |
+| G02 | 1, 6 | Atende em parte | `capturas/visao-geral-claro.png`, `capturas/visao-geral-celular.png`; depois da N15: `capturas/primeira-tela-depois-notebook.png`, `capturas/primeira-tela-depois-celular.png` | Na primeira tela do notebook e do celular não aparece nenhum gráfico; filtros e indicadores ocupam tudo. **Depois da N15 (12/2026):** no notebook a curva semanal aparece na primeira tela (filtros mais baixos, indicadores numa linha); no celular os filtros ficam recolhidos e a curva sobe de ~1440px para ~920px, ainda abaixo da primeira tela. |
 | G03 | 2 | Atende em parte | `web/js/paginas/mapa.js:88-97` | Um município com incidência muito alta deixa todos os outros com a mesma cor; não dá para ver onde está o problema. |
 | G04 | 2, 5 | Não atende | `web/css/base/tema.css:34`, `web/css/base/tema.css:37` | No mapa não se distingue município com zero casos de município sem dado. |
 | G05 | 2, 3 | Não atende | `web/js/paginas/visao.js:50` | Não há como saber se o número de casos da semana está acima do esperado (sem diagrama de controle nem limiar). |
@@ -529,6 +529,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
 - **Branch:** `feature/acessibilidade-teclado`, criada a partir da `develop`
+- **Como foi atendida (ISSUE #39):** o município é escolhido numa lista única no cartão do mapa ("Ver detalhes do município", uma parada de Tab), e não com foco em cada forma do mapa, porque uma área pode ter centenas de municípios (853 em Minas Gerais). O mapa é descrito como imagem e aponta para a tabela.
 
 ### 4.3 Leitura epidemiológica
 
@@ -555,6 +556,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** `sinan/consultas.py`, `sinan/api/rotas/painel.py`, `web/js/paginas/visao.js`, `web/js/paginas/sobre.js`, `tests/test_consultas.py`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Sim (exige teste e ajuste na tela "Sobre os dados")
+- **Entregue (ISSUE #46, PR #66):** faixa histórica atrás da curva semanal, com o método descrito em "Sobre os dados". O método segue provisório até a validação da vigilância (#30). Ficou para depois: contar da mesma forma, na curva e na faixa, as fichas notificadas em janeiro do ano seguinte (#106).
 - **Branch:** `feature/diagrama-controle`, criada a partir da `develop`
 
 #### N13 — Nível de alerta por município
@@ -567,6 +569,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** `sinan/api/servicos.py`, `web/js/paginas/mapa.js`, `web/js/paginas/sobre.js`, `tests/test_consultas.py`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Sim (exige teste e ajuste na tela "Sobre os dados")
+- **Entregue (ISSUE #47, PR #67):** nível de alerta por município no mapa e na tabela, com a regra para municípios pequenos. O método segue provisório até a validação da vigilância (#30). Ficou para depois: separar os motivos de "Sem histórico suficiente" (#107).
 - **Branch:** `feature/alerta-municipio`, criada a partir da `develop`
 
 #### N14 — Estimativa das últimas semanas (atraso de notificação)
@@ -653,6 +656,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** novo: `sinan/api/rotas/tabulacao.py`, novo: `web/js/paginas/tabulacao.js`; `sinan/consultas.py`, `sinan/api/rotas/__init__.py`, `web/js/nucleo/estado.js`, `web/js/roteador.js`, `tests/test_api.py`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
+- **Entregue (ISSUE #48, PR #112):** tela "Tabulação cruzada", com totais e exportação em CSV. Decisão do grupo: **só no modo local**, porque o cruzamento gera contagens muito pequenas. Falta registrar a comparação município × semana com o TabNet (critério 3 da Fase 3).
 - **Branch:** `feature/tabulacao-cruzada`, criada a partir da `develop`
 
 #### N20 — Filtro por semanas epidemiológicas
@@ -663,9 +667,9 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Esforço:** M — o `Filtro` ganha dois campos e todas as consultas passam a respeitá-los.
 - **Dependências técnicas:** nenhuma.
 - **Arquivos afetados:** `sinan/consultas.py`, `sinan/api/filtros.py`, `web/js/componentes/filtros.js`, `web/js/nucleo/filtros.js`, `tests/test_consultas.py`
-- **Modo de uso:** Os dois
+- **Modo de uso:** Local. No publicado, as semanas ficam desligadas (a API ignora `semini`/`semfim` e a tela não mostra o campo) até o grupo decidir outra coisa. Motivo: com uma semana só, a tabela do mapa daria a contagem semanal por município, que a regra D7 esconde, e com município escolhido os indicadores dariam a contagem semanal ou mensal que já é ocultada. **Um intervalo mínimo não protege:** subtrair "semanas 1 a 19" de "semanas 1 a 20" revela a semana 20 de cada município. Uma saída segura seria aceitar as semanas no publicado só onde não há divisão por município (indicadores e curvas da UF inteira), ignorando-as no mapa e no recorte por município.
 - **Muda regra epidemiológica?** Não
-- **Branch:** `feature/filtro-semanas`, criada a partir da `develop`
+- **Branch:** `feature/filtro-semanas`, criada a partir da `develop` (feita em `feature/issue-41-filtro-semanas`, ISSUE #41)
 
 #### N21 — Clicar no gráfico para filtrar
 - **Descrição:** clicar numa barra (faixa etária, raça, ano) ou num município aplica esse filtro em todo o painel, com um aviso de filtro ativo.
@@ -678,6 +682,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
 - **Branch:** `feature/clique-filtra`, criada a partir da `develop`
+- **Entregue (ISSUE #42):** pirâmide etária (faixa), gráfico por ano (período) e o botão "Filtrar este município" do mapa, com aviso e Desfazer; pelo teclado, o nome da linha em "Ver em tabela" filtra. Ficaram de fora: clicar em semanas (o filtro por semanas, N20/#41, já está na `develop`; fica como continuação) e raça/cor, que não é filtro do painel.
 
 ### 4.5 Exportação, compartilhamento e alertas
 
@@ -703,6 +708,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** `web/js/nucleo/estado.js`, `web/js/componentes/filtros.js`, `sinan/api/rotas/conta.py` (criado em N02)
 - **Modo de uso:** Os dois — local no navegador; publicado na conta da pessoa.
 - **Muda regra epidemiológica?** Não
+- **Entregue (ISSUE #45, PR #105):** botão "Favoritos" na barra de filtros, que salva, abre e apaga recortes com nome. Fica só no navegador, nos dois modos, sem conta e sem rota no servidor (§7.3).
 - **Branch:** `feature/favoritos`, criada a partir da `develop`
 
 #### N25 — Alertas e boletim por e-mail
@@ -803,6 +809,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** `sinan/api/rotas/meta.py`, `web/js/componentes/cabecalho.js`, `web/js/componentes/filtros.js`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
+- **Entregue (ISSUE #44, PR #104):** data do arquivo do DATASUS de cada ano do período no rodapé das telas de análise e botão "Limpar todos os filtros". Em "Exige atenção" as datas não aparecem, porque a tela não segue o agravo e o período dos filtros (#108).
 - **Branch:** `feature/data-ano-limpar`, criada a partir da `develop`
 
 ### 4.8 Descartadas e fora do escopo
@@ -1087,9 +1094,12 @@ quem entende de direito.
 
 Lista única do que os planos e relatórios deixaram em aberto, conferida no código em 23/11/2026
 (plano: `docs/plans/2026-11-23-pendencias-priorizadas.md`). Os planos de análise, da Fase 0 e da
-containerização já foram executados; da containerização falta só a implantação na VPS. Nenhum item das
-Fases 1 a 3 existe no código. A N17 também falta: os filtros ficam guardados só no navegador
-(`nucleo/estado.js`) e o endereço guarda apenas a tela (`nucleo/navegacao.js`).
+containerização já foram executados; da containerização faltava só a implantação na VPS (item 3, já resolvido). Em 23/11/2026 nenhum
+item das Fases 1 a 3 existia no código.
+
+**Situação em 22/12/2026:** as Fases 1 e 2 desta lista (P2 e P3) estão entregues. Da Fase 3 (P4), a N12 e a N13
+estão no painel com o método provisório da #30, e a N19 está entregue só no modo local; falta a comparação dela com o TabNet.
+Das ideias do P5, os itens 25 a 27 também estão entregues. Os itens feitos aparecem riscados, com a ISSUE e a PR.
 
 Ordem: primeiro o que impede o site de ir ao ar; depois decisões de fora da equipe que travam fases
 inteiras; depois as fases de §7.3; por último as ideias da comparação com a SES-RR ainda sem decisão.
@@ -1102,7 +1112,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 1a | ~~Saber se o provedor da VPS põe algum proxy na frente dela (a VPS não fica na infraestrutura da UFRR): se puser, o limite de pedidos vê um IP só para todos (bloqueia todo mundo junto) e o HTTPS pode terminar nele; a chave do limite passa a ser o IP repassado~~ | plano de containerização, "Pontos a validar na VPS" | **resolvido**: não há proxy. O provedor só faz NAT, que mantém o IP de quem acessa; o HTTPS termina no Caddy da VPS, e o limite de pedidos continua por visitante |
 | 2 | ~~Aceite do grupo para programas GPL do sistema base das imagens (`bash`, `glibc`, `busybox`) e para o `shellcheck`~~ | idem | **resolvido em 11/12/2026** (exceção no `CLAUDE.md` §6) |
 | 3 | ~~Implantar (`cp .env.exemplo .env`, `scripts/painel.sh iniciar`) e conferir os critérios de aceite finais na VPS~~ | plano de containerização, Tarefa 4 | **resolvido**: implantado em 11/12/2026 em https://sinanlizando.prismrr.com.br; critérios de aceite confirmados (ISSUE #27) |
-| 4 | Levar a `develop` para a `main` | `CLAUDE.md` §2 | usuário |
+| 4 | ~~Levar a `develop` para a `main`~~ | `CLAUDE.md` §2 | **resolvido**: PRs #83 e #85, versão 0.1.0 (ISSUE #28) |
 
 **P1 — Decisões de fora da equipe que travam fases**
 
@@ -1117,48 +1127,48 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 
 | # | Item | Branch sugerida | Depende de |
 |---|---|---|---|
-| 9 | N16 — Mapa com faixas de cor e melhor no celular | `feature/mapa-faixas` | – |
-| 10 | N17 — Link com os filtros | `feature/link-filtros` | – |
-| 11 | N11 — Variação em relação ao ano anterior | `feature/variacao-ano-anterior` | – |
-| 12 | N22 — Imagem dos gráficos, impressão e aviso "Preparando o arquivo..." | `feature/imagem-impressao` | – |
-| 13 | N15 — Primeira tela mais compacta | `feature/primeira-tela` | – |
-| 14 | Link para o InfoDengue do município (no lugar da N14) | `feature/link-infodengue` | – |
+| 9 | ~~N16 — Mapa com faixas de cor e melhor no celular~~ **feito** (ISSUE #33, PR #86) | `feature/mapa-faixas` | – |
+| 10 | ~~N17 — Link com os filtros~~ **feito** (ISSUE #34, PR #87) | `feature/link-filtros` | – |
+| 11 | ~~N11 — Variação em relação ao ano anterior~~ **feito** (ISSUE #35, PR #89) | `feature/variacao-ano-anterior` | – |
+| 12 | ~~N22 — Imagem dos gráficos, impressão e aviso "Preparando o arquivo..."~~ **feito** (ISSUE #36, PR #90) | `feature/imagem-impressao` | – |
+| 13 | ~~N15 — Primeira tela mais compacta~~ **feito** (ISSUE #37, PR #91) | `feature/primeira-tela` | – |
+| 14 | ~~Link para o InfoDengue do município (no lugar da N14)~~ **feito** (ISSUE #38): link na Visão geral para dengue, chikungunya e zika com município escolhido | `feature/link-infodengue` | – |
 
 **P3 — Fase 2**
 
 | # | Item | Depende de |
 |---|---|---|
-| 15 | N10 — Teclado e leitor de tela | – |
-| 16 | N18 — Vários municípios e regionais de saúde | – |
-| 17 | N20 — Filtro por semanas epidemiológicas | – |
-| 18 | N21 — Clicar no gráfico para filtrar | N20 |
-| 19 | N26 — Óbitos em investigação, incidência por sexo e idade (sem variáveis sensíveis no recorte por município) | – |
-| 20 | N30 — Data de cada ano e "Limpar todos os filtros" | – |
-| 21 | N24 — Filtros favoritos, só no navegador | N17 |
+| 15 | ~~N10 — Teclado e leitor de tela~~ **feito** (ISSUE #39, PR #98) | – |
+| 16 | ~~N18 — Vários municípios e regionais de saúde~~ **feito** (ISSUE #40, PR #102) | – |
+| 17 | ~~N20 — Filtro por semanas epidemiológicas~~ **feito** (ISSUE #41, PR #99) | – |
+| 18 | ~~N21 — Clicar no gráfico para filtrar~~ **feito** (ISSUE #42, PR #100) | N20 |
+| 19 | ~~N26 — Óbitos em investigação, incidência por sexo e idade (sem variáveis sensíveis no recorte por município)~~ **feito** (ISSUE #43, PR #101) | – |
+| 20 | ~~N30 — Data de cada ano e "Limpar todos os filtros"~~ **feito** (ISSUE #44, PR #104) | – |
+| 21 | ~~N24 — Filtros favoritos, só no navegador~~ **feito** (ISSUE #45, PR #105) | N17 |
 
 **P4 — Fase 3 (depois do item 6)**
 
 | # | Item | Depende de |
 |---|---|---|
-| 22 | N12 — Diagrama de controle na curva semanal | item 6 |
-| 23 | N13 — Nível de alerta por município | N12 |
-| 24 | N19 — Tabulação cruzada | – |
+| 22 | ~~N12 — Diagrama de controle na curva semanal~~ **feito** (ISSUE #46, PR #66): método provisório até a validação da vigilância (item 6) | item 6 |
+| 23 | ~~N13 — Nível de alerta por município~~ **feito** (ISSUE #47, PR #67): método provisório até a validação da vigilância (item 6) | N12 |
+| 24 | ~~N19 — Tabulação cruzada~~ **feito** (ISSUE #48, PR #112), só no modo local; falta comparar com o TabNet | – |
 
 **P5 — Ideias da comparação com a SES-RR, ainda sem decisão**
 
 | # | Ideia | Observação |
 |---|---|---|
-| 25 | Faixa de semanas incompletas na curva | esforço baixo; hoje só há o texto abaixo do gráfico na Visão geral |
-| 26 | Qualidade e casos em aberto há mais de 60 dias por unidade notificadora | o recorte por unidade aumenta o risco de identificação |
-| 27 | Recortes indígena, migrante e de fronteira | a taxa entre indígenas depende de população do IBGE/SESAI |
+| 25 | ~~Faixa de semanas incompletas na curva~~ **feito** (ISSUE #49, PR #113) | últimas 4 semanas até a data dos dados, nos dois modos |
+| 26 | ~~Qualidade e casos em aberto há mais de 60 dias por unidade notificadora~~ **feito** (ISSUE #50, PR #111) | só no modo local, porque o recorte por unidade aumenta o risco de identificação; mostra o código CNES (nome: item 28) |
+| 27 | ~~Recortes indígena e de fronteira~~ **feito** (ISSUE #51, PR #114) | só no modo local. Ficaram de fora a taxa entre indígenas, que depende de população do IBGE/SESAI, e o recorte de migrantes: nas fichas de Roraima o país de residência é sempre Brasil |
 | 28 | Nome das unidades pelo CNES | nova fonte de dados |
-| 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados; trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
+| 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados no site publicado (o 26 foi entregue só no modo local); trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
 | 31 | Analisar os subpainéis da SES e conferir se oropouche está no FTP | idem |
-| 32 | Tela "Exige atenção esta semana" com alertas | depende de N13 |
-| 33 | Taxa suavizada (municípios pequenos) | esforço baixo |
-| 34 | Indicadores de qualidade por prazo (notificação, digitação, investigação, encerramento) | independe do recorte por unidade |
-| 35 | Tirar "Outras variáveis" do caminho principal | mudança de navegação |
+| 32 | ~~Tela "Exige atenção esta semana" com alertas~~ **feito** (ISSUE #56, PR #69) | depende de N13 |
+| 33 | ~~Taxa suavizada (municípios pequenos)~~ **feito** (ISSUE #57, PR #64) | esforço baixo |
+| 34 | ~~Indicadores de qualidade por prazo (notificação, digitação, investigação, encerramento)~~ **feito** (ISSUE #58, PR #63) | independe do recorte por unidade |
+| 35 | ~~Tirar "Outras variáveis" do caminho principal~~ **feito** (ISSUE #59, PR #62) | mudança de navegação |
 | 36 | Território adscrito (e-SUS APS) e outras bases (malária, SIVEP), só no modo local | novas fontes de dados |
 
 **Conferências pendentes** (o código está pronto; falta ver com dados reais)

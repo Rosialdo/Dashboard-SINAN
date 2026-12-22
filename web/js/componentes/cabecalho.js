@@ -5,7 +5,7 @@ import { estado, PAGINAS } from "../nucleo/estado.js";
 import { agravoAtual, query, recorteTexto } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { nomeMarca } from "../nucleo/meta.js";
-import { $, $$, esc } from "../nucleo/util.js";
+import { $, $$, dataBR, esc } from "../nucleo/util.js";
 import { imprimir } from "./impressao.js";
 import { fecharSuspensos, suspenso } from "./suspenso.js";
 
@@ -70,10 +70,19 @@ export function ligarExportar(raiz) {
   });
 }
 
-export function htmlRodape(esquerda) {
+/** Data do arquivo do DATASUS de cada ano do período escolhido, para saber se o ano está atualizado. */
+function htmlDatas() {
+  const ag = agravoAtual(), f = estado.f;
+  const anos = ag.anos.filter((a) => a >= f.ini && a <= f.fim)
+    .map((a) => `<span>${a} – ${ag.datas[a] ? dataBR(ag.datas[a]) : "não informada"}</span>`).join("; ");
+  return `<span class="rodape-datas">Data do arquivo do DATASUS de cada ano (${esc(ag.nome)}): ${anos}</span>`;
+}
+
+/** Rodapé da tela; ``comDatas``: telas que mostram o agravo e o período escolhidos. */
+export function htmlRodape(esquerda, comDatas) {
   const m = estado.meta;
   const quando = m.atualizado_em ? `${m.publico ? "Dados atualizados em" : "Dados baixados em"} ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";
   // a fonte fica no menu lateral, que não vai para o papel
   const fonte = `<span class="so-impressao"> · Fonte: ${esc(agravoAtual()?.fonte || "SINAN / DATASUS")}</span>`;
-  return `<footer class="rodape"><span>${[esquerda, quando].filter(Boolean).join(" · ")}${fonte}</span><span><b>${esc(nomeMarca())}</b> · Monitoramento para decisões em saúde</span></footer>`;
+  return `<footer class="rodape">${comDatas ? htmlDatas() : ""}<span>${[esquerda, quando].filter(Boolean).join(" · ")}${fonte}</span><span><b>${esc(nomeMarca())}</b> · Monitoramento para decisões em saúde</span></footer>`;
 }

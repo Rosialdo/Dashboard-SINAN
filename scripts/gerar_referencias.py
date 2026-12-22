@@ -2,9 +2,10 @@
 
 Esses arquivos já vêm prontos no repositório para que o dashboard funcione
 sem internet. Só é preciso rodar este script de novo para atualizar a
-população do IBGE ou os rótulos do TabNet:
+população do IBGE, os rótulos do TabNet ou as regionais de saúde:
 
     uv run python scripts/gerar_referencias.py
+    uv run python scripts/gerar_referencias.py populacao_sexo_idade   # ~46 MB de download
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import gzip
 import io
 import json
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from ftplib import FTP
@@ -40,6 +42,19 @@ def baixar_json(url: str):
 
 
 # ---------------------------------------------------------------- TabNet
+def paises_cnv(dbf: Path) -> str:
+    """Tabela de países do TabNet (``paisnet.dbf``) no formato .cnv, que ``sinan.tabnet.ler_cnv`` já lê."""
+    import pandas as pd
+    sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
+    from sinan.dbf import iterar_dbf
+    paises = pd.concat(iterar_dbf(dbf))
+    linhas = []
+    for i, (cod, nome) in enumerate(sorted(zip(paises["ID_PAIS"].astype(int), paises["NM_PAIS"], strict=True)), 1):
+        nome = nome.encode("latin-1").decode("cp850")  # o arquivo é do DOS; iterar_dbf lê como latin-1
+        linhas.append(f"{f'{i:>5}  {nome}':<59}{cod}\n")
+    return f"; paisnet.dbf do TabNet: nomes de ID_PAIS e COPAISINF\n{len(linhas)}  4\n{''.join(linhas)}"
+
+
 def gerar_tabnet() -> None:
     """Copia os arquivos .def e .cnv (rótulos oficiais) do tabulador do SINAN."""
     TABNET.mkdir(parents=True, exist_ok=True)
@@ -54,6 +69,10 @@ def gerar_tabnet() -> None:
             for info in z.infolist():
                 nome = Path(info.filename).name
                 ext = nome.lower().rsplit(".", 1)[-1]
+                if nome.lower() == "paisnet.dbf":
+                    with tempfile.TemporaryDirectory() as pasta:
+                        (dbf := Path(pasta) / "paisnet.dbf").write_bytes(z.read(info))
+                        (TABNET / "paisnet.cnv").write_text(paises_cnv(dbf), encoding="utf-8")
                 if ext not in ("def", "cnv") or nome.startswith("-"):
                     continue
                 if info.file_size > 300_000:  # tabelas enormes (unidades, CBO...) não são usadas
@@ -88,6 +107,30 @@ def gerar_municipios() -> list[dict]:
         w.writerows(linhas)
     print(f"Municípios: {len(linhas)}")
     return linhas
+
+
+# ---------------------------------------------------- Regionais de saúde
+def gerar_regionais() -> None:
+    """Município → regional de saúde, da Base Territorial do DATASUS (a edição mais recente)."""
+    ftp = FTP("ftp.datasus.gov.br", timeout=120)
+    ftp.login()
+    ftp.cwd("/territorio/tabelas")
+    ftp.cwd(max(n for n in ftp.nlst() if n.isdigit()))
+    nome_zip = max(n for n in ftp.nlst() if n.lower().endswith(".zip"))  # "06-base_territorial_jun26.zip"
+    buf = io.BytesIO()
+    ftp.retrbinary(f"RETR {nome_zip}", buf.write)
+    ftp.quit()
+    with zipfile.ZipFile(buf) as z:
+        def ler(nome: str, sep: str) -> list[dict]:
+            return list(csv.DictReader(io.StringIO(z.read(nome).decode("utf-8")), delimiter=sep))
+        nomes = {r["CO_REGSAUD"]: " ".join(r["DS_NOME"].split()) for r in ler("tb_regsaud.csv", ",")}  # há espaços duplos
+        rel = ler("rl_municip_regsaud.csv", ";")
+    linhas = sorted((r["CO_MUNICIP"], r["CO_REGSAUD"], nomes[r["CO_REGSAUD"]]) for r in rel)
+    with open(REF / "regionais_saude.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["cod6", "regional_cod", "regional"])
+        w.writerows(linhas)
+    print(f"Regionais de saúde: {len(linhas)} municípios, {len(nomes)} regionais ({nome_zip})")
 
 
 # ------------------------------------------------------------- População
@@ -146,6 +189,58 @@ def gerar_populacao(municipios: list[dict]) -> None:
     print(f"População: {len(linhas)} linhas")
 
 
+# ------------------------------------------------- População por sexo e idade
+# ~3,5 MB por ano (2025: 8,3 MB); 2015-2026 cobre os anos baixados hoje com menos de 50 MB
+ANOS_SEXO_IDADE = range(2015, 2027)
+SEXO_POPSVS = {"1": "Masculino", "2": "Feminino"}  # os mesmos textos de processar.SEXO
+
+
+def gerar_populacao_sexo_idade() -> None:
+    """Estimativas do DATASUS por município, sexo e idade (as do TabNet), uma coluna por faixa do painel.
+
+    Fonte: ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS (POPSBRaa.zip, um DBF por ano com
+    COD_MUN, ANO, SEXO, IDADE de 0 a 80 (80 = 80 ou mais) e POP). Nada é interpolado.
+    """
+    import pandas as pd
+
+    sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
+    from sinan.dbf import iterar_dbf
+    from sinan.processar import _LIMITES, FAIXAS
+
+    partes = []
+    ftp = FTP("ftp.datasus.gov.br", timeout=120)
+    ftp.login()
+    ftp.cwd("/dissemin/publicos/IBGE/POPSVS")
+    with tempfile.TemporaryDirectory() as tmp:
+        for ano in ANOS_SEXO_IDADE:
+            buf = io.BytesIO()
+            ftp.retrbinary(f"RETR POPSBR{ano % 100:02d}.zip", buf.write)
+            with zipfile.ZipFile(buf) as z:
+                nome = next(n for n in z.namelist() if n.lower().endswith(".dbf"))
+                dbf = Path(tmp) / f"pop{ano}.dbf"
+                dbf.write_bytes(z.read(nome))
+            df = pd.concat(iterar_dbf(dbf))
+            dbf.unlink()
+            df = pd.DataFrame({
+                "cod6": df["COD_MUN"].str[:6], "ano": df["ANO"].astype(int),
+                "sexo": df["SEXO"].map(SEXO_POPSVS),
+                "faixa": pd.cut(df["IDADE"].astype(int), _LIMITES, right=False, labels=FAIXAS).astype(str),
+                "populacao": df["POP"].astype(int),
+            })
+            if df["sexo"].isna().any() or set(df["ano"]) != {ano} or df["faixa"].eq("nan").any():
+                raise ValueError(f"POPSBR{ano % 100:02d}: sexo, ano ou idade fora do esperado")
+            partes.append(df.groupby(["cod6", "ano", "sexo", "faixa"], as_index=False, observed=True)["populacao"].sum())
+            print(f"  população por sexo e idade {ano}: {df['cod6'].nunique()} municípios")
+    ftp.quit()
+    # uma coluna por faixa: o arquivo fica com metade do tamanho do formato longo
+    tabela = (pd.concat(partes).pivot(index=["cod6", "ano", "sexo"], columns="faixa", values="populacao")
+              .reindex(columns=FAIXAS).fillna(0).astype(int).reset_index())
+    # mtime=0: o mesmo conteúdo gera o mesmo arquivo (o git não vê mudança à toa)
+    with gzip.GzipFile(REF / "populacao_sexo_idade.csv.gz", "wb", mtime=0) as fh:
+        fh.write(tabela.to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    print(f"População por sexo e idade: {len(tabela)} linhas")
+
+
 # ------------------------------------------------------------------ Mapa
 def gerar_mapa() -> None:
     url = (f"{IBGE}/v3/malhas/paises/BR?formato=application/vnd.geo%2Bjson"
@@ -162,10 +257,14 @@ def gerar_mapa() -> None:
 
 if __name__ == "__main__":
     REF.mkdir(exist_ok=True)
-    etapas = sys.argv[1:] or ["tabnet", "municipios", "mapa"]
+    etapas = sys.argv[1:] or ["tabnet", "municipios", "mapa", "regionais"]
     if "tabnet" in etapas:
         gerar_tabnet()
     if "municipios" in etapas:
         gerar_populacao(gerar_municipios())
     if "mapa" in etapas:
         gerar_mapa()
+    if "regionais" in etapas:
+        gerar_regionais()
+    if "populacao_sexo_idade" in etapas:  # fora do padrão: ~46 MB de download
+        gerar_populacao_sexo_idade()

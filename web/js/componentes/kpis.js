@@ -1,16 +1,40 @@
 /* Quadros de indicadores do topo (notificações, confirmados, incidência...). */
 
-import { agravoAtual, termo } from "../nucleo/filtros.js";
+import { estado } from "../nucleo/estado.js";
+import { agravoAtual, anosPopulacaoGrupo, recorteMunicipal, termo, textoGrupo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
+import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
 import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
-export const PRIVADO = "Não mostrado no recorte por município, para proteger a privacidade das pessoas.";
+export const PRIVADO = "Não mostrado no recorte por município ou regional de saúde, para proteger a privacidade das pessoas.";
+
+/**
+ * Os seis quadros (telas de ``mostrarKpis``; a Qualidade tem quatro) vazios enquanto os números carregam.
+ * Montados pelo próprio ``htmlKpis`` com o conteúdo provável (variação, percentuais), para terem a
+ * altura dos quadros de verdade em qualquer largura e a curva não pular quando os números chegam.
+ */
+export function esqueletoKpis() {
+  const ag = agravoAtual(), f = estado.f;
+  const privado = estado.meta.publico && recorteMunicipal(); // o servidor não manda óbitos nem variação
+  // o servidor só calcula a variação com o ano anterior baixado (servicos.variacao_ano_anterior)
+  const variacao = !privado && ag.anos.includes(f.fim - 1)
+    ? { ano: f.fim, ano_anterior: f.fim - 1, semana: 1, notificacoes: 88, confirmados: 88, obitos: 88 } : null;
+  const [pIni, pFim] = estado.meta.anos_populacao_sexo_idade || [];
+  const semIncidencia = f.sexo.includes("Ignorado") || f.local === "not"
+    || ((f.sexo.length || f.faixa.length) && (f.ini < pIni || f.fim > pFim)); // como servicos.incidencia_disponivel
+  // shortcut: hospitalização é suposta presente nos agravos com confirmação; erra a altura se faltar o campo
+  const ind = { notificacoes: 88888, confirmados: 44444, incidencia: semIncidencia ? null : 888.8, n_anos: f.fim - f.ini + 1,
+    obitos: privado ? null : 88, letalidade: privado ? null : 0.88, hospitalizados: 8, hosp_informado: ag.todos_casos ? 0 : 88,
+    ultima_notificacao: "2000-12-31", variacao };
+  return htmlKpis(ind).replace('<section class="kpis"', '<section class="kpis esqueleto-kpis" aria-hidden="true"')
+    .replaceAll('class="card kpi"', 'class="card kpi esqueleto"');
+}
 
 /** Um quadro. ``ajuda`` aparece no ícone "i"; ``variacao`` é HTML pronto, posto depois do valor. */
 export function kpi(rotulo, valor, ajuda, sub = "", pilula = "", variacao = "") {
   return `<div class="card kpi"><div class="kpi-rotulo">${rotulo}
-    <span class="info" data-tip="${esc(ajuda)}" tabindex="0" aria-label="${esc(ajuda)}">${ico("info")}</span></div>
+    <span class="info" role="img" data-tip="${esc(ajuda)}" tabindex="0" aria-label="${esc(ajuda)}">${ico("info")}</span></div>
     <div class="kpi-valor">${valor}</div>${variacao}${sub ? `<div class="kpi-sub">${sub}</div>` : ""}${pilula ? `<span class="pilula">${pilula}</span>` : ""}</div>`;
 }
 
@@ -25,17 +49,22 @@ export function htmlKpis(ind) {
     const tv = v && textoVariacao(v[chave], v.ano_anterior);
     if (!tv) return "";
     const dica = dicaVariacao(v);
-    return `<div class="kpi-var" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${tv.texto}. ${dica}`)}">${v.ano}: `
+    return `<div class="kpi-var" role="note" data-tip="${esc(dica)}" tabindex="0" aria-label="${esc(`${v.ano}: ${tv.texto}. ${dica}`)}">${v.ano}: `
       + `${tv.seta ? `<span aria-hidden="true">${tv.seta}</span> ` : ""}${esc(tv.texto)}</div>`;
   };
   const conf = ag.todos_casos
     ? kpi("Casos", fmt(ind.confirmados), "Para este agravo toda notificação é um caso.", "", "", htmlVar("confirmados"))
     : kpi("Confirmados", fmt(ind.confirmados), "Notificações com classificação final confirmada.", "",
           pct !== null ? `${fmt(pct, 1)}% das notificações` : "", htmlVar("confirmados"));
+  const grupo = textoGrupo();
   const inc = ind.incidencia === null
-    ? kpi("Incidência", "–", "Não é calculada com filtro de sexo ou faixa etária, nem na contagem pelo município de notificação, porque a população não corresponde aos casos.")
-    : kpi("Incidência", fmt(ind.incidencia, 1), `${cap(t)} por 100 mil habitantes${ind.n_anos > 1 ? " por ano (média do período)" : ""}. População: IBGE.`,
-          ind.n_anos > 1 ? "por 100 mil hab./ano" : "por 100 mil hab.");
+    ? kpi("Incidência", "–", `Não é calculada na contagem pelo município de notificação, com sexo “Não informado”, nem com filtro de sexo ou faixa etária fora dos anos de ${anosPopulacaoGrupo()}, porque não há população que corresponda aos casos.`)
+    : kpi("Incidência", fmt(ind.incidencia, 1), (estado.f.semini
+      ? `${cap(t)} ${unidadeIncidencia(estado.f)}: acumulada nessas semanas, sobre a população${grupo} do ano. `
+      : `${cap(t)} por 100 mil habitantes${grupo}${ind.n_anos > 1 ? " por ano (média do período)" : ""}. `)
+          + (grupo ? "População por sexo e idade: estimativas do DATASUS." : "População: IBGE."),
+          unidadeIncidencia(estado.f, ind.n_anos > 1));
+  const investigacao = ind.obitos_investigacao == null ? "" : `${fmt(ind.obitos_investigacao)} em investigação entre os prováveis`;
   const hosp = ind.hosp_informado
     ? kpi("Hospitalizados", fmt(ind.hospitalizados), "Casos confirmados com hospitalização registrada.", "",
           `${fmt(100 * ind.hospitalizados / ind.hosp_informado, 1)}% dos informados`)
@@ -44,8 +73,9 @@ export function htmlKpis(ind) {
   return `<section class="kpis" aria-label="Indicadores">
     ${kpi("Notificações", fmt(ind.notificacoes), "Total de fichas notificadas no período e área, qualquer que seja a classificação.", "", "", htmlVar("notificacoes"))}
     ${conf}${inc}
-    ${kpi("Óbitos", fmt(ind.obitos), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas).",
-          privado ? "não mostrado por município" : "", "", htmlVar("obitos"))}
+    ${kpi("Óbitos", fmt(ind.obitos), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas)."
+          + (investigacao ? " Em investigação: óbitos com a causa ainda em apuração, entre as notificações não descartadas; ficam fora do total até a investigação terminar." : ""),
+          privado ? "não mostrado por município" : investigacao, "", htmlVar("obitos"))}
     ${kpi("Letalidade", ind.letalidade === null ? "–" : `${fmt(ind.letalidade, 2)}%`, privado ? PRIVADO : "Óbitos pelo agravo ÷ casos confirmados × 100.",
           privado ? "não mostrado por município" : "")}
     ${hosp}

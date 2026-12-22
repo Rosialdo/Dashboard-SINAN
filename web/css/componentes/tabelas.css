@@ -3,8 +3,9 @@
 .tabela-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 th { text-align: left; font-weight: 500; color: var(--text-2); background: var(--card-2); padding: 11px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-th.ord { cursor: pointer; user-select: none; }
-th.ord:hover { color: var(--text); }
+/* título que ordena: botão com cara de texto, que no papel sai como texto comum; o foco cobre título e seta */
+.botao-ord { display: block; width: 100%; padding: 0; border: 0; background: none; font-weight: inherit; text-align: inherit; cursor: pointer; user-select: none; }
+.botao-ord:hover { color: var(--text); }
 td { padding: 11px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; font-variant-numeric: tabular-nums; }
 th + th, td + td { border-left: 1px solid var(--border); }
 tr:last-child td { border-bottom: 0; }
@@ -20,3 +21,17 @@ td.num, th.num { text-align: right; }
 .status.ok { background: rgba(29, 138, 58, .12); color: var(--ok); }
 .status.nova { background: var(--warn-bg); color: var(--warn-text); }
 .status.neutro { background: var(--card-2); color: var(--text-2); }
+
+/* tabela que cabe no celular: textos quebram linha; o nome da linha é título, mas com cara de célula */
+.tabela-estreita th, .tabela-estreita td { padding: 9px 12px; }
+.tabela-estreita th { white-space: normal; }
+.tabela-estreita th + td { border-left: 1px solid var(--border); }
+.tabela-estreita tbody th { background: none; color: var(--text); font-weight: 400; }
+.tabela-estreita tbody tr:last-child th { border-bottom: 0; }
+.fronteira { display: block; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+
+/* telas menores */
+@media (max-width: 520px) {
+  .tabela-estreita th, .tabela-estreita td { padding: 8px; }
+  .tabela-estreita td { white-space: normal; }
+}

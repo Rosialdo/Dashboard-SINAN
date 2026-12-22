@@ -34,6 +34,33 @@ def test_publico_aceita_host_local_do_proxy(cliente_publico):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.parametrize("host, origem", [
+    (DOMINIO, f"http://{DOMINIO}"),                  # o próprio domínio, mas sem HTTPS
+    ("127.0.0.1:8501", "http://127.0.0.1:8501"),     # endereço interno do painel, atrás do proxy
+    ("localhost", "http://localhost"),
+    (DOMINIO, f"https://{DOMINIO}.atacante.br"),     # parecido com o domínio, mas é outro
+    (DOMINIO, "null"),                               # página aberta de arquivo ou de um iframe isolado
+])
+def test_publico_so_aceita_origem_https_do_dominio(cliente_publico, host, origem):
+    # o site publicado só existe em https://: qualquer outra origem é outra página tentando usar a API
+    r = cliente_publico.get("/api/meta", headers={"Host": host, "Origin": origem})
+    assert r.status_code == 403, origem
+    assert r.json()["erro"] == "Origem não permitida."
+
+
+def test_publico_aceita_pedido_sem_origem(cliente_publico):
+    # o navegador não manda Origin em GET da própria página; o healthcheck do Docker também não
+    assert cliente_publico.get("/api/meta").status_code == 200
+    assert cliente_publico.get("/api/meta", headers={"Host": "127.0.0.1:8501"}).status_code == 200
+
+
+def test_local_continua_aceitando_a_propria_pagina(dados_teste, monkeypatch):
+    monkeypatch.delenv("SINAN_MODO", raising=False)
+    with TestClient(criar_app(), base_url="http://localhost:8501") as c:
+        assert c.get("/api/meta", headers={"Origin": "http://localhost:8501"}).status_code == 200
+        assert c.get("/api/meta", headers={"Origin": "https://localhost:8501"}).status_code == 403
+
+
 def test_publico_recusa_post(cliente_publico):
     assert cliente_publico.post("/api/meta", json={}).status_code == 403
 
@@ -84,6 +111,14 @@ def test_publico_exporta_resumo_por_municipio(cliente_publico):
     assert "attachment" in r.headers["content-disposition"]
 
 
+def test_publico_soma_por_regional_sem_obitos(cliente_publico):
+    # como na tabela por município: os óbitos de uma regional pequena também são detalhe local
+    regs = cliente_publico.get("/api/mapa?agravo=ACBI").json()["regionais"]
+    assert len(regs) > 1 and all("obitos" not in r for r in regs)
+    r = cliente_publico.get("/api/exportar?agravo=ACBI&formato=regionais")
+    assert r.status_code == 200 and "Óbitos" not in r.content.decode("utf-8-sig").splitlines()[0]
+
+
 def test_publico_mapa_e_exportacao_com_suavizada(cliente_publico, municipio):
     muns = cliente_publico.get("/api/mapa?agravo=ACBI").json()["municipios"]
     assert any(m["incidencia_suavizada"] is not None for m in muns)
@@ -126,7 +161,8 @@ def test_publico_erro_interno_sem_detalhes(dados_teste, monkeypatch):
 
 def test_meta_informa_modo_publico(cliente_publico):
     d = cliente_publico.get("/api/meta").json()
-    assert d["publico"] is True and d["telas_ocultas"] == ["dados", "atualizar"]
+    assert d["publico"] is True and d["telas_ocultas"] == ["dados", "atualizar", "tabulacao"]
+    assert d["agravos"][0]["datas"] == {"2006": "2007-01-01"}  # a data do arquivo de cada ano vale também no site
 
 
 def test_meta_informa_modo_local(cliente):
@@ -330,3 +366,66 @@ def test_publico_com_municipio_sem_variacao(cliente_publico, municipio, monkeypa
             assert com["variacao"] is None  # a variação das semanas recalcularia a contagem parcial
     finally:
         cache.limpar()
+
+
+# ---------------------------------------------------------------- regional de saúde: a tela manda a lista de municípios
+@pytest.fixture
+def municipios_da_regional(cliente_publico):
+    """Os municípios da regional com mais municípios na amostra (vão juntos em ``mun``)."""
+    muns = cliente_publico.get("/api/meta").json()["municipios"]
+    contagem: dict[str, list[str]] = {}
+    for m in muns:
+        contagem.setdefault(m["regional_cod"], []).append(m["cod6"])
+    return ",".join(max(contagem.values(), key=len))
+
+
+def test_publico_regional_esconde_o_que_e_sensivel(cliente_publico, municipios_da_regional):
+    from sinan.api import servicos
+    q = f"agravo=ACBI&contagem=todas&mun={municipios_da_regional}"
+    visao = cliente_publico.get(f"/api/visao?{q}").json()
+    assert visao["semana"] is None and visao["mes"] is None and visao["canal"] is None
+    assert visao["indicadores"]["obitos"] is None
+    perfil = cliente_publico.get(f"/api/perfil?{q}").json()
+    assert perfil["evolucao"] is None and perfil["hospitalizado"] is None
+    sens = next(v for v in cliente_publico.get("/api/variaveis?agravo=ACBI").json() if v["campo"] in servicos.CAMPOS_SENSIVEIS)
+    assert cliente_publico.get(f"/api/variavel?{q}&id={sens['id']}").json()["valores"] == []
+    linhas = cliente_publico.get(f"/api/mapa?{q}").json()["municipios"]
+    assert len(linhas) > 1 and all("obitos" not in r for r in linhas)
+    csv = cliente_publico.get(f"/api/exportar?{q}&formato=municipios").content.decode("utf-8-sig")
+    assert "Óbitos" not in csv.splitlines()[0]
+
+
+# ---------------------------------------------------------------- óbitos em investigação (N26)
+@pytest.fixture
+def publico_dengue(dados_dengue, monkeypatch):
+    monkeypatch.setenv("SINAN_MODO", "publico")
+    monkeypatch.setenv("SINAN_HOSTS", DOMINIO)
+    with TestClient(criar_app(), base_url=f"https://{DOMINIO}") as c:
+        yield c
+
+
+def test_publico_municipio_sem_obitos_em_investigacao(publico_dengue):
+    for rota in ("visao", "mapa", "perfil"):
+        ind = publico_dengue.get(f"/api/{rota}?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+        assert ind["obitos_investigacao"] is None, rota
+        assert ind["notificacoes"] == 7
+    csv = publico_dengue.get("/api/exportar?agravo=DENG&ini=2024&fim=2024&formato=municipios&mun=140010").content
+    assert "investiga" not in csv.decode("utf-8-sig").lower()
+
+
+def test_publico_estado_mostra_obitos_em_investigacao(publico_dengue):
+    ind = publico_dengue.get("/api/visao?agravo=DENG&ini=2024&fim=2024").json()["indicadores"]
+    assert ind["obitos_investigacao"] == 3
+
+
+def test_local_municipio_mostra_obitos_em_investigacao(dados_dengue):
+    from starlette.testclient import TestClient as Cliente
+
+    from sinan.api import app
+    with Cliente(app, base_url="http://localhost:8501") as c:
+        ind = c.get("/api/visao?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+    assert ind["obitos_investigacao"] == 3
+
+
+def test_agravo_sem_a_categoria_nao_mostra_zero(cliente):
+    assert cliente.get("/api/visao?agravo=ACBI&contagem=todas").json()["indicadores"]["obitos_investigacao"] is None

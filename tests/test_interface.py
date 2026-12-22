@@ -47,6 +47,26 @@ def test_index_carrega_main_como_modulo():
     assert "app.js" not in html
 
 
+def test_index_aplica_o_tema_antes_do_css():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    tema = '<script src="/static/js/tema-inicial.js"></script>'
+    assert tema in html
+    assert html.index(tema) < html.index('<link rel="stylesheet"')  # senão a página "pisca" no tema errado
+
+
+_ATRIBUTO_EVENTO = re.compile(r"""\son[a-z]+\s*=\s*["'`]""", re.I)
+
+
+@pytest.mark.parametrize("arquivo", [WEB / "index.html", *MODULOS], ids=lambda p: p.relative_to(WEB).as_posix())
+def test_sem_codigo_embutido(arquivo):
+    # o site publicado só roda scripts de arquivo (Content-Security-Policy "script-src 'self'" no Caddyfile):
+    # <script> sem src, onclick="..." ou javascript: funcionariam no computador e quebrariam só no site
+    texto = arquivo.read_text(encoding="utf-8")
+    assert not _ATRIBUTO_EVENTO.search(texto), "use addEventListener em vez de onclick=\"...\""
+    assert "javascript:" not in texto.lower()
+    assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", texto), "<script> embutido: coloque o código num arquivo"
+
+
 def test_servidor_entrega_os_modulos(cliente):
     for arquivo in MODULOS:
         caminho = "/static/" + arquivo.relative_to(WEB).as_posix()
@@ -141,8 +161,9 @@ def test_mapa_tem_incidencia_suavizada():
     assert "Number.isFinite" in mapa.split("function desenharMapa")[1]  # escala só com números
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "Incidência suavizada" in sobre
-    assert ("A incidência não aparece com filtro de sexo ou faixa etária, "
-            "nem na contagem pelo município de notificação, porque a população não corresponde aos casos.") in sobre
+    assert ("A incidência também não aparece na contagem pelo município de notificação, "
+            "porque a população não corresponde aos casos.") in sobre
+    assert "divide pela população do mesmo sexo e faixa etária" in sobre  # N26
 
 
 def test_painel_lateral_mostra_incidencia_suavizada():
@@ -247,7 +268,7 @@ def test_esperado_ate_com_uma_casa_e_motivos_do_alerta():
 
 def test_tabela_comeca_pelo_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
-    assert 'col: sem ? "alerta" : "casos"' in t
+    assert 'estado.porRegional ? estado.medida : sem ? "alerta" : "casos"' in t  # por município, com alerta, começa por ele
     assert "casos_semana" not in t.split(".sort(")[1].split("});")[0]  # D7: a ordem não revela a contagem da semana
 
 
@@ -422,7 +443,7 @@ def test_impressao_importada_por_ultimo():
 def test_impressao_esconde_o_que_nao_e_conteudo():
     css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
     assert "@media print" in css and "@page" in css and "html.imprimindo" in css
-    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]",
+    for sel in (".sidebar", ".menu-abrir", ".cabecalho-acoes", ".filtros", ".tooltip", "[data-imagem]", ".tabela-grafico > summary",
                 ".btn", ".zoom", ".busca", ".alerta .fechar"):
         assert sel in css, sel
     assert "print-color-adjust: exact" in css
@@ -482,3 +503,137 @@ def test_impressao_tabelas_cabem_na_folha():
     impressao = css.split("@media print", 1)[1]
     assert re.search(r"\.tabela-wrap\s*\{[^}]*overflow:\s*visible", impressao)
     assert re.search(r"th,\s*td\s*\{[^}]*white-space:\s*normal", impressao)
+
+
+def test_dicas_abrem_com_o_foco_e_fecham_com_esc():
+    dica = (WEB / "js/componentes/dica.js").read_text(encoding="utf-8")
+    for t in ('"focusin"', '"focusout"', '"Escape"', "alvoDaDica", "juntarId", "tirarId", "setTimeout"):
+        assert t in dica, t
+    assert 'role="tooltip"' in (WEB / "index.html").read_text(encoding="utf-8")
+    css = (WEB / "css/componentes/blocos.css").read_text(encoding="utf-8")
+    assert ".tooltip.interativa" in css and "pointer-events: auto" in css
+
+
+def test_todo_data_tip_recebe_foco():
+    # hoje passa (.info e .kpi-var têm tabindex="0"); protege as dicas futuras
+    for arq in MODULOS:
+        for tag in re.findall(r"<[^<>]*\sdata-tip=[^<>]*>", arq.read_text(encoding="utf-8")):
+            assert re.match(r"<(button|a|input)\b", tag) or 'tabindex="0"' in tag, f"{arq.name}: {tag[:60]}"
+
+
+def test_titulos_da_tabela_ordenam_pelo_teclado():
+    tabela = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8").split("function tabelaMunicipios")[1]
+    assert '<button type="button" class="botao-ord"' in tabela
+    assert '"none"' not in tabela  # aria-sort só na coluna ordenada
+    assert 'aria-hidden="true"' in tabela  # a seta não é lida, quem informa é o aria-sort
+    assert ".focus()" in tabela  # o foco volta ao título depois de redesenhar
+    assert '<caption class="so-leitor">' in tabela  # avisa que os títulos ordenam
+    assert 'aria-live="polite"' in tabela and "em ordem" in tabela
+    css = (WEB / "css/componentes/tabelas.css").read_text(encoding="utf-8")
+    assert ".botao-ord" in css
+    assert ".so-leitor" in (WEB / "css/base/base.css").read_text(encoding="utf-8")
+    assert "botao-ord" not in (WEB / "css/impressao.css").read_text(encoding="utf-8")  # título continua impresso
+
+
+def test_trocar_de_tela_fecha_a_dica():
+    # o elemento com foco some no innerHTML sem garantia de focusout: a dica ficaria aberta na tela nova
+    rot = (WEB / "js/roteador.js").read_text(encoding="utf-8")
+    assert "reiniciarDica();" in rot.split("limparGraficos();")[1].split("raiz.innerHTML")[0]
+
+
+def test_municipio_escolhido_sem_mouse():
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert '<select id="sel-mun"' in mapa and 'for="sel-mun"' in mapa and "Ver detalhes do município" in mapa
+    assert mapa.count("selecionarMunicipio(") >= 3  # definição + clique no mapa + lista
+    sel = mapa.split("function selecionarMunicipio")[1].split("\nfunction ")[0]
+    assert "estado.f" not in sel and "desenhar()" not in sel and "desenharMapa" not in sel
+    assert "tabela" in mapa.split('role="img"')[1].split(">")[0]  # a descrição do mapa aponta para a tabela
+    lista = mapa.split("function listaMunicipios")[1].split("\nfunction ")[0]
+    assert "cod6.localeCompare" in lista  # desempate: há nomes repetidos entre UFs
+    assert "escolha-mun" in (WEB / "css/impressao.css").read_text(encoding="utf-8")
+
+
+def test_cada_grafico_tem_ver_em_tabela():
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    trecho = graf[graf.index("export function plot"):graf.index("export async function salvarImagem")]
+    for t in ("dadosDaTabela", "<details", "Ver em tabela", "<caption", 'scope="col"', 'scope="row"',
+              '"role", "img"', '"afterend"', "esc(s.nome)", "`. ${traco}`"):
+        assert t in trecho, t  # tabela é irmã do gráfico, fora do role="img"
+    assert "tabela = " not in trecho  # toda chamada diz o nome da primeira coluna
+    for arq in ("visao.js", "perfil.js"):
+        js = (WEB / "js/paginas" / arq).read_text(encoding="utf-8")
+        assert js.count("plot($(") == js.count("categoria:"), arq
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    assert visao.count("name: t") == 2  # ano e mês entram na tabela
+    assert "limites: encerradas" in visao  # semanas sem casos não viram "sem dado"; o servidor diz até onde
+
+
+def test_impressao_mostra_tabela_aberta_e_esconde_o_botao():
+    css = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert css.count(".tabela-grafico > summary") == 2
+    assert not re.search(r"\.tabela-grafico\s*[,{]", css)  # o details inteiro nunca é escondido
+    assert ":not(:has(details[open]))" in css  # cartão com tabela longa pode quebrar a página
+    assert ".js-plotly-plot { break-inside: avoid; }" in css  # o gráfico em si não se parte
+    assert ".tabela-grafico .tabela-wrap { max-height: none; }" in css  # sem corte no papel
+
+
+def test_link_para_pular_o_menu():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert html.index('class="pular"') < html.index('id="sidebar"')
+    assert 'href="#pagina"' in html and '<div id="pagina" tabindex="-1"></div>' in html  # pula também o botão do menu
+    main = (WEB / "js/main.js").read_text(encoding="utf-8")
+    linha = main.split('$(".pular")')[1].split("\n")[0]
+    assert "preventDefault" in linha and '"#pagina"' in linha and "focus()" in linha  # sem troca de tela
+    css = (WEB / "css/base/estrutura.css").read_text(encoding="utf-8")
+    assert ".pular" in css and not re.search(r"outline:\s*(none|0)", css)
+    imp = (WEB / "css/impressao.css").read_text(encoding="utf-8")
+    assert imp.count(".pular") == 2
+
+
+def test_aria_label_so_com_papel():
+    # aria-label em <span>/<div> sem role é proibido (o Lighthouse reprova): o ícone "i" é imagem, a variação é nota
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert '<span class="info" role="img"' in kpis and '<div class="kpi-var" role="note"' in kpis
+    filtros = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
+    assert '<span class="badge" aria-label' not in filtros and 'class="so-leitor">${extras} filtro' in filtros
+
+
+def test_obitos_em_investigacao_no_quadro_e_no_sobre():
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert "obitos_investigacao" in kpis and "em investigação" in kpis
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "<dt>Óbito em investigação</dt>" in sobre
+
+
+def test_anos_da_populacao_por_sexo_vem_do_servidor():
+    # fixos no JS, ficariam errados quando o arquivo de população for atualizado
+    for arq in ("js/componentes/kpis.js", "js/paginas/sobre.js"):
+        texto = (WEB / arq).read_text(encoding="utf-8")
+        assert "2015" not in texto and "anos_populacao_sexo_idade" in texto, arq
+
+
+def test_clique_filtra_so_categorias_que_sao_filtros():
+    # N21: só faixa etária (pirâmide), ano e município filtram; raça/cor não é filtro do painel
+    perfil = (WEB / "js/paginas/perfil.js").read_text(encoding="utf-8")
+    visao = (WEB / "js/paginas/visao.js").read_text(encoding="utf-8")
+    graf = (WEB / "js/componentes/graficos.js").read_text(encoding="utf-8")
+    barras = (WEB / "js/componentes/barras.js").read_text(encoding="utf-8")
+    mapa = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
+    assert "filtrar:" in perfil and "faixa: [" in perfil
+    assert "filtrar:" in visao and "ini: +" in visao
+    assert "filtrarPeloGrafico({ mun: [cod], reg: \"\" }" in mapa
+    assert "button" not in barras  # quadros do perfil (raça/cor, evolução...) não filtram
+    assert graf.count('"plotly_click"') == 1 and "el._clique" in graf  # um ouvinte só, mesmo ao redesenhar pelo tema
+
+
+def test_quadro_diz_a_base_dos_obitos_em_investigacao():
+    # o quadro conta as não descartadas (prováveis); o gráfico Evolução segue a contagem escolhida
+    kpis = (WEB / "js/componentes/kpis.js").read_text(encoding="utf-8")
+    assert "em investigação entre os prováveis`" in kpis
+
+
+def test_sobre_avisa_que_a_populacao_por_sexo_difere_bastante_ate_2021():
+    # até 2021 centenas de municípios diferem mais de 20% da população do IBGE; de 2022 em diante, quase nada
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert "difere um pouco" not in sobre
+    assert "Até 2021" in sobre and "mais de 20%" in sobre

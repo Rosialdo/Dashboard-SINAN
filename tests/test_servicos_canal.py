@@ -386,3 +386,19 @@ def test_cada_uf_usa_os_seus_anos_candidatos(monkeypatch):
 def test_janela_pendencias():
     assert servicos.janela_pendencias({"ano": 2026, "semana": 44}) == (2025, 2026)
     assert servicos.janela_pendencias({"ano": 2020, "semana": 53}) == (2019, 2021)
+
+
+def test_semanas_do_ano_epidemiologico():
+    # 53 semanas quando o ano começa perto de uma quarta-feira (regra do Ministério da Saúde)
+    assert {a: servicos.semanas_do_ano(a) for a in (2014, 2015, 2020, 2024, 2025, 2026)} == \
+        {2014: 53, 2015: 52, 2020: 53, 2024: 52, 2025: 53, 2026: 52}
+
+
+def test_semanas_encerradas_por_ano(monkeypatch):
+    # a tabela da curva semanal mostra 0 até a semana encerrada e "sem dado" depois; ano não coberto fica de fora
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: date(2026, 11, 23))  # semana 46 de 2026
+    monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: [2022, 2024, 2025, 2026])
+    f = cq.Filtro(agravo="DENG", ano_ini=2022, ano_fim=2026)
+    assert servicos.semanas_encerradas(f, ("RR",)) == {"2024": 52, "2025": 53, "2026": 46}  # 2022 e 2023 sem o ano seguinte
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: None)
+    assert servicos.semanas_encerradas(f, ("RR",)) == {}

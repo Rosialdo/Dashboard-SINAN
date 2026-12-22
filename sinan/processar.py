@@ -7,6 +7,7 @@ colunas derivadas (nomes em minúsculas) usadas pelo dashboard.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
@@ -88,6 +89,20 @@ def _mapear(conv: Conversor | None, serie: pd.Series | None, padrao: dict[str, s
 
 def _conversor(agravo: cat.Agravo, campo: str) -> Conversor | None:
     return conversor_do_campo(agravo.arquivo_def, campo)
+
+
+# evolução "Óbito em investigação" (EVOLUCAO = 4 em dengue e chikungunya): o óbito ainda não foi
+# atribuído ao agravo, por isso não entra nos óbitos; é contado à parte, entre as não descartadas
+_OBITO_INVESTIGACAO = "^[óo]bito.*investiga"
+SQL_OBITO_INVESTIGACAO = f"(regexp_matches(lower(evolucao_caso), '{_OBITO_INVESTIGACAO}') AND situacao <> 'Descartado')"
+
+
+def tem_obito_em_investigacao(codigo: str) -> bool:
+    """A ficha do agravo tem a evolução "Óbito em investigação" (rótulos oficiais do TabNet)."""
+    agravo = cat.obter(codigo)
+    conv = _conversor(agravo, agravo.campo_evolucao)
+    rotulos = conv.rotulos if conv else (agravo.rotulos or {}).get(agravo.campo_evolucao, {}).values()
+    return any(re.match(_OBITO_INVESTIGACAO, r.lower()) for r in rotulos)
 
 
 def _uf_de(cod_uf: pd.Series | None, mun: pd.Series | None, n: int) -> pd.Series:
@@ -215,20 +230,21 @@ def ler_inventario() -> dict:
         return {}
 
 
-def data_dos_arquivos(agravo: str) -> date | None:
-    """Maior data de geração dos arquivos do DATASUS (``data_ftp``) do agravo, ou None."""
-    datas = []
-    for item in ler_inventario().values():
-        if item.get("agravo") != agravo:
+def data_do_arquivo(item: dict) -> date | None:
+    """Data de geração do arquivo do DATASUS (``data_ftp``) de um item do inventário, ou None."""
+    partes = str(item.get("data_ftp") or "").split()
+    for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
+        try:
+            return datetime.strptime(partes[0], formato).date()
+        except (ValueError, IndexError):
             continue
-        partes = str(item.get("data_ftp") or "").split()
-        for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
-            try:
-                datas.append(datetime.strptime(partes[0], formato).date())
-                break
-            except (ValueError, IndexError):
-                continue
-    return max(datas, default=None)
+    return None
+
+
+def data_dos_arquivos(agravo: str) -> date | None:
+    """Maior data de geração dos arquivos do DATASUS do agravo, ou None."""
+    datas = [data_do_arquivo(item) for item in ler_inventario().values() if item.get("agravo") == agravo]
+    return max(filter(None, datas), default=None)
 
 
 def _salvar_inventario(inv: dict) -> None:

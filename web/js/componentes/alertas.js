@@ -1,9 +1,9 @@
-/* Avisos amarelos/azuis abaixo dos filtros (dados preliminares, avisos do agravo). */
+/* Avisos amarelos/azuis abaixo dos filtros (filtro aplicado por clique, dados preliminares, avisos do agravo). */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual } from "../nucleo/filtros.js";
+import { agravoAtual, cliqueAtivo, desfazerClique } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
-import { $$, esc } from "../nucleo/util.js";
+import { $, $$, esc } from "../nucleo/util.js";
 
 export function htmlAlertas() {
   const ag = agravoAtual(), f = estado.f, m = estado.meta;
@@ -17,12 +17,24 @@ export function htmlAlertas() {
   if (ag.aviso && (!ag.aviso_so_amazonia || ufsArea.some((u) => m.amazonia_legal.includes(u)))) {
     avisos.push(["aviso-" + ag.codigo, "info", ag.aviso]);
   }
-  return avisos.filter(([k]) => !estado.dispensados.has(k)).map(([k, tipo, txt]) => `
+  return htmlClique() + avisos.filter(([k]) => !estado.dispensados.has(k)).map(([k, tipo, txt]) => `
     <div class="alerta ${tipo}" role="status">${ico(tipo === "info" ? "info" : "alerta")}<span>${esc(txt)}</span>
       <button class="fechar" data-dispensar="${k}" aria-label="Fechar aviso">${ico("fechar")}</button></div>`).join("");
 }
 
+/** Filtro aplicado por um clique no gráfico ou no mapa, com o botão para voltar ao recorte de antes. */
+function htmlClique() {
+  const c = cliqueAtivo();
+  // sem clique ativo (desfeito ou mudado pela barra), o anúncio para leitor de tela não pode ficar com o texto velho
+  if (!c) { const anuncio = document.getElementById("anuncio"); if (anuncio) anuncio.textContent = ""; }
+  return c ? `
+    <div class="alerta info filtro-clique">${ico("funil")}<span id="texto-clique">${Object.keys(c.textos).length > 1 ? "Filtros aplicados" : "Filtro aplicado"}: ${esc(c.texto)}.</span>
+      <button type="button" class="btn-link" id="desfazer-clique" aria-describedby="texto-clique">Desfazer</button></div>` : "";
+}
+
 export function ligarAlertas(raiz) {
+  const desfazer = $("#desfazer-clique", raiz);
+  if (desfazer) desfazer.onclick = desfazerClique;
   $$("[data-dispensar]", raiz).forEach((b) => b.onclick = () => {
     estado.dispensados.add(b.dataset.dispensar);
     b.closest(".alerta").remove();
