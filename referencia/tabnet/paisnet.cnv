@@ -1,0 +1,268 @@
+; paisnet.dbf do TabNet: nomes de ID_PAIS e COPAISINF
+266  4
+    1  BRASIL                                              1
+    2  GABAO                                               2
+    3  GEORGIA                                             3
+    4  IEMEN                                               4
+    5  LIBIA                                               5
+    6  MARROCOS                                            6
+    7  PERU                                                7
+    8  SEYCHELLES                                          8
+    9  SUIÇA                                               9
+   10  TURCOMENISTAO, REPUBLICA DO                         10
+   11  SOMALIA                                             11
+   12  BARBADOS                                            12
+   13  CAMBOJA (KAMPUCHEA)                                 13
+   14  CAZAQUISTAO, REPUBLICA DO                           14
+   15  GUINE                                               15
+   16  IRAQUE                                              16
+   17  IRLANDA                                             17
+   18  ISLANDIA                                            18
+   19  ITALIA                                              19
+   20  LIECHTENSTEIN                                       20
+   21  MEXICO                                              21
+   22  MOÇAMBIQUE                                          22
+   23  SUECIA                                              23
+   24  NORUEGA                                             24
+   25  POLONIA                                             25
+   26  REPUBLICA TCHECA                                    26
+   27  SANTA LUCIA                                         27
+   28  SUDAO                                               28
+   29  TAIWAN (FORMOSA, REPUBLICA DA CHINA)                29
+   30  UZBEQUISTAO                                         30
+   31  ANGOLA, REPUBLICA DE                                31
+   32  ARGENTINA                                           32
+   33  BRUNEI                                              33
+   34  COREIA, REPUBLICA DA (COREIA DO SUL)                34
+   35  LUXEMBURGO                                          35
+   36  MALDIVAS                                            36
+   37  PAISES BAIXOS (HOLANDA)                             37
+   38  REINO UNIDO                                         38
+   39  UCRANIA                                             39
+   40  VIETNA                                              40
+   41  ALEMANHA                                            41
+   42  ANTIGUA E BARBUDA                                   42
+   43  BELGICA                                             43
+   44  ESPANHA                                             44
+   45  ESTADOS UNIDOS DA AMERICA                           45
+   46  FRANCA                                              46
+   47  KUWAIT, ESTADO DO (COVEITE)                         47
+   48  ROMENIA                                             48
+   49  RUSSIA, FEDERAÇAO DA                                49
+   50  SIRIA, REPUBLICA ARABE DA                           50
+   51  ZAIRE                                               51
+   52  ILHAS BAHAMAS                                       52
+   53  ISRAEL                                              54
+   54  JAPAO                                               55
+   55  MONACO, PRINCIPADO                                  56
+   56  PORTO RICO                                          57
+   57  GUADALUPE                                           58
+   58  ANTILHAS HOLANDESAS                                 59
+   59  DJIBUTI                                             60
+   60  BUTAO                                               61
+   61  MYANMAR                                             62
+   62  NAURU                                               63
+   63  TUVALU                                              64
+   64  ALBANIA, REPUBLICA DA                               65
+   65  ARGELIA                                             66
+   66  BELIZE                                              67
+   67  BOLIVIA                                             68
+   68  BOTSUANA                                            69
+   69  ERITREIA                                            70
+   70  EQUADOR                                             71
+   71  HONDURAS                                            72
+   72  LAOS, REPUBLICA DEMOCRATICA POPULAR                 73
+   73  LESOTO                                              74
+   74  LIBANO                                              75
+   75  LIBERIA                                             76
+   76  MALI                                                77
+   77  MONGOLIA                                            78
+   78  NAMIBIA                                             79
+   79  NIUE, ILHA                                          80
+   80  QUIRGUISTAO                                         81
+   81  QUIRIBATI                                           82
+   82  SUAZILANDIA                                         83
+   83  SURINAME                                            84
+   84  TADJIQUISTAO, REPUBLICA DO                          85
+   85  TANZANIA, REPUBLICA UNIDA DA                        86
+   86  TOGO                                                88
+   87  TONGA                                               89
+   88  TRINIDAD E TOBAGO                                   90
+   89  TUNISIA                                             91
+   90  AUSTRALIA                                           92
+   91  ILHAS BAHREIN                                       93
+   92  BIELORUSSIA                                         94
+   93  CABO VERDE, REPUBLICA DE                            95
+   94  CANADA                                              96
+   95  CATAR                                               97
+   96  CHADE                                               98
+   97  CHIPRE                                              99
+   98  COSTA RICA                                          100
+   99  DOMINICA                                            101
+  100  EGITO                                               102
+  101  EL SALVADOR                                         103
+  102  ESLOVAQUIA                                          104
+  103  ESTONIA, REPUBLICA DA                               105
+  104  FIJI                                                106
+  105  FILIPINAS                                           107
+  106  GAMBIA                                              108
+  107  GANA                                                109
+  108  GUATEMALA                                           110
+  109  GUIANA FRANCESA                                     111
+  110  GUINE-BISSAU                                        112
+  111  GUINE EQUATORIAL                                    113
+  112  HAITI                                               114
+  113  ILHAS MARSHAL                                       115
+  114  IRA, REPUBLICA ISLAMICA DO                          116
+  115  LITUANIA, REPUBLICA DA                              118
+  116  MACEDONIA                                           119
+  117  MALAUI                                              120
+  118  MAURITANIA                                          121
+  119  MOLDAVIA, REPUBLICA DA                              122
+  120  NEPAL                                               123
+  121  PANAMA                                              124
+  122  PAQUISTAO                                           125
+  123  PARAGUAI                                            126
+  124  QUENIA                                              127
+  125  REPUBLICA CENTRO-AFRICANA                           128
+  126  REPUBLICA DOMINICANA                                129
+  127  ILHAS SALOMAO                                       130
+  128  SAMOA, ESTADO INDEPENDENTE DE (SAMOA OCIDENTAL)     131
+  129  SAN MARINO                                          132
+  130  SENEGAL                                             133
+  131  SERRA LEOA                                          134
+  132  SRI LANKA                                           135
+  133  TURQUIA, REPUBLICA DA                               136
+  134  URUGUAI                                             137
+  135  VENEZUELA                                           138
+  136  ZIMBABUE                                            139
+  137  AFRICA DO SUL                                       140
+  138  ARABIA SAUDITA                                      141
+  139  ARMENIA, REPUBLICA DA                               142
+  140  AUSTRIA                                             143
+  141  AZERBAIJAO, REPUBLICA DO                            144
+  142  BANGLADESH                                          145
+  143  BENIN                                               146
+  144  BOSNIA-HERZEGOVINA, REPUBLICA DA                    147
+  145  BULGARIA, REPUBLICA DA                              148
+  146  BURKINA FASO                                        149
+  147  BURUNDI                                             150
+  148  COLOMBIA                                            151
+  149  CAMAROES                                            152
+  150  CONGO, REPUBLICA DO (BRAZZAVILLE)                   153
+  151  COSTA DO MARFIM                                     154
+  152  CROACIA                                             155
+  153  CUBA                                                156
+  154  EMIRADOS ARABES UNIDOS                              157
+  155  ESLOVENIA                                           158
+  156  ETIOPIA                                             159
+  157  FINLANDIA                                           160
+  158  GRANADA                                             161
+  159  GRECIA                                              162
+  160  HUNGRIA, REPUBLICA DA                               163
+  161  INDIA                                               164
+  162  INDONESIA                                           165
+  163  JAMAICA                                             166
+  164  JORDANIA                                            167
+  165  LETONIA, REPUBLICA DA                               168
+  166  MADAGASCAR                                          170
+  167  MALASIA                                             171
+  168  MALTA                                               172
+  169  MAURICIO                                            173
+  170  MICRONESIA, ESTADOS FEDERADOS DA                    174
+  171  NICARAGUA                                           175
+  172  NIGER                                               176
+  173  NIGERIA                                             177
+  174  NOVA ZELANDIA                                       178
+  175  OMA, SULTANATO                                      179
+  176  PALAU                                               180
+  177  PAPUA NOVA GUINE                                    181
+  178  PORTUGAL                                            182
+  179  SAO CRISTOVAO E NEVES, ILHAS                        183
+  180  SAO VICENTE E GRANADINAS                            184
+  181  SAO TOME E PRINCIPE                                 185
+  182  TAILANDIA                                           186
+  183  TAITI                                               187
+  184  UGANDA                                              188
+  185  VANUATU                                             189
+  186  ZAMBIA                                              190
+  187  AFEGANISTAO                                         191
+  188  CHILE                                               192
+  189  CHINA, REPUBLICA POPULAR                            193
+  190  CINGAPURA                                           194
+  191  COREIA, REPUBLICA POPULAR DEMOCRATICA DA (COREIA D  195
+  192  DINAMARCA                                           196
+  193  TIMOR LESTE                                         198
+  194  GUIANA                                              199
+  195  ILHAS FALKLAND (MALVINAS)                           200
+  196  ANDORRA                                             201
+  197  ILHAS COMORES                                       202
+  198  ILHAS COOK                                          203
+  199  SERVIA E MONTENEGRO                                 204
+  200  RUANDA                                              205
+  201  ESCOCIA                                             206
+  202  ANGUILLA                                            207
+  203  ARUBA                                               208
+  204  BERMUDAS                                            209
+  205  GIBRALTAR                                           210
+  206  GROENLANDIA                                         211
+  207  GUAM                                                212
+  208  HONG KONG                                           213
+  209  ILHA CHRISTMAS (NAVIDAD)                            214
+  210  NORFOLK, ILHA                                       215
+  211  ILHAS CAYMAN                                        216
+  212  ILHAS DE GUERNSEY                                   217
+  213  ILHAS DE JERSEY                                     218
+  214  ILHAS FAROE                                         219
+  215  ILHAS GEORGIA DO SUL E ILHAS SANDWICH DO SUL        220
+  216  ILHAS SVALBARD E JAN MAYEN                          221
+  217  TURCAS E CAICOS,ILHAS                               222
+  218  ILHAS VIRGENS AMERICANAS                            223
+  219  ILHAS VIRGENS BRITANICAS                            224
+  220  ILHAS PITCAIRN                                      225
+  221  ILHAS REUNIAO                                       226
+  222  ILHAS SANTA HELENA                                  227
+  223  TOQUELAU,ILHAS                                      228
+  224  ILHAS WALLIS E FUTUNA                               229
+  225  SERVIA                                              230
+  226  MONTENEGRO                                          231
+  227  MACAU                                               232
+  228  MARTINICA                                           233
+  229  MAYOTTE, ILHA                                       234
+  230  MONTSERRAT                                          235
+  231  NOVA CALEDONIA                                      236
+  232  POLINESIA FRANCESA                                  237
+  233  SAARA OCIDENTAL                                     238
+  234  SAMOA AMERICANA                                     239
+  235  SAO PEDRO E MIQUELON                                240
+  236  VATICANO, ESTADO DA CIDADE DO                       241
+  237  ANTARCTICA                                          261
+  238  ILHAS PHOENIX                                       478
+  239  MIANMAR, UNIAO DE (BIRMANIA)                        479
+  240  CONGO, REPUBLICA DEMOCRATICA DO (ZAIRE)             480
+  241  ILHA DE MAN                                         481
+  242  ESTADO DA PALESTINA                                 482
+  243  Tobago                                              483
+  244  IUGOSLAVIA                                          484
+  245  Malavi                                              485
+  246  Moldova                                             486
+  247  Macau                                               487
+  248  COREIA DO NORTE                                     488
+  249  NAo Informado                                       489
+  250  Paris                                               490
+  251  Republica Eslovaca                                  491
+  252  Kiribati                                            492
+  253  Republica Togolesa                                  493
+  254  Guine                                               494
+  255  Lemen                                               495
+  256  Seicheles                                           496
+  257  Republica  Quirguiz                                 497
+  258  REPUBLICA DO SUDAO DO SUL                           526
+  259  ILHAS MARIANAS DO NORTE                             527
+  260  ILHAS SVALBARD AND JAN MAYEN                        528
+  261  ESTADOS UNIDOS Ilhas Menores                        529
+  262  ILHAS ALAND                                         535
+  263  ILHAS BOUVET                                        539
+  264  TERRITORIO BRITANICO DO OCEANO INDICO               541
+  265  TERRITORIOS FRANCESES DO SUL                        543
+  266  ILHA HEARD E ILHAS MCDONALD                         548
