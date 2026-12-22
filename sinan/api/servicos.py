@@ -308,6 +308,26 @@ def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
     return {a: min(s, f.sem_fim or 53) for a, s in r.items()}
 
 
+SEMANAS_INCOMPLETAS = 4  # regra fixa: a maior parte das fichas é digitada até 4 semanas depois dos sintomas
+
+
+def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
+    """A semana da data de referência (mesmo em curso) e as 3 anteriores: ainda recebem fichas atrasadas.
+
+    Só as do ano epidemiológico dessa data e do intervalo do filtro: o eixo da curva é o mesmo para todos os anos, e
+    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar ou sem o arquivo do ano na área."""
+    d = data_referencia(f.agravo)
+    if d is None:
+        return None
+    dias = pd.Series([pd.Timestamp(d - timedelta(weeks=k)) for k in reversed(range(SEMANAS_INCOMPLETAS))])
+    anos, sem = semana_epidemiologica(dias)
+    ano = int(anos.iloc[-1])
+    if not f.ano_ini <= ano <= f.ano_fim or ano not in cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area)):
+        return None
+    semanas = [int(s) for s in sem[(anos == ano) & sem.between(f.sem_ini or 1, f.sem_fim or 53)]]
+    return {"ano": ano, "semanas": semanas} if semanas else None
+
+
 def janela_pendencias(s: dict) -> tuple[int, int]:
     """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
     return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])
