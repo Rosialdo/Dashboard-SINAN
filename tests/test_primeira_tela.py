@@ -383,3 +383,44 @@ def test_mapa_e_tabela_por_regional(abrir):
     assert pg.input_value("#busca-mun") == ""  # a busca de uma tabela não vale para a outra
     assert pg.locator("#tab-mun tbody tr").count() == n_mun
     assert pg.inner_text("#tit-tabela") == "Municípios"
+
+
+# ------------------------------------------------------------ data de cada ano e limpar filtros (N30)
+
+def com_varios_anos(pg):
+    """Acrescenta à amostra (2006) os anos de 2001 a 2008, com as datas dos arquivos e um ano sem data."""
+    def meta(rota):
+        r = rota.fetch()
+        d = r.json()
+        d["publico"] = False
+        for a in d["agravos"]:
+            a.update(todos_casos=False, provaveis=True, anos=list(range(2001, 2009)),
+                     datas={str(ano): f"2026-05-{ano - 2000:02d}" for ano in range(2001, 2008)})
+        outro = {**d["agravos"][0], "codigo": "DENG", "nome": "Dengue"}
+        d["agravos"].append(outro)  # o padrão é a dengue, quando existe
+        rota.fulfill(response=r, body=json.dumps(d))
+    pg.route("**/api/meta*", meta)
+
+
+def abrir_varios_anos(navegador, endereco, tamanho, tela="perfil"):
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    com_varios_anos(pg)
+    pg.goto(f"{endereco}/#/{tela}")
+    pg.wait_for_selector("#pagina .rodape", timeout=20000)
+    return pg
+
+
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, CELULAR], ids=["computador", "celular"])
+def test_rodape_mostra_a_data_de_cada_ano_do_periodo(navegador, endereco, tamanho):
+    pg = abrir_varios_anos(navegador, endereco, tamanho)
+    pg.evaluate("import('/static/js/nucleo/filtros.js').then((m) => m.mudarFiltro({ ini: 2006, fim: 2008 }))")
+    pg.wait_for_function("document.querySelector('.rodape-datas')?.textContent.includes(': 2006')")
+    texto = pg.inner_text(".rodape-datas").replace("\u00a0", " ")
+    assert texto == ("Data do arquivo do DATASUS de cada ano (Dengue): "
+                     "2006 – 06/05/2026; 2007 – 07/05/2026; 2008 – não informada")
+    assert sem_rolagem_lateral(pg)
+    pg.evaluate("location.hash = '#/sobre'")
+    pg.wait_for_function("location.hash === '#/sobre' && document.querySelector('#pagina .rodape')")
+    assert pg.locator(".rodape-datas").count() == 0  # tela sem período escolhido
+    pg.context.close()
