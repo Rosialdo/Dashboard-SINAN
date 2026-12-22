@@ -280,14 +280,10 @@ def anos_sem_coluna(agravo: str, coluna: str) -> list[int]:
     return sorted(int(n) for a, n in anos.items() if n.isdigit() and coluna not in pq.read_schema(a).names)
 
 
-def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
-    """Notificações dentro do prazo, entre as fichas com as duas datas válidas (ver docs: Sobre os dados)."""
-    f_todos = Filtro(**{**f.__dict__, "contagem": "todas"})
-    w, p = f_todos.where()
-    fonte = _fonte(f.agravo)
-    existentes = set(colunas(f.agravo))
-    referencia = data_arquivos or conexao().execute(f"SELECT max(data_notificacao) FROM {fonte}").fetchone()[0]
-    cols, params, disponiveis = ["count(*)"], [], []
+def _prazos_sql(agravo: str, referencia: date | None) -> tuple[list[str], list, list[str]]:
+    """Colunas de contagem dos ``PRAZOS`` (base e no prazo), os parâmetros delas e os prazos que o agravo tem."""
+    existentes = set(colunas(agravo))
+    cols, params, disponiveis = [], [], []
     for id_, campos, ini, fim, limite in PRAZOS:
         if not set(campos) <= existentes:
             continue
@@ -299,26 +295,62 @@ def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
             sem = ("NULLIF(trim(CAST(DT_ENCERRA AS VARCHAR)), '') IS NULL "
                    "AND date_diff('day', data_notificacao, ?) > 60")
             params.append(referencia)
-            sem_anos = anos_sem_coluna(f.agravo, "DT_ENCERRA")
+            sem_anos = anos_sem_coluna(agravo, "DT_ENCERRA")
             if sem_anos:
                 sem += f" AND ano NOT IN ({','.join('?' * len(sem_anos))})"
                 params += sem_anos
             cols.append(f"count(*) FILTER (WHERE {sem})")
-    linha = conexao().execute(f"SELECT {', '.join(cols)} FROM {fonte} WHERE {w}", params + p).fetchone()
-    prazos, k = [], 1
+    return cols, params, disponiveis
+
+
+def _ler_prazos(valores: tuple, disponiveis: list[str]) -> list[dict]:
+    """Uma linha das colunas de ``_prazos_sql`` -> base, no prazo e percentual de cada prazo."""
+    prazos, k = [], 0
     for id_, _, _, _, limite in PRAZOS:
         if id_ not in disponiveis:
             prazos.append({"id": id_, "limite": limite, "disponivel": False})
             continue
-        base, no_prazo = linha[k], linha[k + 1]
+        base, no_prazo = valores[k], valores[k + 1]
         k += 2
         sem_enc = 0
         if id_ == "encerramento":
-            sem_enc, k = linha[k], k + 1
+            sem_enc, k = valores[k], k + 1
             base += sem_enc  # sem data de encerramento há mais de 60 dias: fora do prazo
         prazos.append({"id": id_, "limite": limite, "disponivel": True, "base": base, "no_prazo": no_prazo,
                        "pct": round(100 * no_prazo / base, 1) if base else None, "sem_encerramento": sem_enc})
-    return {"notificacoes": linha[0], "referencia": referencia, "prazos": prazos}
+    return prazos
+
+
+def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
+    """Notificações dentro do prazo, entre as fichas com as duas datas válidas (ver docs: Sobre os dados)."""
+    w, p = replace(f, contagem="todas").where()
+    fonte = _fonte(f.agravo)
+    referencia = data_arquivos or conexao().execute(f"SELECT max(data_notificacao) FROM {fonte}").fetchone()[0]
+    cols, params, disponiveis = _prazos_sql(f.agravo, referencia)
+    linha = conexao().execute(f"SELECT {', '.join(['count(*)', *cols])} FROM {fonte} WHERE {w}", params + p).fetchone()
+    return {"notificacoes": linha[0], "referencia": referencia, "prazos": _ler_prazos(linha[1:], disponiveis)}
+
+
+def qualidade_por_unidade(f: Filtro, referencia: date | None) -> list[dict] | None:
+    """Os prazos de ``qualidade`` e a conta de ``em_aberto_60`` por unidade notificadora e município dela, com mais
+    fichas em aberto primeiro. ``None`` se os arquivos não têm ID_UNIDADE; ``em_aberto_60`` ``None`` se não se aplica."""
+    if "ID_UNIDADE" not in colunas(f.agravo):
+        return None
+    w, p = replace(f, contagem="todas").where()
+    cols, params, disponiveis = _prazos_sql(f.agravo, referencia)
+    aberto, pa = _em_aberto_sql(f.agravo, referencia)
+    aplica = classificacao_disponivel(f.agravo, f.ano_ini, f.ano_fim)
+    unidade = "NULLIF(trim(CAST(ID_UNIDADE AS VARCHAR)), '')"
+    # sem unidade informada é uma linha só, por isso sem município
+    linhas = conexao().execute(
+        f"""SELECT {unidade} un, CASE WHEN {unidade} IS NOT NULL THEN mun_not END mun, count(*) n,
+                   count(*) FILTER (WHERE {aberto}) aberto, {', '.join(cols) or 'NULL'}
+            FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1, 2
+            ORDER BY {'aberto DESC, ' if aplica else ''}n DESC, un NULLS LAST, mun NULLS LAST""",
+        pa + params + p).fetchall()
+    return [{"unidade": un, "mun_not": mun, "notificacoes": n, "em_aberto_60": ab if aplica else None,
+             **{f"{z['id']}_{c}": z.get(c) for z in _ler_prazos(prazos, disponiveis) for c in ("base", "no_prazo", "pct")}}
+            for un, mun, n, ab, *prazos in linhas]
 
 
 def _fora_sem_classificacao(agravo: str) -> tuple[str, list]:
@@ -342,15 +374,20 @@ def classificacao_disponivel(agravo: str, ano_ini: int, ano_fim: int) -> bool | 
     return bool(com_coluna) and bool(classificadas) and not cat.obter(agravo).todos_casos
 
 
-def em_aberto_60(f: Filtro, referencia: date) -> int:
-    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
+def _em_aberto_sql(agravo: str, referencia: date | None) -> tuple[str, list]:
+    """Condição de ficha sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
     Nos anos com CLASSI_FIN, "Notificado" é um lote ainda sem nenhuma classificação, isto é, em aberto."""
+    fora, p = _fora_sem_classificacao(agravo)
+    return (f"situacao IN ('Em aberto/Ign.', 'Notificado') AND date_diff('day', data_notificacao, ?) > 60 AND {fora}",
+            [referencia, *p])
+
+
+def em_aberto_60(f: Filtro, referencia: date) -> int:
+    """Fichas em aberto há mais de 60 dias na ``referencia`` (ver ``_em_aberto_sql``)."""
     w, p = replace(f, contagem="todas").where()
-    fora, pf = _fora_sem_classificacao(f.agravo)
+    aberto, pa = _em_aberto_sql(f.agravo, referencia)
     return conexao().execute(
-        f"SELECT count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Notificado') "
-        f"AND date_diff('day', data_notificacao, ?) > 60) "
-        f"FROM {_fonte(f.agravo)} WHERE {w} AND {fora}", [referencia] + p + pf).fetchone()[0]
+        f"SELECT count(*) FILTER (WHERE {aberto}) FROM {_fonte(f.agravo)} WHERE {w}", pa + p).fetchone()[0]
 
 
 def por_semana(f: Filtro) -> pd.DataFrame:

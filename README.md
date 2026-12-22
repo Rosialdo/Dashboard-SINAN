@@ -56,7 +56,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 - **⚠️ Exige atenção esta semana:** para cada agravo baixado, se a última semana epidemiológica está acima
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
-  encerrados dentro do prazo, com o número de fichas avaliáveis.
+  encerrados dentro do prazo, com o número de fichas avaliáveis. No painel instalado, também por unidade
+  notificadora (código CNES), com as fichas em aberto há mais de 60 dias e exportação para Excel.
 - **📄 Dados e exportação:** tabela dos registros e exportação para Excel ou CSV.
 - **🔎 Outras variáveis** (seção "Avançado", no fim do menu): qualquer campo da ficha de
   notificação (sinais, sintomas, exames, escolaridade...), com os rótulos oficiais do TabNet.

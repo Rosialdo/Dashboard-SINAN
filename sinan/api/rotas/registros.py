@@ -9,6 +9,7 @@ import pandas as pd
 from fastapi import APIRouter, Query, Request
 
 from ... import consultas as cq
+from ... import rotulos
 from .. import cache, servicos
 from ..filtros import Filtros
 from ..respostas import ErroUsuario, anexo, erro, json_resp, registros
@@ -41,7 +42,7 @@ def api_registros(request: Request, ctx: Filtros, pagina: Annotated[int, Query(g
 
 @router.get("/exportar", summary="Baixa os dados filtrados (Excel ou CSV)")
 def api_exportar(request: Request, ctx: Filtros,
-                 formato: Literal["xlsx", "csv", "csv_completo", "municipios", "regionais"] = "xlsx"):
+                 formato: Literal["xlsx", "csv", "csv_completo", "municipios", "regionais", "unidades"] = "xlsx"):
     if request.app.state.publico and formato not in ("municipios", "regionais"):
         return erro(SO_LOCAL, 403)  # fichas individuais não saem do servidor publicado
     f, area = ctx.filtro, ctx.area
@@ -69,6 +70,22 @@ def api_exportar(request: Request, ctx: Filtros,
         if ctx.publico:  # mesma regra da tabela por município
             t = t.drop(columns="Óbitos")
         return anexo(_csv(t), f"{nome}_regionais.csv", CSV)
+
+    if formato == "unidades":
+        unidades = servicos.qualidade_por_unidade(ctx)
+        if unidades is None:
+            raise ErroUsuario("Os arquivos desta doença não trazem o código da unidade que notificou.")
+        colunas = {"unidade": "Unidade notificadora (código CNES)", "municipio": "Município da unidade",
+                   "em_aberto_60": "Fichas em aberto há mais de 60 dias", "notificacoes": "Notificações"}
+        for id_, nome_prazo in (("notificacao", "Notificação"), ("digitacao", "Digitação"),
+                                ("investigacao", "Investigação"), ("encerramento", "Encerramento")):
+            colunas |= {f"{id_}_no_prazo": f"{nome_prazo}: fichas no prazo", f"{id_}_base": f"{nome_prazo}: fichas avaliáveis",
+                        f"{id_}_pct": f"{nome_prazo} no prazo (%)"}
+        t = pd.DataFrame(unidades, columns=list(colunas)).rename(columns=colunas)
+        t.iloc[:, 0] = t.iloc[:, 0].fillna(rotulos.NAO_INFORMADO)
+        buf = io.BytesIO()  # Excel, e não CSV: ao abrir um CSV, o Excel tiraria os zeros à esquerda do código
+        t.to_excel(buf, index=False, sheet_name="por_unidade")
+        return anexo(buf.getvalue(), f"{nome}_unidades.xlsx", XLSX)
 
     completo = formato == "csv_completo"
     df = cq.registros(f, limite=LIMITE_EXCEL if formato == "xlsx" else None, todas_colunas=completo)
