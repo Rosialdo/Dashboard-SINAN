@@ -133,6 +133,16 @@ def test_ficha_sem_o_campo_nao_vira_zero(raiz):
     assert r["pais_infeccao"] is None and r["indigenas"]["total"]["indigenas"] == 3
 
 
+@pytest.mark.parametrize("campo, chave", [("CS_RACA", "indigenas"), ("COPAISINF", "pais_infeccao")])
+def test_periodo_sem_nenhum_ano_baixado(raiz, campo, chave):
+    _gravar(raiz, FICHAS)
+    r = _perfil("&ini=2023&fim=2023")["recortes"][chave]  # o campo existe na ficha: zero caso, sem erro
+    assert (r["total"] if chave == "indigenas" else r)["casos"] == 0
+    _gravar(raiz, FICHAS, sem=(campo,))
+    r = _perfil("&ini=2023&fim=2023")["recortes"]
+    assert r[chave] is None and sum(v is None for v in r.values()) == 1
+
+
 def test_ano_sem_o_campo_fica_fora_da_conta(raiz):
     _gravar(raiz, FICHAS)
     _gravar(raiz, FICHAS, ano=2023, sem=("COPAISINF",))

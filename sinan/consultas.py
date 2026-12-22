@@ -421,7 +421,8 @@ def _where_com_coluna(f: Filtro, coluna: str) -> tuple[str, list, list[int]] | N
     fora; ``None`` se nenhum ano do período tem a coluna (a pergunta não existe na ficha)."""
     periodo = [a for a in anos(f.agravo) if f.ano_ini <= a <= f.ano_fim]
     fora = [a for a in anos_sem_coluna(f.agravo, coluna) if a in periodo]
-    if fora and len(fora) == len(periodo):
+    # sem nenhum ano baixado no período, só o conjunto de colunas do agravo diz se o campo existe
+    if coluna not in colunas(f.agravo) or (fora and len(fora) == len(periodo)):
         return None
     w, p = f.where()
     if fora:
