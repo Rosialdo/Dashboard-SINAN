@@ -23,10 +23,13 @@ export const guardar = {
   gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } },
 };
 
+/** Filtros de quem abre o painel pela primeira vez; normalizarFiltros() completa agravo e anos. */
+export const filtrosPadrao = () => ({ agravo: "", ini: null, fim: null, mun: [], local: "res", contagem: "confirmados",
+                                      sexo: [], faixa: [], ufs: [], semini: null, semfim: null, reg: "" });
+
 export const estado = {
   meta: null,             // resposta de /api/meta (agravos, anos, UFs, municípios)
-  f: Object.assign({ agravo: "", ini: null, fim: null, mun: [], local: "res", contagem: "confirmados",
-                     sexo: [], faixa: [], ufs: [], semini: null, semfim: null, reg: "" }, guardar.ler("filtros", {})),
+  f: Object.assign(filtrosPadrao(), guardar.ler("filtros", {})),
   dispensados: new Set(), // avisos que o usuário fechou
   pedido: 0,              // aumenta a cada troca de tela: respostas antigas são ignoradas
   varId: null,            // variável aberta na tela "Outras variáveis"

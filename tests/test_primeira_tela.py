@@ -424,3 +424,39 @@ def test_rodape_mostra_a_data_de_cada_ano_do_periodo(navegador, endereco, tamanh
     pg.wait_for_function("location.hash === '#/sobre' && document.querySelector('#pagina .rodape')")
     assert pg.locator(".rodape-datas").count() == 0  # tela sem período escolhido
     pg.context.close()
+
+
+ESTADO = """() => import('/static/js/nucleo/estado.js').then((m) => (
+  { f: structuredClone(m.estado.f), clique: m.estado.cliqueFiltro, guardado: JSON.parse(localStorage.getItem('filtros')) }))"""
+
+
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, CELULAR], ids=["computador", "celular"])
+def test_limpar_todos_volta_ao_que_se_ve_na_primeira_abertura(navegador, endereco, tamanho):
+    pg = abrir_varios_anos(navegador, endereco, tamanho)
+    inicial, url = pg.evaluate(ESTADO), pg.url
+    assert inicial["f"]["agravo"] == "DENG" and (inicial["f"]["ini"], inicial["f"]["fim"]) == (2003, 2008)
+    pg.evaluate("""() => import('/static/js/nucleo/filtros.js').then((m) => {
+      m.mudarFiltro({ agravo: 'ACBI', ini: 2002, fim: 2004, local: 'not', contagem: 'todas', sexo: ['Feminino'],
+                      ufs: ['PR'], semini: 2, semfim: 9 });
+      m.mudarFiltro({ mun: [m.municipiosDaArea()[0].cod6] });
+      m.filtrarPeloGrafico({ faixa: ['20-29'] }, 'faixa etária 20-29');
+    })""")
+    pg.wait_for_selector("#desfazer-clique")
+    mudado = pg.evaluate(ESTADO)["f"]
+    # todo filtro foi mesmo mudado (menos a regional, que não convive com município): um campo novo entra aqui
+    assert {k for k in inicial["f"] if mudado[k] == inicial["f"][k]} <= {"reg"}
+    if tamanho is CELULAR:
+        pg.click(".filtros-resumo")
+    pg.focus("#limpar-filtros")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("document.querySelector('#anuncio').textContent === 'Todos os filtros voltaram ao padrão.'")
+    depois = pg.evaluate(ESTADO)
+    assert {**depois["f"], "_todasEscolhida": None} == {**inicial["f"], "_todasEscolhida": None}
+    assert not depois["f"]["_todasEscolhida"]
+    assert depois["guardado"] == depois["f"] and depois["clique"] is None
+    assert pg.url == url
+    assert pg.locator("#desfazer-clique").count() == 0
+    assert pg.evaluate("document.activeElement.id") == "limpar-filtros"  # o foco não se perde no redesenho
+    pg.select_option("#f-local", "not")  # os controles novos seguem ligados ao mesmo estado
+    pg.wait_for_function("location.hash.includes('local=not')")
+    pg.context.close()

@@ -37,6 +37,7 @@ epidemiológica.
 | `web/js/nucleo/estado.js`, `web/js/nucleo/filtros.js` | `filtrosPadrao()`, `limparFiltros()` |
 | `web/js/componentes/filtros.js` | botão e ligação |
 | `web/js/componentes/cabecalho.js`, `web/js/roteador.js`, `web/css/componentes/blocos.css` | linha das datas |
+| `web/css/componentes/filtros.css` | o botão divide a linha com os municípios escolhidos |
 | `web/js/paginas/sobre.js`, `README.md` | uma frase cada |
 | `tests/test_api.py`, `tests/test_publicacao.py`, `tests/test_primeira_tela.py` | testes |
 
