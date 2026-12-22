@@ -21,3 +21,17 @@ td.num, th.num { text-align: right; }
 .status.ok { background: rgba(29, 138, 58, .12); color: var(--ok); }
 .status.nova { background: var(--warn-bg); color: var(--warn-text); }
 .status.neutro { background: var(--card-2); color: var(--text-2); }
+
+/* tabela que cabe no celular: textos quebram linha; o nome da linha é título, mas com cara de célula */
+.tabela-estreita th, .tabela-estreita td { padding: 9px 12px; }
+.tabela-estreita th { white-space: normal; }
+.tabela-estreita th + td { border-left: 1px solid var(--border); }
+.tabela-estreita tbody th { background: none; color: var(--text); font-weight: 400; }
+.tabela-estreita tbody tr:last-child th { border-bottom: 0; }
+.fronteira { display: block; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+
+/* telas menores */
+@media (max-width: 520px) {
+  .tabela-estreita th, .tabela-estreita td { padding: 8px; }
+  .tabela-estreita td { white-space: normal; }
+}
