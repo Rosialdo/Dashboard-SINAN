@@ -12,7 +12,7 @@ const PRIVACIDADE = `
     <p>Nenhuma ficha individual é publicada. Para evitar a identificação de pessoas, gestação, evolução do caso (óbito),
       hospitalização e doença relacionada ao trabalho não aparecem quando um ou mais municípios ou uma regional de saúde estão selecionados.</p>
     <p>O site não usa cookies e não coleta dados de quem o visita: o servidor não guarda registro de acesso nem o
-      endereço IP. O tema e os filtros escolhidos ficam guardados só no seu navegador.</p>
+      endereço IP. O tema, os filtros escolhidos e os seus filtros favoritos ficam guardados só no seu navegador.</p>
   </section>`;
 
 export function montar(raiz) {

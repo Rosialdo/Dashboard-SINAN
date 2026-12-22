@@ -62,7 +62,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
   notificação (sinais, sintomas, exames, escolaridade...), com os rótulos oficiais do TabNet.
 
 **Filtros:** doença, anos, UF, municípios, residência ou local de notificação, confirmados,
-prováveis ou todas as notificações, sexo e faixa etária.
+prováveis ou todas as notificações, sexo e faixa etária. Em **Favoritos**, dá para salvar os filtros
+escolhidos com um nome e abrir de novo com um clique; eles ficam guardados só no navegador.
 
 Na tela **ℹ️ Sobre os dados** estão as definições de cada número (confirmado, óbito, letalidade,
 incidência, incidência suavizada, semana epidemiológica) e os cuidados de interpretação.
