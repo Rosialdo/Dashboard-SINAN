@@ -66,7 +66,7 @@ def _tabela(f: cq.Filtro, linha: str, coluna: str) -> tuple[str, str, pd.DataFra
     d["coluna"], colunas = _rotular(d["coluna"], *trad_c)
     if len(colunas) > LIMITE_COLUNAS or len(linhas) * len(colunas) > LIMITE_CELULAS:
         raise ErroUsuario(f"A tabela ficaria grande demais: {len(linhas)} linhas e {len(colunas)} colunas (o limite é de "
-                          f"{LIMITE_COLUNAS} colunas e {LIMITE_CELULAS} números). Troque a variável das linhas ou das "
+                          f"{LIMITE_COLUNAS} colunas e {LIMITE_CELULAS // 1000} mil células). Troque a variável das linhas ou das "
                           "colunas, ou filtre por UF, município ou período.")
     t = d.groupby(["linha", "coluna"])["casos"].sum().unstack(fill_value=0).reindex(index=linhas, columns=colunas)
     return nome_l, nome_c, t

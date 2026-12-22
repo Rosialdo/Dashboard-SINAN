@@ -144,6 +144,7 @@ def test_limite_de_tamanho(cli, monkeypatch, limite, valor):
         r = pedir(cli, "mun", "semana", rota=rota)
         assert r.status_code == 400
         assert "4 linhas" in r.json()["erro"] and "3 colunas" in r.json()["erro"] and "filtre" in r.json()["erro"]
+        assert "50000" not in r.json()["erro"]
 
 
 def test_limite_comporta_municipio_por_semana_de_minas_gerais():

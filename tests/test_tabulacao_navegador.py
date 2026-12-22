@@ -82,6 +82,22 @@ def test_escolha_continua_ao_mudar_o_filtro(abrir):  # noqa: F811
     assert pg.input_value("#tab-linha") == "mun"
 
 
+def test_resposta_atrasada_nao_troca_a_tabela(abrir):  # noqa: F811
+    pg = abrir()
+    presos = []
+    pg.route("**/api/tabulacao?*linha=mun*", lambda rota: presos.append(rota))
+    with pg.expect_request(lambda r: "linha=mun" in r.url):
+        pg.select_option("#tab-linha", "mun")
+    outra = pg.locator("#tab-linha optgroup:nth-of-type(2) option").first
+    escolher(pg, "#tab-linha", outra.get_attribute("value"))
+    pg.wait_for_function(PRONTA)
+    antes = pg.inner_html("#tab-cruzada")
+    with pg.expect_response(lambda r: "linha=mun" in r.url):
+        presos[0].continue_()
+    pg.wait_for_timeout(300)
+    assert pg.inner_html("#tab-cruzada") == antes
+
+
 def test_trocar_de_doenca_volta_ao_padrao(abrir):  # noqa: F811
     # o número da variável é a posição na lista de cada doença: em outra, seria outra variável
     pg = abrir()
