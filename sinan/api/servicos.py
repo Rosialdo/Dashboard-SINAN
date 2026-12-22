@@ -20,7 +20,7 @@ from ..processar import (
     semana_epidemiologica,
     tem_obito_em_investigacao,
 )
-from ..tabnet import VariavelDef, ler_def
+from ..tabnet import VariavelDef, ler_cnv, ler_def
 from . import cache
 from .respostas import registros
 
@@ -535,6 +535,61 @@ def textos_simples(df: pd.DataFrame) -> pd.DataFrame:
         if col in df:
             df[col] = df[col].map(rotulos.valor_simples)
     return df
+
+
+# ------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil
+CIDADES_FRONTEIRA = {"140045", "140015"}  # Pacaraima e Bonfim (código do IBGE, 6 dígitos)
+
+
+def _pct(parte: int, base: int) -> float | None:
+    return round(100 * parte / base, 1) if base else None
+
+
+def indigenas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
+    """Casos em pessoas indígenas, no total e por município; a base não conta raça/cor não informada."""
+    r = cq.raca_por_municipio(f)
+    if r is None:
+        return None
+    d, fora = r
+    valor = d["valor"].map(rotulos.valor_simples)
+    d["indigenas"] = d["casos"].where(valor.isin(["Indigena", "Indígena"]), 0)  # sem acento no TabNet
+    d["nao_informado"] = d["casos"].where(valor == rotulos.NAO_INFORMADO, 0)
+    campos = ["casos", "indigenas", "nao_informado"]
+    # como na tabela do mapa: também os municípios da área sem nenhum caso
+    base = cq.municipios_da_uf(list(area))["cod6"]
+    if f.municipios:
+        base = base[base.isin(f.municipios)]
+    t = d.groupby("cod6")[campos].sum()
+    t = t.reindex(t.index.union(base), fill_value=0).rename_axis("cod6").reset_index()
+    t = t.sort_values(["indigenas", "casos", "cod6"], ascending=[False, False, True])
+    nomes = nomes_municipios()
+
+    def linha(casos: int, ind: int, sem: int) -> dict:
+        return {"casos": int(casos), "indigenas": int(ind), "base": int(casos - sem), "pct": _pct(ind, casos - sem),
+                "nao_informado": int(sem)}
+    return {"total": linha(*(d[c].sum() for c in campos)), "anos_sem_campo": fora,
+            "municipios": [{"cod6": m.cod6, "fronteira": m.cod6 in CIDADES_FRONTEIRA,
+                            "municipio": nomes.get(m.cod6, f"Código {m.cod6}") if m.cod6 else "Município não informado",
+                            **linha(m.casos, m.indigenas, m.nao_informado)} for m in t.itertuples()]}
+
+
+def pais_infeccao(f: cq.Filtro) -> dict | None:
+    """Casos com provável infecção fora do Brasil, por país. Código vazio, 0 ou fora da tabela
+    oficial é "não informado": nunca conta como infecção no Brasil."""
+    r = cq.por_pais_infeccao(f)
+    if r is None:
+        return None
+    d, fora = r
+    pais = ler_cnv("paisnet.cnv").mapear(d["codigo"]).astype(str).str.upper()  # a tabela repete nomes ("MACAU", "Macau")
+    # sem rótulo na tabela, o conversor devolve "Código N"; a tabela também tem um código "Não Informado"
+    vazio = pais.str.startswith("CÓDIGO ") | (pais.map(rotulos.valor_simples) == rotulos.NAO_INFORMADO)
+    d["pais"] = pais.mask(vazio)
+    por_pais = d.groupby("pais", as_index=False)["casos"].sum()  # os não informados ficam fora
+    ext = por_pais[por_pais["pais"] != "BRASIL"]
+    total, base, fora_br = int(d["casos"].sum()), int(por_pais["casos"].sum()), int(ext["casos"].sum())
+    return {"casos": total, "brasil": base - fora_br, "exterior": fora_br, "base": base, "pct": _pct(fora_br, base),
+            "nao_informado": total - base, "anos_sem_campo": fora,
+            "paises": registros(ext.sort_values(["casos", "pais"], ascending=[False, True]))}
 
 
 # ------------------------------------------------------------- variáveis da ficha

@@ -91,7 +91,11 @@ def api_perfil(ctx: Filtros):
     def calcular():
         r = ctx.restrito
         ind = servicos.indicadores(f, ctx.area)
+        # só no painel instalado: povo indígena e país de infecção por município podem identificar a pessoa
+        recortes = {} if ctx.publico else {"recortes": {
+            "indigenas": servicos.indigenas(f, ctx.area), "pais_infeccao": servicos.pais_infeccao(f)}}
         return {
+            **recortes,
             "indicadores": servicos.sem_sensiveis(ind) if r else ind,
             "piramide": registros(cq.piramide(f)),
             "raca": servicos.contagem(f, "raca"),

@@ -453,6 +453,40 @@ def contagem(f: Filtro, coluna: str, ignorar_confirmado: bool = False) -> pd.Dat
                   FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 2 DESC, 1""", p)
 
 
+def _where_com_coluna(f: Filtro, coluna: str) -> tuple[str, list, list[int]] | None:
+    """``where`` do filtro só com os anos cujo arquivo tem a coluna, e os anos do período que ficaram
+    fora; ``None`` se nenhum ano do período tem a coluna (a pergunta não existe na ficha)."""
+    periodo = [a for a in anos(f.agravo) if f.ano_ini <= a <= f.ano_fim]
+    fora = [a for a in anos_sem_coluna(f.agravo, coluna) if a in periodo]
+    # sem nenhum ano baixado no período, só o conjunto de colunas do agravo diz se o campo existe
+    if coluna not in colunas(f.agravo) or (fora and len(fora) == len(periodo)):
+        return None
+    w, p = f.where()
+    if fora:
+        w, p = f"{w} AND ano NOT IN ({','.join('?' * len(fora))})", p + fora
+    return w, p, fora
+
+
+def raca_por_municipio(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
+    """(casos por município e raça/cor, anos sem o campo); município vazio vira texto vazio."""
+    r = _where_com_coluna(f, "CS_RACA")
+    if r is None:
+        return None
+    w, p, fora = r
+    return _q(f"""SELECT coalesce({f.col_mun}, '') cod6, raca valor, count(*) casos FROM {_fonte(f.agravo)}
+                  WHERE {w} GROUP BY 1, 2 ORDER BY 1, 2""", p), fora
+
+
+def por_pais_infeccao(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
+    """(casos por código do país provável de infecção, anos sem o campo); código vazio vira texto vazio."""
+    r = _where_com_coluna(f, "COPAISINF")
+    if r is None:
+        return None
+    w, p, fora = r
+    return _q(f"""SELECT coalesce(trim(CAST(COPAISINF AS VARCHAR)), '') codigo, count(*) casos
+                  FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 1""", p), fora
+
+
 def piramide(f: Filtro) -> pd.DataFrame:
     w, p = f.where()
     return _q(f"""SELECT faixa_etaria, sexo, count(*) casos FROM {_fonte(f.agravo)}
