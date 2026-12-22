@@ -460,6 +460,21 @@ def nomes_municipios() -> dict[str, str]:
     return cache.memo("nomes_mun", calcular)
 
 
+def qualidade(ctx) -> dict:
+    return cache.memo(("qualidade", ctx), lambda: cq.qualidade(ctx.filtro, data_dos_arquivos(ctx.filtro.agravo)))
+
+
+def qualidade_por_unidade(ctx) -> list[dict] | None:
+    """Tabela por unidade notificadora, com o nome do município dela, até a mesma data dos quadros da tela.
+    Fora do cache: com o Brasil inteiro são dezenas de milhares de linhas por filtro."""
+    linhas = cq.qualidade_por_unidade(ctx.filtro, qualidade(ctx)["referencia"])
+    nomes = nomes_municipios()
+    for u in linhas or []:
+        cod = u.pop("mun_not")
+        u["municipio"] = nomes.get(cod, cod)
+    return linhas
+
+
 def trocar_codigos_municipio(df: pd.DataFrame) -> pd.DataFrame:
     nomes = nomes_municipios()
     for col in ("mun_not", "mun_res"):

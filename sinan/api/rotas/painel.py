@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ... import consultas as cq
-from ... import processar
 from .. import cache, servicos
 from ..filtros import Filtros
 from ..respostas import json_resp, registros
@@ -15,8 +14,12 @@ router = APIRouter(tags=["Painel"])
 
 @router.get("/qualidade", summary="Prazos de notificação, digitação, investigação e encerramento")
 def api_qualidade(ctx: Filtros):
-    return json_resp(cache.memo(("qualidade", ctx), lambda: cq.qualidade(
-        ctx.filtro, processar.data_dos_arquivos(ctx.filtro.agravo))))
+    q = servicos.qualidade(ctx)
+    if ctx.publico:  # por unidade são contagens pequenas, que podem identificar pessoas: nem são calculadas
+        return json_resp(q)
+    f = ctx.filtro
+    return json_resp({**q, "unidades": servicos.qualidade_por_unidade(ctx), "anos_sem_classificacao": [
+        a for a in cq.anos_sem_coluna(f.agravo, "CLASSI_FIN") if f.ano_ini <= a <= f.ano_fim]})
 
 
 @router.get("/visao", summary="Indicadores e curvas por semana, mês e ano")
