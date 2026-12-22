@@ -27,11 +27,14 @@ function quadro(p) {
   return kpi(rotulo, `${fmt(p.pct, 1)}%`, ajuda, sub, pilula);
 }
 
-// no celular só cabem as duas primeiras sem rolar: o código e o que é preciso cobrar
-const COLUNAS = [["unidade", "Unidade (código CNES)"], ["em_aberto_60", "Fichas em aberto há mais de 60 dias"],
+// no celular só cabem as duas primeiras sem rolar: a unidade e o que é preciso cobrar
+const COLUNAS = [["nome", "Unidade (nome e código CNES)"], ["em_aberto_60", "Fichas em aberto há mais de 60 dias"],
                  ["municipio", "Município da unidade"], ["notificacoes", "Notificações"],
                  ...Object.entries(QUADROS).map(([id, [rotulo]]) => [`${id}_pct`, rotulo])];
 const LIMITE = 500; // linhas desenhadas: com o Brasil inteiro são milhares e a tela travaria; a planilha leva todas
+
+/** Nome com o código embaixo; sem nome conhecido, o código continua à vista. */
+const nomeUnidade = (u) => u.unidade === null ? "Não informado" : `${esc(u.nome ?? "Nome não disponível")}<small>CNES ${esc(u.unidade)}</small>`;
 
 /** Percentual sempre com a base junto ("66,7% 2 de 3"); sem ficha avaliável, só "–". */
 function celula(u, col) {
@@ -48,18 +51,18 @@ function tabelaUnidades(unidades, aplica) {
     // o servidor já manda na ordem padrão, com desempate único, e o sort é estável: empates seguem essa ordem
     const linhas = [...unidades].sort((a, b) => {
       const x = a[ordem.col], y = b[ordem.col];
-      if (x === null || y === null) return (x === null) - (y === null); // "–" e "Não informado" sempre no fim
+      if (x === null || y === null) return (x === null) - (y === null); // "–" e unidade sem nome sempre no fim
       return (typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y) * (ordem.desc ? -1 : 1);
     }).slice(0, LIMITE);
     const rolagem = $(".tabela-wrap", el)?.scrollLeft || 0;
     el.innerHTML = `<div class="tabela-wrap" tabindex="0" role="region" aria-label="Tabela por unidade notificadora"><table>
       <caption class="so-leitor">Unidades notificadoras. Os títulos das colunas ordenam a tabela.</caption>
-      <thead><tr>${COLUNAS.map(([c, r]) => `<th scope="col" class="ord${c === "unidade" || c === "municipio" ? "" : " num"}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
-      <tbody>${linhas.map((u) => `<tr><th scope="row">${esc(u.unidade ?? "Não informado")}</th>${COLUNAS.slice(1).map(([c]) => celula(u, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+      <thead><tr>${COLUNAS.map(([c, r]) => `<th scope="col" class="ord${c === "nome" || c === "municipio" ? "" : " num"}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
+      <tbody>${linhas.map((u) => `<tr><th scope="row">${nomeUnidade(u)}</th>${COLUNAS.slice(1).map(([c]) => celula(u, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
     $(".tabela-wrap", el).scrollLeft = rolagem;
     $$("th.ord button", el).forEach((b) => b.onclick = () => {
       const col = b.parentElement.dataset.col;
-      ordem = { col, desc: ordem.col === col ? !ordem.desc : !["unidade", "municipio"].includes(col) };
+      ordem = { col, desc: ordem.col === col ? !ordem.desc : !["nome", "municipio"].includes(col) };
       desenhar();
       $(`th[data-col="${col}"] button`, el).focus(); // a tabela foi redesenhada: o foco volta ao mesmo título
       $("#ordem-unidades").textContent = `Tabela ordenada por ${COLUNAS.find(([c]) => c === col)[1]}, em ordem ${ordem.desc ? "decrescente" : "crescente"}.`;
@@ -76,7 +79,7 @@ function mostrarUnidades(raiz, d) {
   const abertas = aplica ? un.reduce((s, u) => s + u.em_aberto_60, 0) : 0;
   const paragrafos = !un ? ["Os arquivos desta doença não trazem o código da unidade que notificou."]
     : !un.length ? ["Nenhuma notificação com os filtros escolhidos."] : [
-      "A unidade é o serviço de saúde onde o caso foi notificado, não onde a pessoa mora. Por enquanto aparece só o código dela no cadastro nacional de estabelecimentos de saúde (CNES), sem o nome.",
+      "A unidade é o serviço de saúde onde o caso foi notificado, não onde a pessoa mora. O nome é o atual no cadastro nacional de estabelecimentos de saúde (CNES), mesmo para fichas antigas. “Nome não disponível” indica um código que não está nesse cadastro, ou um consultório ou profissional autônomo.",
       !comArea ? "Se você baixou só alguns estados, as unidades de outros estados aparecem apenas com as fichas de quem mora nos estados baixados, e não com tudo o que notificaram."
         : f.local === "res" ? "Os casos estão sendo contados pela residência: cada unidade mostra só as fichas de quem mora na área escolhida. Para ver tudo o que as unidades da área notificaram, escolha “Contar por: Notificação”." : "",
       aplica ? `<b>${fmt(abertas)} ${abertas === 1 ? "ficha" : "fichas"} em aberto há mais de 60 dias</b>${d.referencia ? `, até ${dataBR(d.referencia)}` : ""}: notificadas no período e com os filtros escolhidos acima e ainda sem classificação final (confirmado ou descartado). Não é o mesmo que “sem data de encerramento”, do quadro acima. O número pode ser diferente do da tela “Exige atenção esta semana”, que olha sempre o ano mais recente e o anterior, qualquer que seja o período escolhido aqui.`

@@ -1161,7 +1161,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 25 | ~~Faixa de semanas incompletas na curva~~ **feito** (ISSUE #49, PR #113) | últimas 4 semanas até a data dos dados, nos dois modos |
 | 26 | ~~Qualidade e casos em aberto há mais de 60 dias por unidade notificadora~~ **feito** (ISSUE #50, PR #111) | só no modo local, porque o recorte por unidade aumenta o risco de identificação; mostra o código CNES (nome: item 28) |
 | 27 | ~~Recortes indígena e de fronteira~~ **feito** (ISSUE #51, PR #114) | só no modo local. Ficaram de fora a taxa entre indígenas, que depende de população do IBGE/SESAI, e o recorte de migrantes: nas fichas de Roraima o país de residência é sempre Brasil |
-| 28 | Nome das unidades pelo CNES | nova fonte de dados |
+| 28 | ~~Nome das unidades pelo CNES~~ **feito** (ISSUE #52) | só no modo local, na tabela por unidade e na planilha. Tabela `referencia/unidades_cnes.csv.gz`, dos dados abertos do Ministério da Saúde, sem consultórios e profissionais autônomos |
 | 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados no site publicado (o 26 foi entregue só no modo local); trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
 | 31 | Analisar os subpainéis da SES e conferir se oropouche está no FTP | idem |
