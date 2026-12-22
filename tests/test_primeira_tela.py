@@ -383,3 +383,84 @@ def test_mapa_e_tabela_por_regional(abrir):
     assert pg.input_value("#busca-mun") == ""  # a busca de uma tabela não vale para a outra
     assert pg.locator("#tab-mun tbody tr").count() == n_mun
     assert pg.inner_text("#tit-tabela") == "Municípios"
+
+
+# ------------------------------------------------------------ data de cada ano e limpar filtros (N30)
+
+def com_varios_anos(pg):
+    """Acrescenta à amostra (2006) os anos de 2001 a 2008, com as datas dos arquivos e um ano sem data."""
+    def meta(rota):
+        r = rota.fetch()
+        d = r.json()
+        d["publico"] = False
+        for a in d["agravos"]:
+            a.update(todos_casos=False, provaveis=True, anos=list(range(2001, 2009)),
+                     datas={str(ano): f"2026-05-{ano - 2000:02d}" for ano in range(2001, 2008)})
+        outro = {**d["agravos"][0], "codigo": "DENG", "nome": "Dengue"}
+        d["agravos"].append(outro)  # o padrão é a dengue, quando existe
+        rota.fulfill(response=r, body=json.dumps(d))
+    pg.route("**/api/meta*", meta)
+
+
+def abrir_varios_anos(navegador, endereco, tamanho, tela="perfil"):
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    com_varios_anos(pg)
+    pg.goto(f"{endereco}/#/{tela}")
+    pg.wait_for_selector("#pagina .rodape", timeout=20000)
+    return pg
+
+
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, CELULAR], ids=["computador", "celular"])
+def test_rodape_mostra_a_data_de_cada_ano_do_periodo(navegador, endereco, tamanho):
+    pg = abrir_varios_anos(navegador, endereco, tamanho)
+    pg.evaluate("import('/static/js/nucleo/filtros.js').then((m) => m.mudarFiltro({ ini: 2006, fim: 2008 }))")
+    pg.wait_for_function("document.querySelector('.rodape-datas')?.textContent.includes(': 2006')")
+    texto = pg.inner_text(".rodape-datas").replace("\u00a0", " ")
+    assert texto == ("Data do arquivo do DATASUS de cada ano (Dengue): "
+                     "2006 – 06/05/2026; 2007 – 07/05/2026; 2008 – não informada")
+    assert sem_rolagem_lateral(pg)
+    # avalia a última semana de todos os agravos: as datas do agravo e do período da barra enganariam
+    pg.evaluate("location.hash = '#/atencao'")
+    pg.wait_for_function("location.hash.startsWith('#/atencao?') && document.querySelector('#pagina .rodape')")
+    assert pg.locator(".rodape-datas").count() == 0
+    pg.evaluate("location.hash = '#/sobre'")
+    pg.wait_for_function("location.hash === '#/sobre' && document.querySelector('#pagina .rodape')")
+    assert pg.locator(".rodape-datas").count() == 0  # tela sem período escolhido
+    pg.context.close()
+
+
+ESTADO = """() => import('/static/js/nucleo/estado.js').then((m) => (
+  { f: structuredClone(m.estado.f), clique: m.estado.cliqueFiltro, guardado: JSON.parse(localStorage.getItem('filtros')) }))"""
+
+
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, CELULAR], ids=["computador", "celular"])
+def test_limpar_todos_volta_ao_que_se_ve_na_primeira_abertura(navegador, endereco, tamanho):
+    pg = abrir_varios_anos(navegador, endereco, tamanho)
+    inicial, url = pg.evaluate(ESTADO), pg.url
+    assert inicial["f"]["agravo"] == "DENG" and (inicial["f"]["ini"], inicial["f"]["fim"]) == (2003, 2008)
+    pg.evaluate("""() => import('/static/js/nucleo/filtros.js').then((m) => {
+      m.mudarFiltro({ agravo: 'ACBI', ini: 2002, fim: 2004, local: 'not', contagem: 'todas', sexo: ['Feminino'],
+                      ufs: ['PR'], semini: 2, semfim: 9 });
+      m.mudarFiltro({ mun: [m.municipiosDaArea()[0].cod6] });
+      m.filtrarPeloGrafico({ faixa: ['20-29'] }, 'faixa etária 20-29');
+    })""")
+    pg.wait_for_selector("#desfazer-clique")
+    mudado = pg.evaluate(ESTADO)["f"]
+    # todo filtro foi mesmo mudado (menos a regional, que não convive com município): um campo novo entra aqui
+    assert {k for k in inicial["f"] if mudado[k] == inicial["f"][k]} <= {"reg"}
+    if tamanho is CELULAR:
+        pg.click(".filtros-resumo")
+    pg.focus("#limpar-filtros")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("document.querySelector('#anuncio').textContent === 'Todos os filtros voltaram ao padrão.'")
+    depois = pg.evaluate(ESTADO)
+    assert {**depois["f"], "_todasEscolhida": None} == {**inicial["f"], "_todasEscolhida": None}
+    assert not depois["f"]["_todasEscolhida"]
+    assert depois["guardado"] == depois["f"] and depois["clique"] is None
+    assert pg.url == url
+    assert pg.locator("#desfazer-clique").count() == 0
+    assert pg.evaluate("document.activeElement.id") == "limpar-filtros"  # o foco não se perde no redesenho
+    pg.select_option("#f-local", "not")  # os controles novos seguem ligados ao mesmo estado
+    pg.wait_for_function("location.hash.includes('local=not')")
+    pg.context.close()

@@ -162,6 +162,7 @@ def test_publico_erro_interno_sem_detalhes(dados_teste, monkeypatch):
 def test_meta_informa_modo_publico(cliente_publico):
     d = cliente_publico.get("/api/meta").json()
     assert d["publico"] is True and d["telas_ocultas"] == ["dados", "atualizar"]
+    assert d["agravos"][0]["datas"] == {"2006": "2007-01-01"}  # a data do arquivo de cada ano vale também no site
 
 
 def test_meta_informa_modo_local(cliente):

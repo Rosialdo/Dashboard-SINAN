@@ -9,8 +9,9 @@
 .campo label, .rotulo { font-size: 13px; color: var(--text-2); }
 .campo-agravo, .campo-periodo, .campo-local { flex: 1 1 130px; max-width: 215px; }
 .campo-mun { flex: 1 1 150px; max-width: 230px; }
-/* municípios escolhidos: linha própria no fim da barra */
-.muns-escolhidos { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#limpar-filtros { padding: 3px 0; margin: -6px 0; } /* margem negativa: sozinho numa linha, não empurra a curva para fora da primeira tela */
+/* municípios escolhidos: linha própria no fim da barra, só com "Limpar todos os filtros" (190px) ao lado */
+.muns-escolhidos { flex: 1 1 calc(100% - 190px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .select, select.select {
   appearance: none; -webkit-appearance: none; width: 100%;
   height: 40px; padding: 0 36px 0 14px; border: 1px solid var(--border-forte); border-radius: 7px;
@@ -46,6 +47,7 @@ select.select option { background: var(--card); color: var(--text); }
   .filtros-resumo[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
   .filtros-campos { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; padding: 4px 16px 14px; }
   .filtros:not(.aberta) .filtros-campos { display: none; }
+  .muns-escolhidos { flex-basis: 100%; }
   /* o selo já está no botão de cima; repetido aqui o leitor de tela diria o número duas vezes */
   #mais-btn .badge { display: none; }
   .campo-agravo, .campo-periodo, .campo-mun, .campo-local { flex: 1 1 calc(50% - 10px); max-width: none; }

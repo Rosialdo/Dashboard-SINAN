@@ -1,6 +1,6 @@
 /* Lógica dos filtros: valores válidos, URL da API e textos que dependem deles. */
 
-import { estado, guardar, renderizar } from "./estado.js";
+import { estado, filtrosPadrao, guardar, renderizar } from "./estado.js";
 import { listaMun } from "./link.js";
 import { cap } from "./util.js";
 
@@ -77,6 +77,14 @@ export function mudarFiltro(mudancas) {
   normalizarFiltros();
   estado.mapaSel = null;
   renderizar();
+}
+
+/** Volta todos os filtros ao padrão, como na primeira abertura do painel. */
+export function limparFiltros() {
+  estado.cliqueFiltro = null; // não há mais clique a desfazer
+  mudarFiltro(filtrosPadrao());
+  const anuncio = document.getElementById("anuncio");
+  if (anuncio) { anuncio.textContent = ""; setTimeout(() => { anuncio.textContent = "Todos os filtros voltaram ao padrão."; }, 50); }
 }
 
 /** "Roraima", "Boa Vista (RR)", "RR, AM"... */

@@ -1,7 +1,7 @@
 /* Barra de filtros do topo das telas de análise. */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, municipiosDaArea, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
+import { agravoAtual, limparFiltros, municipiosDaArea, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 import { suspenso } from "./suspenso.js";
@@ -57,6 +57,7 @@ export function htmlFiltros() {
     </div>
     ${htmlContagem(ag, f)}
     ${chips}
+    <button type="button" class="btn-link" id="limpar-filtros">Limpar todos os filtros</button>
     </div>
   </section>`;
 }
@@ -156,6 +157,7 @@ export function ligarFiltros(raiz) {
   $$("[data-uf]", raiz).forEach((b) => b.onclick = () => mudarFiltro({ ufs: alternar(f.ufs, b.dataset.uf), mun: [], reg: "" }));
   const limpar = $("#limpar-extras", raiz);
   if (limpar) limpar.onclick = () => mudarFiltro({ sexo: [], faixa: [], ufs: [], semini: null, semfim: null });
+  $("#limpar-filtros", raiz).onclick = limparFiltros;
   const resumo = $(".filtros-resumo", raiz);
   resumo.onclick = () => {
     estado.filtrosAberto = !estado.filtrosAberto;

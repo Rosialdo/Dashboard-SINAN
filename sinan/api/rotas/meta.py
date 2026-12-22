@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from ... import agravos as cat
 from ... import config
 from ... import consultas as cq
-from ...processar import FAIXAS, ler_inventario
+from ...processar import FAIXAS, data_do_arquivo, ler_inventario
 from ..filtros import ARBOVIROSES, UF_NOME, anos, area_base, lista, ufs_presentes
 from ..respostas import ErroUsuario, json_resp, registros
 
@@ -30,9 +30,10 @@ def api_meta(request: Request):
         ag = cat.obter(cod)
         anos_ag = sorted(int(v["ano"]) for v in inv.values() if v["agravo"] == cod) or anos(cod)
         prelim = sorted(int(v["ano"]) for v in inv.values() if v["agravo"] == cod and v.get("situacao") == "preliminar")
+        datas = {int(v["ano"]): d.isoformat() for v in inv.values() if v["agravo"] == cod and (d := data_do_arquivo(v))}
         agravos.append({"codigo": cod, "nome": ag.nome, "todos_casos": ag.todos_casos,
                         "provaveis": cod in ARBOVIROSES, "aviso": ag.aviso, "fonte": ag.fonte,
-                        "aviso_so_amazonia": cod == "MALA", "anos": anos_ag, "preliminares": prelim})
+                        "aviso_so_amazonia": cod == "MALA", "anos": anos_ag, "preliminares": prelim, "datas": datas})
     if "BR" in cfg["ufs"]:
         ufs_disp = sorted({u for a in agravos for u in ufs_presentes(a["codigo"])})
     else:

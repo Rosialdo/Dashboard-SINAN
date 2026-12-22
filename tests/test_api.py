@@ -587,3 +587,15 @@ def test_nome_do_arquivo_exportado_diz_as_semanas(cliente, dados_teste, formato,
         params |= {"semini": semanas[0], "semfim": semanas[1]}
     r = cliente.get("/api/exportar", params=params)
     assert r.headers["content-disposition"] == f'attachment; filename="{nome}"'
+
+
+def test_meta_traz_a_data_do_arquivo_de_cada_ano(cliente, monkeypatch):
+    """A listagem do FTP escreve mês-dia-ano; a do SRAG, dia-mês-ano. Ano sem data fica de fora."""
+    from sinan.api.rotas import meta
+
+    datas = {2006: "05-12-26 03:32PM", 2007: "23-11-2026", 2008: "", 2009: None}
+    monkeypatch.setattr(meta, "ler_inventario", lambda: {
+        f"ACBI_{a}": {"agravo": "ACBI", "ano": a, "data_ftp": d} for a, d in datas.items()})
+    ag = cliente.get("/api/meta").json()["agravos"][0]
+    assert ag["anos"] == [2006, 2007, 2008, 2009]
+    assert ag["datas"] == {"2006": "2026-05-12", "2007": "2026-11-23"}
