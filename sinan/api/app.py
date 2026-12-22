@@ -44,6 +44,7 @@ _TRADUCOES = {
     "int_from_float": "precisa ser um número inteiro",
     "float_parsing": "precisa ser um número",
     "bool_parsing": "precisa ser verdadeiro ou falso",
+    "bool_type": "precisa ser verdadeiro ou falso",
     "greater_than_equal": "precisa ser maior ou igual a {ge}",
     "greater_than": "precisa ser maior que {gt}",
     "less_than_equal": "precisa ser menor ou igual a {le}",
@@ -59,8 +60,9 @@ _TRADUCOES_CORPO = {
     "model_attributes_type": "O conteúdo enviado precisa ser um objeto JSON",
     "dict_type": "O conteúdo enviado precisa ser um objeto JSON",
 }
-# 404 e 405 que o próprio FastAPI gera (endereço que não existe, método que a rota não aceita)
+# 400, 404 e 405 que o próprio FastAPI gera (corpo ilegível, endereço que não existe, método que a rota não aceita)
 _MENSAGENS_HTTP = {
+    400: "Não foi possível ler o conteúdo enviado.",
     404: "Endereço não encontrado.",
     405: "Este endereço não aceita esse tipo de pedido.",
 }
@@ -78,6 +80,8 @@ def _traduzir(e: dict) -> str:
     tipo = e.get("type", "")
     if tipo in _TRADUCOES_CORPO:
         return _TRADUCOES_CORPO[tipo]
+    if tipo == "missing" and tuple(e.get("loc", ())) == ("body",):
+        return "O conteúdo enviado está vazio"
     if tipo == "value_error":  # validadores do próprio painel: a mensagem já está em português
         msg = str(e.get("msg", "valor inválido")).removeprefix("Value error, ")
     else:
@@ -129,7 +133,7 @@ def criar_app() -> FastAPI:
 
     @app.exception_handler(StarletteHTTPException)
     async def _erro_http(_: Request, exc: StarletteHTTPException):
-        mensagem = _MENSAGENS_HTTP.get(exc.status_code, f"Não foi possível atender o pedido (código {exc.status_code}).")
+        mensagem = _MENSAGENS_HTTP.get(exc.status_code, "Não foi possível atender o pedido.")
         resposta = erro(mensagem, exc.status_code)
         resposta.headers.update(exc.headers or {})  # ex.: "Allow: GET" no 405
         return resposta

@@ -4,10 +4,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from conftest import UFS_TESTE
+from fastapi import HTTPException
 from starlette.testclient import TestClient
 
 from sinan import consultas as cq
 from sinan.api import app
+from sinan.api.app import _traduzir, criar_app
 from sinan.api.respostas import _converter
 
 
@@ -237,10 +239,39 @@ def test_validacao_traduzida(cliente, url, esperado):
     ('{"anos": "x"}', "Parâmetro inválido. anos: precisa ser uma lista"),
     ("{quebrado", "Parâmetro inválido. O conteúdo enviado não é um JSON válido"),
     ("[1, 2]", "Parâmetro inválido. O conteúdo enviado precisa ser um objeto JSON"),
+    ("", "Parâmetro inválido. O conteúdo enviado está vazio"),
+    ('{"forcar": []}', "Parâmetro inválido. forcar: precisa ser verdadeiro ou falso"),
 ])
 def test_corpo_invalido_traduzido(cliente, corpo, esperado):
     r = cliente.post("/api/dados/atualizar", content=corpo, headers={"Content-Type": "application/json"})
     assert r.status_code == 400 and r.json()["erro"] == esperado
+
+
+def test_corpo_ilegivel_em_portugues(cliente):
+    r = cliente.post("/api/dados/atualizar", content=b"\xff\xfe{", headers={"Content-Type": "application/json"})
+    assert r.status_code == 400
+    assert r.json() == {"erro": "Não foi possível ler o conteúdo enviado."}
+
+
+@pytest.mark.parametrize("e, esperado", [
+    ({"type": "tipo_novo", "loc": ("query", "ini"), "msg": "Input should be new"}, "ini: valor inválido"),
+    ({"type": "greater_than_equal", "loc": ("query", "ini"), "msg": "Input should be"}, "ini: valor inválido"),
+    ({"type": "missing", "loc": ("query", "ini"), "msg": "Field required"}, "ini: não foi informado"),
+])
+def test_traduzir_sem_ingles(e, esperado):
+    assert _traduzir(e) == esperado
+
+
+def test_erro_http_sem_mensagem_propria(dados_teste):
+    app_teste = criar_app()
+
+    @app_teste.get("/teste-418")
+    def _falha():
+        raise HTTPException(418, "I'm a teapot")
+
+    with TestClient(app_teste, base_url="http://localhost:8501") as c:
+        r = c.get("/teste-418")
+    assert r.status_code == 418 and r.json() == {"erro": "Não foi possível atender o pedido."}
 
 
 def test_validacao_mantem_mensagem_dos_validadores(cliente):
