@@ -25,10 +25,11 @@ regra epidemiológica, canal endêmico nem alertas.
   seria lido como o fim do ano corrente. Ficam só as semanas do ano epidemiológico da data de referência: em 14/01/2026
   (semana 2) a faixa é 1 a 2. Já 02/01/2026 pertence à semana 53 de 2025, e a faixa é 50 a 53 de 2025. "Sobre os dados"
   diz que as últimas semanas do ano anterior também podem estar incompletas nesses dias.
-- **Ano não baixado para a área:** a data de referência é do agravo inteiro. Se o arquivo daquele ano não foi baixado
-  para as UFs do recorte, não há faixa: ali falta o arquivo, não é atraso (mesma regra de `semanas_encerradas`).
+- **Arquivo não baixado para a área:** a data de referência é do agravo inteiro. Se faltam nas UFs do recorte os
+  arquivos de notificação da semana dessa data (`semana_coberta`), não há faixa: ali falta o arquivo, não é atraso.
 - **Ano escondido na tela:** com a faixa histórica, a curva mostra só o último ano do período. Se a faixa é de outro ano
-  (02/01/2026 com período até 2026), ela só aparece com "Mostrar anos anteriores" marcado.
+  (02/01/2026 com período até 2026), ela só aparece com "Mostrar anos anteriores" marcado. Ano sem nenhum caso não
+  tem faixa se só há linhas de outros anos na tela, porque o sombreado pareceria ser delas.
 - **API:** `/api/visao` ganha `semanas_incompletas`: `{"ano": 2026, "semanas": [41, 42, 43, 44]}` ou `null`; sempre `null`
   no recorte restrito.
 - **Desenho:** retângulo do Plotly (`layout.shapes`) de alto a baixo do gráfico, de meia semana antes a meia depois,
@@ -36,7 +37,9 @@ regra epidemiológica, canal endêmico nem alertas.
   série, para não virar coluna da tabela nem mexer no eixo. Cor nova em `tema.css` (clara e escura).
 - **Imagem exportada:** o retângulo leva nome e `showlegend`, e `salvarImagem` liga a legenda também quando há retângulo
   com legenda (com uma linha só, hoje a imagem sai sem legenda).
-- **Tabela:** cabe no mecanismo existente (`rotulo`): "44 (incompleta em 2026)".
+  O nome leva o ano, porque a imagem não traz o texto da tela: "Semanas incompletas (2026)".
+- **Tabela:** cabe no mecanismo existente (`rotulo`): "44 (incompleta em 2026)". A semana em curso sem casos aparece com
+  traço, não com zero.
 - **Texto:** com faixa, a frase genérica dá lugar a "Semanas sombreadas (41 a 44 de 2026): …"; sem faixa, a frase fica.
 
 ## Arquivos

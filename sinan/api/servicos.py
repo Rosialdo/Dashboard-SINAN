@@ -315,14 +315,17 @@ def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
     """A semana da data de referência (mesmo em curso) e as 3 anteriores: ainda recebem fichas atrasadas.
 
     Só as do ano epidemiológico dessa data e do intervalo do filtro: o eixo da curva é o mesmo para todos os anos, e
-    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar ou sem o arquivo do ano na área."""
+    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar ou se falta na área o arquivo de
+    notificação dela (não é atraso)."""
     d = data_referencia(f.agravo)
     if d is None:
         return None
     dias = pd.Series([pd.Timestamp(d - timedelta(weeks=k)) for k in reversed(range(SEMANAS_INCOMPLETAS))])
     anos, sem = semana_epidemiologica(dias)
     ano = int(anos.iloc[-1])
-    if not f.ano_ini <= ano <= f.ano_fim or ano not in cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area)):
+    inicio = d - timedelta(days=(d.weekday() + 1) % 7)  # domingo
+    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta(
+            {"inicio": inicio}, d, cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
         return None
     semanas = [int(s) for s in sem[(anos == ano) & sem.between(f.sem_ini or 1, f.sem_fim or 53)]]
     return {"ano": ano, "semanas": semanas} if semanas else None
