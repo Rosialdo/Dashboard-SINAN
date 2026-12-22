@@ -162,6 +162,7 @@ NAO_INFORMADO = "Não informado"
 # não entra: só "branco" no masculino, que nos .cnv sempre é campo vazio.
 _VAZIO = re.compile(
     r"^(ign\.?|ignorad[oa]|ign\.?\s*/\s*(em\s+)?branc[o]?|ignorad[oa]\s*/\s*(em\s+)?branco|(em\s+)?branco"
+    r"|(em\s+)?(branco|bco)\s*/\s*ign(orad[oa])?|ignorad[oa]\s*,\s*branco|n[ãa]o\s+preenchido(\s*/\s*ign)?"
     r"|n[ãa]o\s+informad[oa]|sem\s+informa[çc][ãa]o)$",
     flags=re.I,
 )

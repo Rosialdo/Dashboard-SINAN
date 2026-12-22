@@ -54,7 +54,7 @@ def api_meta(request: Request):
         "amazonia_legal": sorted(config.AMAZONIA_LEGAL),
         "atualizado_em": atualizado,
         "publico": request.app.state.publico,
-        "telas_ocultas": ["dados", "atualizar"] if request.app.state.publico else [],
+        "telas_ocultas": ["dados", "atualizar", "tabulacao"] if request.app.state.publico else [],
     })
 
 

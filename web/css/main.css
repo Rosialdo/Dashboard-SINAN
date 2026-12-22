@@ -20,6 +20,7 @@ base -> componentes -> páginas.
 @import url("paginas/mapa.css");
 @import url("paginas/qualidade.css");
 @import url("paginas/variaveis.css");
+@import url("paginas/tabulacao.css");
 @import url("paginas/atualizar.css");
 @import url("paginas/sobre.css");
 @import url("impressao.css");

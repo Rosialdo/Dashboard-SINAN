@@ -24,6 +24,7 @@ import * as perfil from "./paginas/perfil.js";
 import * as atencao from "./paginas/atencao.js";
 import * as qualidade from "./paginas/qualidade.js";
 import * as sobre from "./paginas/sobre.js";
+import * as tabulacao from "./paginas/tabulacao.js";
 import * as variaveis from "./paginas/variaveis.js";
 import * as visao from "./paginas/visao.js";
 
@@ -33,6 +34,7 @@ const MONTADORES = {
   "perfil": perfil.montar,
   "atencao": atencao.montar,
   "qualidade": qualidade.montar,
+  "tabulacao": tabulacao.montar,
   "variaveis": variaveis.montar,
   "dados": dados.montar,
   "atualizar": atualizar.montar,

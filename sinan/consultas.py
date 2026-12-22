@@ -487,6 +487,17 @@ def por_pais_infeccao(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
                   FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 1""", p), fora
 
 
+def cruzamento(f: Filtro, linha: str, coluna: str) -> pd.DataFrame:
+    """Casos por par de valores das duas colunas; campo vazio vira ''."""
+    for c in (linha, coluna):
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", c):
+            raise ValueError(f"Nome de coluna inválido: {c!r}")
+    w, p = f.where()
+    return _q(f"""SELECT coalesce(CAST("{linha}" AS VARCHAR), '') linha, coalesce(CAST("{coluna}" AS VARCHAR), '') coluna,
+                         count(*) casos
+                  FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1, 2 ORDER BY 1, 2""", p)
+
+
 def piramide(f: Filtro) -> pd.DataFrame:
     w, p = f.where()
     return _q(f"""SELECT faixa_etaria, sexo, count(*) casos FROM {_fonte(f.agravo)}
