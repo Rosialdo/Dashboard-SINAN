@@ -59,7 +59,7 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
   encerrados dentro do prazo, com o número de fichas avaliáveis. No painel instalado, também por unidade
-  notificadora (código CNES), com as fichas em aberto há mais de 60 dias e exportação para Excel.
+  notificadora (nome e código CNES), com as fichas em aberto há mais de 60 dias e exportação para Excel.
 - **🔀 Tabulação cruzada:** casos por duas variáveis à escolha (município × semana, faixa etária ×
   evolução...), com totais e exportação em CSV. Só no modo local.
 - **📄 Dados e exportação:** tabela dos registros e exportação para Excel ou CSV.
@@ -89,6 +89,7 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Nomes dos países | Tabela `paisnet.dbf` do mesmo tabulador (`referencia/tabnet/paisnet.cnv`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
 | Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
+| Nomes das unidades de saúde, só no modo local | Cadastro Nacional de Estabelecimentos de Saúde (CNES), dados abertos do Ministério da Saúde, `cnes_estabelecimentos_csv.zip` (`referencia/unidades_cnes.csv.gz`, arquivo de 22/12/2026) |
 | População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
 
 **Atualize a população por sexo e idade todo ano.** O arquivo só cobre os anos de `ANOS_SEXO_IDADE`
@@ -96,6 +97,11 @@ em `scripts/gerar_referencias.py`. Com filtro de sexo ou faixa etária num perí
 exemplo, os dados de 2027 que entram em janeiro), o painel não calcula a incidência. Quando o DATASUS
 publicar o arquivo do ano novo em `IBGE/POPSVS`, aumente o fim de `ANOS_SEXO_IDADE` e rode
 `uv run python scripts/gerar_referencias.py populacao_sexo_idade`.
+
+**Atualize os nomes das unidades de vez em quando** (uma vez por ano basta) com
+`uv run python scripts/gerar_referencias.py unidades`, que baixa cerca de 57 MB, e troque a data acima e a
+da tela "Sobre os dados". A tabela guarda só o código e o nome atual, inclusive das unidades desativadas.
+Profissionais autônomos e consultórios ficam de fora, porque ali o nome costuma ser o da pessoa que atende.
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.
