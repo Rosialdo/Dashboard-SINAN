@@ -78,7 +78,7 @@ function htmlDatas() {
   return `<span class="rodape-datas">Data do arquivo do DATASUS de cada ano (${esc(ag.nome)}): ${anos}</span>`;
 }
 
-/** Rodapé da tela; ``comDatas``: telas com filtros, que têm agravo e período escolhidos. */
+/** Rodapé da tela; ``comDatas``: telas que mostram o agravo e o período escolhidos. */
 export function htmlRodape(esquerda, comDatas) {
   const m = estado.meta;
   const quando = m.atualizado_em ? `${m.publico ? "Dados atualizados em" : "Dados baixados em"} ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";

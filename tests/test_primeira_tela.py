@@ -420,6 +420,10 @@ def test_rodape_mostra_a_data_de_cada_ano_do_periodo(navegador, endereco, tamanh
     assert texto == ("Data do arquivo do DATASUS de cada ano (Dengue): "
                      "2006 – 06/05/2026; 2007 – 07/05/2026; 2008 – não informada")
     assert sem_rolagem_lateral(pg)
+    # avalia a última semana de todos os agravos: as datas do agravo e do período da barra enganariam
+    pg.evaluate("location.hash = '#/atencao'")
+    pg.wait_for_function("location.hash.startsWith('#/atencao?') && document.querySelector('#pagina .rodape')")
+    assert pg.locator(".rodape-datas").count() == 0
     pg.evaluate("location.hash = '#/sobre'")
     pg.wait_for_function("location.hash === '#/sobre' && document.querySelector('#pagina .rodape')")
     assert pg.locator(".rodape-datas").count() == 0  # tela sem período escolhido

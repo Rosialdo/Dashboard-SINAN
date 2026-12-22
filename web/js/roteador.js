@@ -91,7 +91,8 @@ export async function render() {
   raiz.appendChild(conteudo);
   await MONTADORES[id](conteudo, pedido);
   if (pedido !== estado.pedido) return;
-  raiz.insertAdjacentHTML("beforeend", htmlRodape(id === "mapa" ? NOTA_MAPA : "", p.filtros));
+  // "Exige atenção" usa a última semana de todos os agravos, não o agravo e o período da barra: sem as datas deles
+  raiz.insertAdjacentHTML("beforeend", htmlRodape(id === "mapa" ? NOTA_MAPA : "", p.filtros && id !== "atencao"));
 }
 
 /** Seletor do controle com foco dentro de ``raiz`` (pelo id ou pelo primeiro atributo data-). */
