@@ -60,12 +60,15 @@ def test_api_variaveis_agrupada(cliente):
 
 # ------------------------------------------------------------ "Ign/Branco" -> "Não informado"
 @pytest.mark.parametrize("valor", ["Ign/Branco", "Ign/Em Branco", "Ign/branc", "Em Branco", "Branco", "IGNORADA",
-                                   "Ignorado", "Nao Informada", "Sem informação", "Ign.", "", None, float("nan")])
+                                   "Ignorado", "Nao Informada", "Sem informação", "Ign.", "", None, float("nan"),
+                                   "Em branco/Ign", "Em Branco/Ignorado", "Em branco/ Ignorado", "Branco/Ign", "Bco/Ign",
+                                   "Ignorado,Branco", "não preenchido/Ign"])
 def test_sem_resposta_vira_nao_informado(valor):
     assert rotulos.valor_simples(valor) == "Não informado"
 
 
-@pytest.mark.parametrize("valor", ["Branca", "Parda", "Sim", "Descartado", "Município ignorado - RR", "Código 7"])
+@pytest.mark.parametrize("valor", ["Branca", "Parda", "Sim", "Descartado", "Município ignorado - RR", "Código 7",
+                                   "Em branco/IGN/Outros", "Ign/Branco/Não se aplica"])
 def test_respostas_de_verdade_nao_mudam(valor):
     assert rotulos.valor_simples(valor) == valor
 
