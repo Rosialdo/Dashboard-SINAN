@@ -52,7 +52,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
   leva à página do município no InfoDengue (nível de alerta e estimativa das últimas semanas).
 - **🗺️ Mapa e municípios:** mapa de incidência, de incidência suavizada (que aproxima da média os municípios pequenos) ou de número de casos e ranking dos municípios.
 - **👥 Perfil dos casos:** pirâmide etária, raça/cor, classificação final, evolução e critério de
-  confirmação.
+  confirmação. No modo local, também a proporção de pessoas indígenas (total e por município,
+  com as cidades na fronteira indicadas) e os casos com provável infecção fora do Brasil, por país.
 - **⚠️ Exige atenção esta semana:** para cada agravo baixado, se a última semana epidemiológica está acima
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
@@ -81,6 +82,7 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Notificações (microdados anonimizados) | FTP do DATASUS, `ftp.datasus.gov.br/dissemin/publicos/SINAN/DADOS` (pastas FINAIS e PRELIM) |
 | Síndrome respiratória aguda grave (SRAG), só no modo local | SIVEP-Gripe no OpenDataSUS, `dadosabertos.saude.gov.br/dataset/srag-2019-a-2026` (um Parquet nacional por ano) |
 | Rótulos das variáveis | Arquivos `.def`/`.cnv` do tabulador TabNet do SINAN (pasta `referencia/tabnet`) |
+| Nomes dos países | Tabela `paisnet.dbf` do mesmo tabulador (`referencia/tabnet/paisnet.cnv`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
 | Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
 | População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
