@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .. import agravos as cat
-from .. import config, rotulos
+from .. import config, processar, rotulos
 from .. import consultas as cq
 from ..processar import (
     CAMPOS_HOSP,
@@ -20,7 +20,7 @@ from ..processar import (
     semana_epidemiologica,
     tem_obito_em_investigacao,
 )
-from ..tabnet import VariavelDef, ler_def
+from ..tabnet import VariavelDef, ler_cnv, ler_def
 from . import cache
 from .respostas import registros
 
@@ -308,6 +308,33 @@ def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
     return {a: min(s, f.sem_fim or 53) for a, s in r.items()}
 
 
+SEMANAS_INCOMPLETAS = 4  # regra fixa: a maior parte das fichas é digitada até 4 semanas depois dos sintomas
+
+
+def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
+    """A semana da data de referência (mesmo em curso) e as 3 anteriores: ainda recebem fichas atrasadas.
+
+    Só as do ano epidemiológico dessa data e do intervalo do filtro: o eixo da curva é o mesmo para todos os anos, e
+    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar, se falta na área o arquivo de
+    notificação dela (não é atraso) ou se o ano já estava fechado quando o arquivo foi gerado."""
+    d = data_referencia(f.agravo)
+    if d is None:
+        return None
+    dias = pd.Series([pd.Timestamp(d - timedelta(weeks=k)) for k in reversed(range(SEMANAS_INCOMPLETAS))])
+    anos, sem = semana_epidemiologica(dias)
+    ano = int(anos.iloc[-1])
+    inicio = d - timedelta(days=(d.weekday() + 1) % 7)  # domingo
+    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta(
+            {"inicio": inicio}, d, cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
+        return None
+    # arquivo gerado depois de janeiro do ano seguinte já recebeu as fichas atrasadas; sem data, não há como saber
+    gerado = processar.data_do_arquivo(processar.ler_inventario().get(f"{f.agravo}_{d.year}", {}))
+    if gerado and gerado > date(d.year + 1, 1, 31):
+        return None
+    semanas = [int(s) for s in sem[(anos == ano) & sem.between(f.sem_ini or 1, f.sem_fim or 53)]]
+    return {"ano": ano, "semanas": semanas} if semanas else None
+
+
 def janela_pendencias(s: dict) -> tuple[int, int]:
     """Anos de notificação a consultar para a semana ``s``: o anterior e o dela (o seguinte se for a 53)."""
     return (s["ano"] - 1, s["ano"] + 1) if s["semana"] == 53 else (s["ano"] - 1, s["ano"])
@@ -460,6 +487,21 @@ def nomes_municipios() -> dict[str, str]:
     return cache.memo("nomes_mun", calcular)
 
 
+def qualidade(ctx) -> dict:
+    return cache.memo(("qualidade", ctx), lambda: cq.qualidade(ctx.filtro, data_dos_arquivos(ctx.filtro.agravo)))
+
+
+def qualidade_por_unidade(ctx) -> list[dict] | None:
+    """Tabela por unidade notificadora, com o nome do município dela, até a mesma data dos quadros da tela.
+    Fora do cache: com o Brasil inteiro são dezenas de milhares de linhas por filtro."""
+    linhas = cq.qualidade_por_unidade(ctx.filtro, qualidade(ctx)["referencia"])
+    nomes = nomes_municipios()
+    for u in linhas or []:
+        cod = u.pop("mun_not")
+        u["municipio"] = nomes.get(cod, cod)
+    return linhas
+
+
 def trocar_codigos_municipio(df: pd.DataFrame) -> pd.DataFrame:
     nomes = nomes_municipios()
     for col in ("mun_not", "mun_res"):
@@ -493,6 +535,61 @@ def textos_simples(df: pd.DataFrame) -> pd.DataFrame:
         if col in df:
             df[col] = df[col].map(rotulos.valor_simples)
     return df
+
+
+# ------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil
+CIDADES_FRONTEIRA = {"140045", "140015"}  # Pacaraima e Bonfim (código do IBGE, 6 dígitos)
+
+
+def _pct(parte: int, base: int) -> float | None:
+    return round(100 * parte / base, 1) if base else None
+
+
+def indigenas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
+    """Casos em pessoas indígenas, no total e por município; a base não conta raça/cor não informada."""
+    r = cq.raca_por_municipio(f)
+    if r is None:
+        return None
+    d, fora = r
+    valor = d["valor"].map(rotulos.valor_simples)
+    d["indigenas"] = d["casos"].where(valor.isin(["Indigena", "Indígena"]), 0)  # sem acento no TabNet
+    d["nao_informado"] = d["casos"].where(valor == rotulos.NAO_INFORMADO, 0)
+    campos = ["casos", "indigenas", "nao_informado"]
+    # como na tabela do mapa: também os municípios da área sem nenhum caso
+    base = cq.municipios_da_uf(list(area))["cod6"]
+    if f.municipios:
+        base = base[base.isin(f.municipios)]
+    t = d.groupby("cod6")[campos].sum()
+    t = t.reindex(t.index.union(base), fill_value=0).rename_axis("cod6").reset_index()
+    t = t.sort_values(["indigenas", "casos", "cod6"], ascending=[False, False, True])
+    nomes = nomes_municipios()
+
+    def linha(casos: int, ind: int, sem: int) -> dict:
+        return {"casos": int(casos), "indigenas": int(ind), "base": int(casos - sem), "pct": _pct(ind, casos - sem),
+                "nao_informado": int(sem)}
+    return {"total": linha(*(d[c].sum() for c in campos)), "anos_sem_campo": fora,
+            "municipios": [{"cod6": m.cod6, "fronteira": m.cod6 in CIDADES_FRONTEIRA,
+                            "municipio": nomes.get(m.cod6, f"Código {m.cod6}") if m.cod6 else "Município não informado",
+                            **linha(m.casos, m.indigenas, m.nao_informado)} for m in t.itertuples()]}
+
+
+def pais_infeccao(f: cq.Filtro) -> dict | None:
+    """Casos com provável infecção fora do Brasil, por país. Código vazio, 0 ou fora da tabela
+    oficial é "não informado": nunca conta como infecção no Brasil."""
+    r = cq.por_pais_infeccao(f)
+    if r is None:
+        return None
+    d, fora = r
+    pais = ler_cnv("paisnet.cnv").mapear(d["codigo"]).astype(str).str.upper()  # a tabela repete nomes ("MACAU", "Macau")
+    # sem rótulo na tabela, o conversor devolve "Código N"; a tabela também tem um código "Não Informado"
+    vazio = pais.str.startswith("CÓDIGO ") | (pais.map(rotulos.valor_simples) == rotulos.NAO_INFORMADO)
+    d["pais"] = pais.mask(vazio)
+    por_pais = d.groupby("pais", as_index=False)["casos"].sum()  # os não informados ficam fora
+    ext = por_pais[por_pais["pais"] != "BRASIL"]
+    total, base, fora_br = int(d["casos"].sum()), int(por_pais["casos"].sum()), int(ext["casos"].sum())
+    return {"casos": total, "brasil": base - fora_br, "exterior": fora_br, "base": base, "pct": _pct(fora_br, base),
+            "nao_informado": total - base, "anos_sem_campo": fora,
+            "paises": registros(ext.sort_values(["casos", "pais"], ascending=[False, True]))}
 
 
 # ------------------------------------------------------------- variáveis da ficha

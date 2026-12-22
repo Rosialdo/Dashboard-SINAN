@@ -15,6 +15,7 @@ import gzip
 import io
 import json
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from ftplib import FTP
@@ -41,6 +42,19 @@ def baixar_json(url: str):
 
 
 # ---------------------------------------------------------------- TabNet
+def paises_cnv(dbf: Path) -> str:
+    """Tabela de países do TabNet (``paisnet.dbf``) no formato .cnv, que ``sinan.tabnet.ler_cnv`` já lê."""
+    import pandas as pd
+    sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
+    from sinan.dbf import iterar_dbf
+    paises = pd.concat(iterar_dbf(dbf))
+    linhas = []
+    for i, (cod, nome) in enumerate(sorted(zip(paises["ID_PAIS"].astype(int), paises["NM_PAIS"], strict=True)), 1):
+        nome = nome.encode("latin-1").decode("cp850")  # o arquivo é do DOS; iterar_dbf lê como latin-1
+        linhas.append(f"{f'{i:>5}  {nome}':<59}{cod}\n")
+    return f"; paisnet.dbf do TabNet: nomes de ID_PAIS e COPAISINF\n{len(linhas)}  4\n{''.join(linhas)}"
+
+
 def gerar_tabnet() -> None:
     """Copia os arquivos .def e .cnv (rótulos oficiais) do tabulador do SINAN."""
     TABNET.mkdir(parents=True, exist_ok=True)
@@ -55,6 +69,10 @@ def gerar_tabnet() -> None:
             for info in z.infolist():
                 nome = Path(info.filename).name
                 ext = nome.lower().rsplit(".", 1)[-1]
+                if nome.lower() == "paisnet.dbf":
+                    with tempfile.TemporaryDirectory() as pasta:
+                        (dbf := Path(pasta) / "paisnet.dbf").write_bytes(z.read(info))
+                        (TABNET / "paisnet.cnv").write_text(paises_cnv(dbf), encoding="utf-8")
                 if ext not in ("def", "cnv") or nome.startswith("-"):
                     continue
                 if info.file_size > 300_000:  # tabelas enormes (unidades, CBO...) não são usadas
@@ -183,8 +201,6 @@ def gerar_populacao_sexo_idade() -> None:
     Fonte: ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS (POPSBRaa.zip, um DBF por ano com
     COD_MUN, ANO, SEXO, IDADE de 0 a 80 (80 = 80 ou mais) e POP). Nada é interpolado.
     """
-    import tempfile
-
     import pandas as pd
 
     sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
