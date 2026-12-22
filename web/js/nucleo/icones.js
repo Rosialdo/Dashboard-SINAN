@@ -16,6 +16,7 @@ const ICONES = {
   seta: '<path d="m6 9 6 6 6-6"/>',
   direita: '<path d="m9 6 6 6-6 6"/>',
   funil: '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"/>',
+  favorito: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/>',
   busca: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
   menos: '<path d="M5 12h14"/>',

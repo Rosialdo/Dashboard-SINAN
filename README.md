@@ -66,6 +66,9 @@ prováveis ou todas as notificações, sexo e faixa etária. **Limpar todos os f
 abre o painel pela primeira vez. O rodapé mostra a data do arquivo do DATASUS de cada ano do período
 (menos em "Exige atenção esta semana", que não usa o agravo nem o período escolhidos).
 
+Em **Favoritos**, dá para salvar os filtros escolhidos com um nome e abrir de novo com um clique. Eles ficam
+guardados só no navegador.
+
 Na tela **ℹ️ Sobre os dados** estão as definições de cada número (confirmado, óbito, letalidade,
 incidência, incidência suavizada, semana epidemiológica) e os cuidados de interpretação.
 
