@@ -92,9 +92,13 @@ def test_pasta_de_dados_pelo_ambiente():
 
 
 # ---------------------------------------------------------------- só leitura, sem fichas
-def test_publico_sem_rotas_de_administracao(cliente_publico):
-    assert cliente_publico.get("/api/dados").status_code == 404
-    assert cliente_publico.get("/api/dados/status").status_code == 404
+@pytest.mark.parametrize("url", ["/api/docs", "/api/openapi.json", "/api/dados", "/api/dados/status",
+                                 "/api/tabulacao", "/api/tabulacao/exportar"])
+def test_publico_rota_desligada_igual_a_endereco_inexistente(cliente_publico, url):
+    r, inexistente = cliente_publico.get(url), cliente_publico.get("/api/nao-existe")
+    assert r.status_code == inexistente.status_code == 404
+    assert r.json() == inexistente.json() == {"erro": "Endereço não encontrado."}
+    assert r.headers == inexistente.headers
 
 
 @pytest.mark.parametrize("url", ["/api/registros?agravo=ACBI", "/api/exportar?agravo=ACBI&formato=xlsx",
@@ -127,11 +131,6 @@ def test_publico_mapa_e_exportacao_com_suavizada(cliente_publico, municipio):
     assert "Incidência suavizada por 100 mil hab./ano" in cab and "Óbitos" not in cab
     um = cliente_publico.get(f"/api/mapa?agravo=ACBI&mun={municipio}").json()["municipios"]
     assert [m["incidencia_suavizada"] for m in um] == [None]
-
-
-def test_publico_sem_documentacao(cliente_publico):
-    assert cliente_publico.get("/api/docs").status_code == 404
-    assert cliente_publico.get("/api/openapi.json").status_code == 404
 
 
 @pytest.mark.parametrize("rota", ["visao", "mapa", "perfil", "variavel", "qualidade"])
