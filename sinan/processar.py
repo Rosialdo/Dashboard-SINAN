@@ -230,20 +230,21 @@ def ler_inventario() -> dict:
         return {}
 
 
-def data_dos_arquivos(agravo: str) -> date | None:
-    """Maior data de geração dos arquivos do DATASUS (``data_ftp``) do agravo, ou None."""
-    datas = []
-    for item in ler_inventario().values():
-        if item.get("agravo") != agravo:
+def data_do_arquivo(item: dict) -> date | None:
+    """Data de geração do arquivo do DATASUS (``data_ftp``) de um item do inventário, ou None."""
+    partes = str(item.get("data_ftp") or "").split()
+    for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
+        try:
+            return datetime.strptime(partes[0], formato).date()
+        except (ValueError, IndexError):
             continue
-        partes = str(item.get("data_ftp") or "").split()
-        for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
-            try:
-                datas.append(datetime.strptime(partes[0], formato).date())
-                break
-            except (ValueError, IndexError):
-                continue
-    return max(datas, default=None)
+    return None
+
+
+def data_dos_arquivos(agravo: str) -> date | None:
+    """Maior data de geração dos arquivos do DATASUS do agravo, ou None."""
+    datas = [data_do_arquivo(item) for item in ler_inventario().values() if item.get("agravo") == agravo]
+    return max(filter(None, datas), default=None)
 
 
 def _salvar_inventario(inv: dict) -> None:
