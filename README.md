@@ -62,7 +62,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
   notificação (sinais, sintomas, exames, escolaridade...), com os rótulos oficiais do TabNet.
 
 **Filtros:** doença, anos, UF, municípios, residência ou local de notificação, confirmados,
-prováveis ou todas as notificações, sexo e faixa etária.
+prováveis ou todas as notificações, sexo e faixa etária. **Limpar todos os filtros** volta ao recorte de quem
+abre o painel pela primeira vez. O rodapé mostra a data do arquivo do DATASUS de cada ano do período.
 
 Na tela **ℹ️ Sobre os dados** estão as definições de cada número (confirmado, óbito, letalidade,
 incidência, incidência suavizada, semana epidemiológica) e os cuidados de interpretação.
