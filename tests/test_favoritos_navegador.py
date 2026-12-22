@@ -128,6 +128,18 @@ def test_recorte_que_nao_existe_mais_abre_com_aviso(abrir):  # noqa: F811
     assert pg.evaluate("document.activeElement.dataset.abrirFav") == "Antigo"
 
 
+def test_abrir_favorito_esquece_o_filtro_do_clique(abrir):  # noqa: F811
+    # o favorito tem o mesmo sexo do clique: o "Desfazer" do clique tiraria o sexo do favorito
+    pg = abrir("visao-geral", NOTEBOOK)
+    guardar_e_recarregar(pg, json.dumps([{"nome": "Mulheres", "link": "#/?agravo=ACBI&local=not&sexo=Feminino"}]))
+    pg.evaluate('import("/static/js/nucleo/filtros.js").then((f) => f.filtrarPeloGrafico({ sexo: ["Feminino"] }, "sexo feminino"))')
+    pg.wait_for_selector("#desfazer-clique")
+    pg.click("[data-abrir-fav]")
+    pg.wait_for_function('location.hash.includes("local=not")')
+    assert "sexo=Feminino" in pg.url
+    assert pg.locator("#desfazer-clique").count() == 0
+
+
 @pytest.mark.parametrize("largura", [390, 530, 910, 1150, 1366])
 def test_menu_cabe_na_tela(abrir, largura):  # noqa: F811
     pg = abrir("visao-geral", {**CELULAR, "width": largura})

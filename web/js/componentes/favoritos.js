@@ -97,6 +97,7 @@ function abrir(nome) {
     $("#favoritos-btn").focus();
     return;
   }
+  estado.cliqueFiltro = null; // com o mesmo valor do clique, o "Desfazer" dele mudaria o favorito
   mudarFiltro(lerLink(link).filtros);
   // as regiões de aviso acabaram de ser redesenhadas ou limpas: o texto entra depois, para ser anunciado
   if (linkAtual() === link) {
