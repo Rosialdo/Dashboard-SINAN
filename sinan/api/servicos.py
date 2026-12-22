@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .. import agravos as cat
-from .. import config, rotulos
+from .. import config, processar, rotulos
 from .. import consultas as cq
 from ..processar import (
     CAMPOS_HOSP,
@@ -324,9 +324,14 @@ def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
     anos, sem = semana_epidemiologica(dias)
     ano = int(anos.iloc[-1])
     inicio = d - timedelta(days=(d.weekday() + 1) % 7)  # domingo
-    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta(
-            {"inicio": inicio}, d, cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
+    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
+    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta({"inicio": inicio}, d, baixados):
         return None
+    if d.year + 1 not in baixados:
+        # arquivo gerado depois de janeiro já recebeu as fichas atrasadas do ano: o que falta é o arquivo do ano seguinte
+        gerado = processar.data_do_arquivo(processar.ler_inventario().get(f"{f.agravo}_{d.year}", {}))
+        if gerado and gerado > date(d.year + 1, 1, 31):
+            return None
     semanas = [int(s) for s in sem[(anos == ano) & sem.between(f.sem_ini or 1, f.sem_fim or 53)]]
     return {"ano": ano, "semanas": semanas} if semanas else None
 

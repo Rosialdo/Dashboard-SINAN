@@ -8,12 +8,16 @@ from starlette.testclient import TestClient
 from test_primeira_tela import NOTEBOOK, abrir, endereco, navegador  # noqa: F401 (fixtures)
 
 from sinan import consultas as cq
+from sinan import processar
 from sinan.api import cache, criar_app, servicos
 
 
-def _semanas(monkeypatch, data, ini=2020, fim=2026, baixados=range(2018, 2027), **kw):
+def _semanas(monkeypatch, data, ini=2020, fim=2026, baixados=range(2018, 2027), gerados=None, **kw):
+    """``gerados``: {ano de notificação: data_ftp do arquivo}; sem ela, arquivos sem data."""
     monkeypatch.setattr(servicos, "data_referencia", lambda a: data)
     monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: list(baixados))
+    monkeypatch.setattr(processar, "ler_inventario", lambda: {
+        f"DENG_{a}": {"agravo": "DENG", "ano": a, "data_ftp": (gerados or {}).get(a)} for a in baixados})
     return servicos.semanas_incompletas(cq.Filtro("DENG", ini, fim, **kw), ("RR",))
 
 
@@ -59,6 +63,20 @@ def test_sem_dados_ou_sem_o_arquivo_do_ano_nao_tem_faixa(monkeypatch):
 ])
 def test_na_virada_vale_o_ano_de_notificacao(monkeypatch, data, baixados, tem):
     assert (_semanas(monkeypatch, data, baixados=baixados) is not None) is tem
+
+
+@pytest.mark.parametrize("gerados, tem", [
+    ({2020: "04-10-26 12:09PM"}, False),   # só um ano antigo, já fechado
+    ({2020: "02-01-21 08:00AM"}, False),   # em fevereiro as fichas atrasadas já chegaram: falta o arquivo de 2021
+    ({2020: "01-31-21 08:00AM"}, True),
+    ({2020: "01-10-21 08:00AM"}, True),    # janeiro: o arquivo de 2021 ainda não existe, e dezembro está incompleto
+    ({2020: "12-31-20 08:00AM"}, True),
+    ({2018: "04-10-26 12:09PM", 2020: "01-10-21 08:00AM"}, True),  # ano antigo baixado de novo não conta
+    ({2020: "04-10-26 12:09PM", 2021: "04-10-26 12:09PM"}, True),  # 2021 baixado: não falta arquivo
+])
+def test_sem_o_arquivo_do_ano_seguinte(monkeypatch, gerados, tem):
+    r = _semanas(monkeypatch, date(2020, 12, 30), baixados=list(gerados), gerados=gerados)
+    assert r == ({"ano": 2020, "semanas": [50, 51, 52, 53]} if tem else None)
 
 
 # ------------------------------------------------------------- resposta da API

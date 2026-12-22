@@ -27,6 +27,10 @@ regra epidemiológica, canal endêmico nem alertas.
   diz que as últimas semanas do ano anterior também podem estar incompletas nesses dias.
 - **Arquivo não baixado para a área:** a data de referência é do agravo inteiro. Se faltam nas UFs do recorte os
   arquivos de notificação da semana dessa data (`semana_coberta`), não há faixa: ali falta o arquivo, não é atraso.
+- **Só anos antigos baixados:** sem o arquivo do ano seguinte na área, a faixa só aparece se o arquivo do ano da data de
+  referência foi gerado até 31 de janeiro do ano seguinte (o fim do ano mais as 4 semanas). Gerado depois, ele já recebeu
+  as fichas atrasadas, e o que pode faltar são as notificadas no ano seguinte. Exigir o arquivo do ano seguinte sempre
+  apagaria a faixa em janeiro, quando ele ainda não existe e dezembro está mesmo incompleto.
 - **Ano escondido na tela:** com a faixa histórica, a curva mostra só o último ano do período. Se a faixa é de outro ano
   (02/01/2026 com período até 2026), ela só aparece com "Mostrar anos anteriores" marcado. Ano sem nenhum caso não
   tem faixa se só há linhas de outros anos na tela, porque o sombreado pareceria ser delas.
