@@ -62,7 +62,7 @@ def test_api_variaveis_agrupada(cliente):
 @pytest.mark.parametrize("valor", ["Ign/Branco", "Ign/Em Branco", "Ign/branc", "Em Branco", "Branco", "IGNORADA",
                                    "Ignorado", "Nao Informada", "Sem informação", "Ign.", "", None, float("nan"),
                                    "Em branco/Ign", "Em Branco/Ignorado", "Em branco/ Ignorado", "Branco/Ign", "Bco/Ign",
-                                   "Ignorado,Branco", "não preenchido/Ign"])
+                                   "Ignorado,Branco", "não preenchido/Ign", "Não preenchido"])
 def test_sem_resposta_vira_nao_informado(valor):
     assert rotulos.valor_simples(valor) == "Não informado"
 
