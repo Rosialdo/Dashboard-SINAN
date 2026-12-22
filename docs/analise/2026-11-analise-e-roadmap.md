@@ -656,6 +656,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** novo: `sinan/api/rotas/tabulacao.py`, novo: `web/js/paginas/tabulacao.js`; `sinan/consultas.py`, `sinan/api/rotas/__init__.py`, `web/js/nucleo/estado.js`, `web/js/roteador.js`, `tests/test_api.py`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
+- **Entregue (ISSUE #48, PR #112):** tela "Tabulação cruzada", com totais e exportação em CSV. Decisão do grupo: **só no modo local**, porque o cruzamento gera contagens muito pequenas. Falta registrar a comparação município × semana com o TabNet (critério 3 da Fase 3).
 - **Branch:** `feature/tabulacao-cruzada`, criada a partir da `develop`
 
 #### N20 — Filtro por semanas epidemiológicas
@@ -1097,7 +1098,8 @@ containerização já foram executados; da containerização faltava só a impla
 item das Fases 1 a 3 existia no código.
 
 **Situação em 22/12/2026:** as Fases 1 e 2 desta lista (P2 e P3) estão entregues. Da Fase 3 (P4), a N12 e a N13
-estão no painel com o método provisório da #30, e falta a N19. Os itens feitos aparecem riscados, com a ISSUE e a PR.
+estão no painel com o método provisório da #30, e a N19 está entregue só no modo local; falta a comparação dela com o TabNet.
+Das ideias do P5, os itens 25 a 27 também estão entregues. Os itens feitos aparecem riscados, com a ISSUE e a PR.
 
 Ordem: primeiro o que impede o site de ir ao ar; depois decisões de fora da equipe que travam fases
 inteiras; depois as fases de §7.3; por último as ideias da comparação com a SES-RR ainda sem decisão.
@@ -1150,17 +1152,17 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 |---|---|---|
 | 22 | ~~N12 — Diagrama de controle na curva semanal~~ **feito** (ISSUE #46, PR #66): método provisório até a validação da vigilância (item 6) | item 6 |
 | 23 | ~~N13 — Nível de alerta por município~~ **feito** (ISSUE #47, PR #67): método provisório até a validação da vigilância (item 6) | N12 |
-| 24 | N19 — Tabulação cruzada | – |
+| 24 | ~~N19 — Tabulação cruzada~~ **feito** (ISSUE #48, PR #112), só no modo local; falta comparar com o TabNet | – |
 
 **P5 — Ideias da comparação com a SES-RR, ainda sem decisão**
 
 | # | Ideia | Observação |
 |---|---|---|
-| 25 | Faixa de semanas incompletas na curva | esforço baixo; hoje só há o texto abaixo do gráfico na Visão geral |
-| 26 | Qualidade e casos em aberto há mais de 60 dias por unidade notificadora | o recorte por unidade aumenta o risco de identificação |
-| 27 | Recortes indígena, migrante e de fronteira | a taxa entre indígenas depende de população do IBGE/SESAI |
+| 25 | ~~Faixa de semanas incompletas na curva~~ **feito** (ISSUE #49, PR #113) | últimas 4 semanas até a data dos dados, nos dois modos |
+| 26 | ~~Qualidade e casos em aberto há mais de 60 dias por unidade notificadora~~ **feito** (ISSUE #50, PR #111) | só no modo local, porque o recorte por unidade aumenta o risco de identificação; mostra o código CNES (nome: item 28) |
+| 27 | ~~Recortes indígena e de fronteira~~ **feito** (ISSUE #51, PR #114) | só no modo local. Ficaram de fora a taxa entre indígenas, que depende de população do IBGE/SESAI, e o recorte de migrantes: nas fichas de Roraima o país de residência é sempre Brasil |
 | 28 | Nome das unidades pelo CNES | nova fonte de dados |
-| 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados; trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
+| 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados no site publicado (o 26 foi entregue só no modo local); trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
 | 31 | Analisar os subpainéis da SES e conferir se oropouche está no FTP | idem |
 | 32 | ~~Tela "Exige atenção esta semana" com alertas~~ **feito** (ISSUE #56, PR #69) | depende de N13 |
