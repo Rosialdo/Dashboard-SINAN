@@ -1,0 +1,17 @@
+/* Tela Tabulação cruzada: escolha das variáveis e tabela com cabeçalho e primeira coluna fixos. */
+
+.tab-escolha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.tab-escolha .campo { flex: 1 1 260px; max-width: 420px; }
+#tab-resumo:empty { display: none; }
+#tab-cruzada .total { font-weight: 700; }
+#tab-cruzada tbody th { color: var(--text); }
+
+/* só na tela: no papel a tabela sai inteira */
+@media screen {
+  #tab-cruzada .tabela-wrap { max-height: 70vh; overflow: auto; }
+  #tab-cruzada thead { position: sticky; top: 0; z-index: 2; }
+  #tab-cruzada tbody th, #tab-cruzada thead tr:first-child th:first-child { position: sticky; left: 0; z-index: 1; }
+}
+@media screen and (max-width: 520px) {
+  #tab-cruzada tbody th, #tab-cruzada thead tr:first-child th:first-child { max-width: 42vw; white-space: normal; }
+}

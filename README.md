@@ -57,6 +57,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
   encerrados dentro do prazo, com o número de fichas avaliáveis.
+- **🔀 Tabulação cruzada:** casos por duas variáveis à escolha (município × semana, faixa etária ×
+  evolução...), com totais e exportação em CSV. Só no modo local.
 - **📄 Dados e exportação:** tabela dos registros e exportação para Excel ou CSV.
 - **🔎 Outras variáveis** (seção "Avançado", no fim do menu): qualquer campo da ficha de
   notificação (sinais, sintomas, exames, escolaridade...), com os rótulos oficiais do TabNet.
@@ -114,7 +116,7 @@ baixar_dados.py      download e tratamento pelo terminal
 sinan/
   api/               servidor do painel (FastAPI)
     app.py           monta a aplicação: rotas, erros, arquivos da interface, segurança
-    rotas/           um arquivo por tela: meta, painel, variaveis, registros, dados
+    rotas/           um arquivo por tela: meta, painel, variaveis, tabulacao, registros, dados
     filtros.py       filtros da URL (dependência ctx: Filtros)
     servicos.py      cálculos usados por mais de uma rota
     tarefa.py        download em segundo plano · cache.py · seguranca.py · respostas.py

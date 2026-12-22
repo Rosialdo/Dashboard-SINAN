@@ -16,7 +16,7 @@ export const postJSON = (caminho, corpo = {}) => api(caminho, {
 });
 
 /** Botões de exportar: todos ficam travados enquanto um arquivo é preparado. */
-export const CONTROLES_EXPORTAR = "#exportar-btn, [data-exportar], #exp-mun";
+export const CONTROLES_EXPORTAR = "#exportar-btn, [data-exportar], #exp-mun, #tab-exportar";
 let ocupado = false;
 
 /** Baixa um arquivo da API (Excel/CSV) mostrando "Preparando o arquivo..." em ``botao``.

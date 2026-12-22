@@ -102,6 +102,15 @@ def test_totais_fecham_com_o_painel(cli, extra):
         assert [sum(c) for c in zip(*(r["casos"] for r in d["linhas"]), strict=True)] == d["totais"]
 
 
+def test_duas_faixas_etarias_do_mesmo_campo(cli):
+    # faixas do TabNet sobre a mesma coluna da ficha; "1-4" também não pode virar data
+    padrao, dez_em_dez = [v["id"] for v in cli.get("/api/variaveis?agravo=DENG").json()
+                          if v["nome"] in ("Faixa etária (padrão SINAN)", "Faixa etária (de 10 em 10 anos)")]
+    d = pedir(cli, padrao, dez_em_dez).json()
+    assert d["total"] == 7 and d["linhas"][0]["rotulo"] == "1 a 4" and d["linhas"][0]["total"] == 2
+    assert d["linhas"][-1]["rotulo"] == d["colunas"][-1] == "Não informado"
+
+
 def test_mesma_resposta_sempre(cli):
     assert len({pedir(cli, "mun", campo(cli, "EVOLUCAO")).text for _ in range(5)}) == 1
 
