@@ -33,7 +33,8 @@ cobrar o encerramento de quem notificou. **Só no modo local.**
   DATASUS). "Exige atenção" olha sempre o ano da última semana e o anterior, até a última notificação se ela for mais
   antiga que o arquivo. Seguir os filtros é o que faz a soma fechar com os quadros.
 - **Avisos na tela:** "em aberto" (sem classificação final) não é o mesmo que "sem data de encerramento", do quadro;
-  com município escolhido pela residência, cada unidade mostra só as fichas de quem mora nele; anos sem classificação
+  com área escolhida pela residência, cada unidade mostra só as fichas de quem mora nela; sem área, avisa que unidades
+  de estados não baixados aparecem incompletas; anos sem classificação
   final ficam fora da conta e são citados.
 - **Não se aplica:** agravo sem classificação final (`cq.classificacao_disponivel`) mostra "–" e explica; a ordem
   passa a ser a de notificações.

@@ -1,0 +1,12 @@
+/* Tela Qualidade dos dados: tabela por unidade notificadora (só no painel instalado). */
+
+#unidades { margin: 14px 0; }
+#unidades .card-sub { margin-top: 6px; }
+/* oito colunas: os títulos quebram a linha, e o código da unidade fica parado enquanto o resto rola;
+   no papel valem as medidas de impressao.css, para a tabela caber na folha */
+@media screen {
+  #tab-unidades thead th { white-space: normal; vertical-align: bottom; min-width: 100px; }
+  #tab-unidades th, #tab-unidades td { padding: 9px 12px; }
+  #tab-unidades th:first-child { position: sticky; left: 0; }
+}
+#tab-unidades small { display: block; color: var(--text-2); }
