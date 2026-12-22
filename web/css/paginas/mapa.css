@@ -25,6 +25,13 @@
 .mini-kpis { display: grid; grid-template-columns: repeat(3, auto); gap: 0; }
 .mini-kpis > div { padding: 0 14px; border-left: 1px solid var(--border); }
 .mini-kpis > div:first-child { padding-left: 0; border-left: 0; }
+/* quatro indicadores: 2 x 2, para nenhum ficar sozinho na última linha */
+.mini-kpis:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+.mini-kpis:has(> :nth-child(4)) > :nth-child(3) { padding-left: 0; border-left: 0; }
+.mini-kpis:has(> :nth-child(4)) > :nth-child(even) { padding-right: 0; }
+/* nome em uma ou duas linhas: os números da mesma linha ficam na mesma altura */
+.mini-kpis:has(> :nth-child(4)) > div { display: flex; flex-direction: column; }
+.mini-kpis:has(> :nth-child(4)) .r { margin-bottom: auto; }
 .mini-kpis .r { font-size: 14px; color: var(--text-2); }
 .mini-kpis .v { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
 .mini-kpis .s { font-size: 14px; color: var(--text-2); }
@@ -46,9 +53,19 @@
 .g-mapa > section { min-width: 0; }
 .g-mapa .segmentado { max-width: 100%; flex-wrap: wrap; }
 
+/* tabela: textos quebram linha para todas as colunas caberem no notebook; só na tela, porque a impressão tem margens próprias */
+@media screen {
+  #tab-mun th, #tab-mun td { white-space: normal; padding: 10px; }
+  #tab-mun .unidade { display: block; font-size: 12.5px; }
+}
+
+/* onde a tabela ainda rola (tablet), o texto do alerta não vira uma coluna de uma palavra por linha */
+@media screen and (min-width: 521px) {
+  #tab-mun th[data-col="alerta"] { min-width: 180px; }
+}
+
 /* celular: a tabela mostra só o município e a medida escolhida */
 @media (max-width: 520px) {
   .so-largo { display: none; }
-  #tab-mun th, #tab-mun td { white-space: normal; }
 }
 .escolha-mun { margin-top: 12px; max-width: 320px; } /* lista "Ver detalhes do município": escolha sem mouse */
