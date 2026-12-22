@@ -101,7 +101,7 @@ export async function salvarImagem(el, titulo) {
   const quando = m.atualizado_em ? ` · Dados atualizados em ${new Date(m.atualizado_em).toLocaleDateString("pt-BR")}` : "";
   // cópias profundas: mexer na margem de uma cópia rasa mudaria o gráfico da tela
   const data = structuredClone(el.data), layout = structuredClone(el.layout);
-  const legenda = data.filter((t) => t.name && t.showlegend !== false).length > 1;
+  const legenda = data.filter((t) => t.name && t.showlegend !== false).length > 1 || !!layout.shapes?.some((s) => s.showlegend);
   const extraB = legenda ? 40 : 0;
   const width = Math.max(el.clientWidth, 900);
   // recorte longo (várias UFs ou faixas) em várias linhas: ~6,5 px por letra no tamanho <sup>
