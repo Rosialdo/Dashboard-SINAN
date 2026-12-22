@@ -72,11 +72,21 @@ def test_na_virada_vale_o_ano_de_notificacao(monkeypatch, data, baixados, tem):
     ({2020: "01-10-21 08:00AM"}, True),    # janeiro: o arquivo de 2021 ainda não existe, e dezembro está incompleto
     ({2020: "12-31-20 08:00AM"}, True),
     ({2018: "04-10-26 12:09PM", 2020: "01-10-21 08:00AM"}, True),  # ano antigo baixado de novo não conta
-    ({2020: "04-10-26 12:09PM", 2021: "04-10-26 12:09PM"}, True),  # 2021 baixado: não falta arquivo
+    ({a: "04-10-26 12:09PM" for a in range(2020, 2027)}, False),   # agravo raro: nenhuma notificação depois de 2020
+    ({2020: "01-10-21 08:00AM", 2021: "01-10-21 08:00AM"}, True),  # janeiro, com o arquivo de 2021 ainda sem fichas
+    ({2020: None}, True),                  # inventário sem data
 ])
-def test_sem_o_arquivo_do_ano_seguinte(monkeypatch, gerados, tem):
+def test_arquivo_gerado_depois_de_janeiro_ja_esta_completo(monkeypatch, gerados, tem):
     r = _semanas(monkeypatch, date(2020, 12, 30), baixados=list(gerados), gerados=gerados)
     assert r == ({"ano": 2020, "semanas": [50, 51, 52, 53]} if tem else None)
+
+
+@pytest.mark.parametrize("data, gerado, esperado", [
+    (date(2026, 11, 5), "11-10-26 09:41AM", {"ano": 2026, "semanas": [41, 42, 43, 44]}),  # ano corrente
+    (date(2026, 1, 2), "01-05-26 09:41AM", {"ano": 2025, "semanas": [50, 51, 52, 53]}),   # semana 53: vale o arquivo de 2026
+])
+def test_ano_corrente_e_semana_53_continuam_marcados(monkeypatch, data, gerado, esperado):
+    assert _semanas(monkeypatch, data, gerados={2025: "07-21-26 04:35PM", 2026: gerado}) == esperado
 
 
 # ------------------------------------------------------------- resposta da API

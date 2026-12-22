@@ -315,8 +315,8 @@ def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
     """A semana da data de referência (mesmo em curso) e as 3 anteriores: ainda recebem fichas atrasadas.
 
     Só as do ano epidemiológico dessa data e do intervalo do filtro: o eixo da curva é o mesmo para todos os anos, e
-    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar ou se falta na área o arquivo de
-    notificação dela (não é atraso)."""
+    a semana 52 do ano anterior seria lida como a deste. None sem semana a marcar, se falta na área o arquivo de
+    notificação dela (não é atraso) ou se o ano já estava fechado quando o arquivo foi gerado."""
     d = data_referencia(f.agravo)
     if d is None:
         return None
@@ -324,14 +324,13 @@ def semanas_incompletas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
     anos, sem = semana_epidemiologica(dias)
     ano = int(anos.iloc[-1])
     inicio = d - timedelta(days=(d.weekday() + 1) % 7)  # domingo
-    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
-    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta({"inicio": inicio}, d, baixados):
+    if not f.ano_ini <= ano <= f.ano_fim or not semana_coberta(
+            {"inicio": inicio}, d, cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))):
         return None
-    if d.year + 1 not in baixados:
-        # arquivo gerado depois de janeiro já recebeu as fichas atrasadas do ano: o que falta é o arquivo do ano seguinte
-        gerado = processar.data_do_arquivo(processar.ler_inventario().get(f"{f.agravo}_{d.year}", {}))
-        if gerado and gerado > date(d.year + 1, 1, 31):
-            return None
+    # arquivo gerado depois de janeiro do ano seguinte já recebeu as fichas atrasadas; sem data, não há como saber
+    gerado = processar.data_do_arquivo(processar.ler_inventario().get(f"{f.agravo}_{d.year}", {}))
+    if gerado and gerado > date(d.year + 1, 1, 31):
+        return None
     semanas = [int(s) for s in sem[(anos == ano) & sem.between(f.sem_ini or 1, f.sem_fim or 53)]]
     return {"ano": ano, "semanas": semanas} if semanas else None
 
