@@ -25,6 +25,7 @@ def test_bloco_com_total_municipios_e_paises(perfil):
     assert "Raça/cor não informada: 2 de 8" in texto and "País não informado: 4 de 8" in texto
     assert "GUIANA" in texto and "VENEZUELA" in texto and "não são contadas como infecção no Brasil" in texto
     assert "Casos em migrantes" in texto and "Taxa de casos entre indígenas" in texto
+    assert "sem casos" in pg.locator("#recortes tbody tr", has_text="Bonfim").inner_text()
 
 
 def test_cidades_na_fronteira_destacadas_por_texto(perfil):
@@ -42,7 +43,7 @@ def test_acompanha_o_filtro_de_municipio_e_de_notificacao(perfil):
 
 def test_doenca_sem_o_campo_nao_mostra_zero(perfil):
     pg = perfil(sem=("CS_RACA", "COPAISINF"))
-    assert pg.locator("#recortes", has_text="Esta informação não existe na ficha desta doença").count() == 1
+    assert pg.locator("#recortes p", has_text="Esta informação não existe na ficha desta doença").count() == 2
     assert pg.locator("#recortes table").count() == 0
 
 

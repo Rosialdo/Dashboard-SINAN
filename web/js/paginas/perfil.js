@@ -74,8 +74,8 @@ function piramide(linhas) {
 // ---------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil (só modo local)
 const SEM_CAMPO = "Esta informação não existe na ficha desta doença, no período escolhido.";
 
-/** "33,3% (1 de 3)"; sem nenhuma ficha com a resposta não há percentual. */
-const parte = (n, base, pct) => base ? `${fmt(pct, 1)}% <span style="white-space:nowrap">(${fmt(n)} de ${fmt(base)})</span>` : "–";
+/** "33,3% (1 de 3)", sem quebrar a linha dentro dos parênteses. */
+const parte = (n, base, pct) => `${fmt(pct, 1)}% <span style="white-space:nowrap">(${fmt(n)} de ${fmt(base)})</span>`;
 
 const dosCasos = () => `${termo().startsWith("notif") ? "das" : "dos"} ${termo()}`;
 
@@ -95,7 +95,7 @@ function indigenasHtml(i) {
     ${anosFora(i.anos_sem_campo)}
     ${tabela(`Pessoas indígenas por município de ${local}`, ["Município", "Indígenas (% dos informados)", "Não informado"],
       i.municipios.map((m) => [`${esc(m.municipio)}${m.fronteira ? `<span class="fronteira">Cidade na fronteira</span>` : ""}`,
-        parte(m.indigenas, m.base, m.pct), fmt(m.nao_informado)]))}`;
+        m.base ? parte(m.indigenas, m.base, m.pct) : m.casos ? "sem raça/cor informada" : "sem casos", fmt(m.nao_informado)]))}`;
 }
 
 function paisHtml(p) {
@@ -113,5 +113,5 @@ const recortesHtml = (r) => `
     <div style="min-width:0"><h3>Provável infecção fora do Brasil</h3>${paisHtml(r.pais_infeccao)}</div>
   </div>
   <h3>O que não dá para mostrar</h3>
-  <p class="card-sub"><b>Casos em migrantes:</b> os arquivos do DATASUS não permitem separar. O campo mais próximo é o país de residência, que diz onde a pessoa mora, não de onde ela veio: quem migrou e mora no Brasil aparece como residente no Brasil. Nas fichas de dengue, chikungunya e zika de Roraima que conferimos, o país de residência é sempre o Brasil.</p>
+  <p class="card-sub"><b>Casos em migrantes:</b> os arquivos do DATASUS não permitem separar pelo país de residência. Esse campo diz onde a pessoa mora, não de onde ela veio: quem migrou e mora no Brasil aparece como residente no Brasil. Se a ficha da doença tiver uma pergunta própria sobre imigrantes, como a de tuberculose, procure em <a href="#/variaveis">Outras variáveis</a>.</p>
   <p class="card-sub"><b>Taxa de casos entre indígenas:</b> falta no painel a população indígena de cada município. O percentual acima é a parte dos casos que é de pessoas indígenas; não mede o risco de adoecer.</p>`;

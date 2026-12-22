@@ -27,10 +27,10 @@ FICHAS = [
 ]
 
 
-def _gravar(raiz, fichas, ano=2024, sem=(), agravo="DENG"):
+def _gravar(raiz, fichas, ano=2024, sem=(), agravo="DENG", uf="14"):
     n = len(fichas)
     df = pd.DataFrame({
-        "DT_NOTIFIC": [f"{ano}0110"] * n, "DT_SIN_PRI": [f"{ano}0108"] * n, "SG_UF": ["14"] * n, "SG_UF_NOT": ["14"] * n,
+        "DT_NOTIFIC": [f"{ano}0110"] * n, "DT_SIN_PRI": [f"{ano}0108"] * n, "SG_UF": [uf] * n, "SG_UF_NOT": [uf] * n,
         "ID_MN_RESI": [f[0] for f in fichas], "ID_MUNICIP": [f[1] for f in fichas], "NU_IDADE_N": ["4030"] * n,
         "CS_RACA": [f[2] for f in fichas], "COPAISINF": [f[3] for f in fichas],
         "CLASSI_FIN": [f[4] for f in fichas], "CS_SEXO": [f[5] for f in fichas],
@@ -95,9 +95,9 @@ def test_fronteira_so_pelo_codigo_de_pacaraima_e_bonfim(raiz):
 
 
 def test_fora_de_roraima_sem_destaque(raiz):
-    _gravar(raiz, [(MANAUS, MANAUS, "5", "1", "10", "F")])
+    _gravar(raiz, [(MANAUS, MANAUS, "5", "1", "10", "F")], uf="13")
     muns = _perfil("&ufs=AM")["recortes"]["indigenas"]["municipios"]
-    assert muns == [] or not any(m["fronteira"] for m in muns)
+    assert MANAUS in [m["cod6"] for m in muns] and not any(m["fronteira"] for m in muns)
 
 
 def test_pais_de_infeccao(raiz):
