@@ -20,7 +20,8 @@ export const PAGINAS = {
 /** Preferências guardadas no navegador (filtros, tema). Funciona mesmo sem localStorage. */
 export const guardar = {
   ler(k, padrao) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } },
-  gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } },
+  /** Devolve false se o navegador não gravou (sem armazenamento ou sem espaço). */
+  gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 
 export const estado = {

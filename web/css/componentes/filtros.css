@@ -27,6 +27,29 @@ select.select option { background: var(--card); color: var(--text); }
 .painel-filtros { padding: 16px; width: 360px; }
 .painel-filtros .grupo { margin-bottom: 14px; }
 .painel-filtros .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+/* favoritos: lista em cima, salvar o recorte atual embaixo */
+.painel-favoritos { padding: 12px; width: 340px; }
+.painel-favoritos ul { list-style: none; margin: 0 0 10px; padding: 0 0 6px; max-height: 240px; overflow-y: auto; border-bottom: 1px solid var(--border); }
+.painel-favoritos li { display: flex; align-items: center; }
+.painel-favoritos .menu-opcao { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.painel-favoritos .fechar { flex: none; border: 0; background: none; padding: 9px; border-radius: 6px; color: var(--text-2); }
+.painel-favoritos .fechar:hover { background: var(--accent-soft); }
+.painel-favoritos .fechar svg { display: block; width: 16px; height: 16px; }
+.painel-favoritos form { display: flex; gap: 8px; margin-top: 4px; }
+.painel-favoritos input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border-forte); border-radius: 7px;
+  background: var(--card); color: var(--text); font-size: 15px;
+}
+.painel-favoritos p { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+#fav-aviso { color: var(--text); font-weight: 600; }
+#fav-aviso:empty { margin: 0; }
+/* no computador fica no canto vazio da linha dos rótulos: na linha dos campos, a barra quebraria e empurraria a curva semanal */
+@media (min-width: 1160px) {
+  .filtros { position: relative; }
+  #favoritos { position: absolute; top: 2px; right: 16px; }
+  #favoritos-btn { min-height: 24px; padding: 0 4px; gap: 5px; border: 0; background: none; color: var(--accent-text); font-size: 13px; }
+  #favoritos-btn svg { width: 16px; height: 16px; }
+}
 
 /* telas menores */
 @media (max-width: 1100px) {

@@ -4,6 +4,7 @@ import { estado } from "../nucleo/estado.js";
 import { agravoAtual, municipiosDaArea, mudarFiltro, periodoTexto, semanasTexto, SEXOS } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
+import { htmlFavoritos, ligarFavoritos } from "./favoritos.js";
 import { suspenso } from "./suspenso.js";
 
 export function htmlFiltros() {
@@ -55,6 +56,7 @@ export function htmlFiltros() {
         <button class="btn-link" id="limpar-extras">Limpar estes filtros</button>
       </div>
     </div>
+    ${htmlFavoritos()}
     ${htmlContagem(ag, f)}
     ${chips}
     </div>
@@ -164,4 +166,5 @@ export function ligarFiltros(raiz) {
   };
   suspenso($("#periodo", raiz), $("#periodo-btn", raiz));
   suspenso($("#mais", raiz), $("#mais-btn", raiz));
+  ligarFavoritos(raiz);
 }
