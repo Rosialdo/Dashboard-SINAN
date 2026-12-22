@@ -27,6 +27,10 @@ def _csv(df: pd.DataFrame) -> bytes:
     return df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
 
 
+def nome_arquivo(f: cq.Filtro) -> str:
+    return f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}" + (f"_sem{f.sem_ini}-{f.sem_fim}" if f.sem_ini else "")
+
+
 @router.get("/registros", summary="Registros (fichas) filtrados, 50 por página")
 def api_registros(request: Request, ctx: Filtros, pagina: Annotated[int, Query(ge=0)] = 0):
     if request.app.state.publico:
@@ -45,7 +49,7 @@ def api_exportar(request: Request, ctx: Filtros,
     if request.app.state.publico and formato not in ("municipios", "regionais"):
         return erro(SO_LOCAL, 403)  # fichas individuais não saem do servidor publicado
     f, area = ctx.filtro, ctx.area
-    nome = f"sinan_{f.agravo}_{f.ano_ini}-{f.ano_fim}" + (f"_sem{f.sem_ini}-{f.sem_fim}" if f.sem_ini else "")
+    nome = nome_arquivo(f)
 
     if formato == "municipios":
         colunas = ["municipio", "uf", "regional", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
