@@ -15,6 +15,9 @@ e o painel de **Malária**. **Não foram abertos** os subpainéis de dengue, chi
 (atrás do botão "Acessar"), nem os de tuberculose e IST/AIDS. Também não foi testado se o Power BI
 permite exportar. Nada abaixo sobre essas partes é afirmado.
 
+**Atualização de 23/12/2026:** esses subpainéis foram abertos e o FTP foi conferido. O resultado está na
+[seção 7](#7-subpainéis-da-ses-rr-e-oropouche-no-ftp-22-e-23122026).
+
 ## Resumo executivo
 
 1. O painel da SES-RR é **estadual e descritivo**. Ele conta notificações por semana, sexo, raça e
@@ -37,7 +40,7 @@ permite exportar. Nada abaixo sobre essas partes é afirmado.
 | Painel | Filtros | Visualizações | Observações |
 |---|---|---|---|
 | SINAN (2010–2026) | Ano (vários anos com CTRL), Município de notificação, Município de residência, Agravo/Doença | Barras de notificações por semana epidemiológica com total (18.562 em 2026); linha por semana para comparar anos; rosca por sexo; barras por raça; pirâmide etária; barras de Classificação final, Critério e Evolução | **49 agravos**, em maiúsculas e com erro de acentuação ("DOENÃA AGUDA PELO V═RUS ZIKA"). A lista mistura agravos de notificação com diagnósticos sindrômicos de IST (candidíase, tricomoníase). Dengue, chikungunya e malária não estão nela. O filtro de município inclui cidades de fora de RR (Manaus, Cuiabá, Maceió…). A página 2 tem duas tabelas soltas "ano / NU_ANO" (2001–2020, total 430.816), que parecem sobra de desenvolvimento |
-| Arboviroses (2015–2026) | — | Capa com 4 botões: dengue (com "diagrama de controle"), chikungunya, oropouche ("Novo!") e zika | Subpainéis não abertos |
+| Arboviroses (2015–2026) | — | Capa com 4 botões: dengue (com "diagrama de controle"), chikungunya, oropouche ("Novo!") e zika | Subpainéis abertos em 22/12/2026: ver a seção 7 |
 | Malária (dados do SIVEP-Malária, não do SINAN) | Abas Município de notificação / **de infecção**; UF, município, ano/mês; botões Confirmados / Descartados / Notificados | Números grandes por espécie (vivax, falciparum, mista); ocupação (agricultura, garimpo…); raça (75,9% indígena); idade; escolaridade; semanas; linha do tempo; **mapa**; tabela por município | É o mais rico. Ter o local de infecção e a ocupação é muito bom para a ação no território |
 
 **Avaliação do ponto de vista do gerente de UBS:**
@@ -56,13 +59,13 @@ permite exportar. Nada abaixo sobre essas partes é afirmado.
 | Funcionalidade | Painel SES-RR | Nosso projeto | Lacuna / oportunidade |
 |---|---|---|---|
 | Fonte e atraso | Base estadual, atualizada todo dia | FTP do DATASUS: arquivos preliminares, com semanas ou meses de atraso | **Maior desvantagem nossa.** Pedir à SES uma exportação agregada periódica |
-| Agravos | 49 do SINAN + painéis próprios (arboviroses, malária, oropouche) | Catálogo do FTP: dengue, chikungunya, zika, TB, hanseníase, violência…; malária tem aviso de que vem do SIVEP | Oropouche e malária (SIVEP) não estão no FTP usado, até onde se sabe |
+| Agravos | 49 do SINAN + painéis próprios (arboviroses, malária, oropouche) | Catálogo do FTP: dengue, chikungunya, zika, TB, hanseníase, violência…; malária tem aviso de que vem do SIVEP | Oropouche e malária (SIVEP) não estão no FTP do SINAN (oropouche conferido em 22/12/2026, seção 7) |
 | Recorte | Município de notificação e de residência | Município de residência ou de notificação, várias UFs | **`ID_UNIDADE` existe nos nossos Parquet e não é usado** |
 | Taxas | Não | Incidência por 100 mil e mapa colorido | Mantemos a vantagem |
 | Confirmado × notificado | Só na malária | Sim, com regras por agravo | Mantemos |
 | Linguagem | Códigos crus | Rótulos amigáveis ("Não informado") | Mantemos |
 | Comparação entre anos | Curva por ano (CTRL) | Curva semanal por ano | Equivalente |
-| Limiar / canal endêmico | Só no subpainel de dengue (não verificado) | Planejado (N12/N13), método aguarda a vigilância | Prioridade |
+| Limiar / canal endêmico | Só no subpainel de dengue, para o estado inteiro (visto em 22/12/2026, seção 7) | Feito (N12/N13), por estado e por município (no site publicado, o gráfico é só por estado); método aguarda a vigilância | Mantemos a vantagem |
 | Qualidade da notificação | Não | Não | **Oportunidade para os dois** |
 | Casos em aberto | Não | Não | Dá para fazer com `DT_ENCERRA` e `CLASSI_FIN` |
 | Aviso de atraso nas últimas semanas | Não | Não (N14 descartada; link para o InfoDengue) | Basta uma faixa "semanas incompletas" |
@@ -186,7 +189,163 @@ APS/SISAB**. Sem ela, por unidade só dá para mostrar contagens e porcentagens.
 
 ## Pontos em aberto
 
-- Subpainéis de dengue, oropouche, tuberculose e IST/AIDS da SES não foram analisados.
-- Não foi confirmado se oropouche já está no FTP do DATASUS.
+- ~~Subpainéis de dengue, oropouche, tuberculose e IST/AIDS da SES não foram analisados.~~ **Resolvido** em
+  23/12/2026 (ISSUE #55, seção 7).
+- ~~Não foi confirmado se oropouche já está no FTP do DATASUS.~~ **Resolvido**: não está (ISSUE #55, seção 7.1).
 - A defasagem dos arquivos do DATASUS em relação à base estadual é o maior risco de o gerente preferir
   o painel da SES; vale medir esse atraso e conversar com a SES sobre uma exportação agregada.
+
+## 7. Subpainéis da SES-RR e oropouche no FTP (22 e 23/12/2026)
+
+Os subpainéis e a listagem do FTP foram vistos em 22/12/2026; o painel do Ministério, os dados abertos e as contas
+com os nossos dados são de 23/12/2026. Os painéis mudam com frequência, então os números valem para essas datas. O que é
+conclusão nossa está marcado como **dedução**.
+
+**Em resumo:** oropouche **não está** no FTP do DATASUS. Os subpainéis da SES têm dados mais novos que os nossos, mas
+não têm taxa por município nem aviso de semanas incompletas. O que vale aproveitar é o perfil da tuberculose.
+
+### 7.1 Oropouche está no FTP? Não
+
+| Onde | O que foi olhado | Resultado |
+|---|---|---|
+| `SINAN/DADOS/FINAIS` e `PRELIM` | Todos os arquivos (754 e 362), sem o filtro do catálogo | Nenhum código de oropouche. As arboviroses são só `DENG`, `CHIK` e `ZIKA` |
+| `SINAN/AUXILIAR` e `SINAN/DOCS` (tabelas do TabWin e documentação) | Nomes dos arquivos dentro dos três `.zip` | Nenhum nome com "orop" ou "arbov" |
+| `Dados_Abertos` (inclui uma cópia do SINAN em CSV, JSON, XML e Parquet), `ESUSNOTIFICA`, `RESP`, `PCE`, `SIM`, `SIHSUS`, `TABWIN`, `TABDOS`, `TABNET` | Nomes de pastas e arquivos | Nenhum. `ESUSNOTIFICA` só tem doença de Chagas crônica |
+| Cópia das tabelas do TabNet no projeto (`referencia/tabnet`) | Conteúdo, por "oropou" e "A93" | Nenhuma ocorrência |
+
+**Repetição em 23/12/2026:** `PRELIM` foi listada de novo, com os mesmos 362 arquivos e nenhum código de oropouche. `FINAIS`
+não respondeu em duas tentativas, então os 754 arquivos são só da listagem de 22/12. As outras pastas não foram
+listadas de novo.
+
+A listagem salva pelo painel não esconderia o agravo: ela guarda todos os códigos do FTP, mesmo os que o catálogo não
+conhece.
+
+**Dentro de outra base:**
+
+- **SINAN.** A [Nota Técnica 6/2024](https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/notas-tecnicas/2024/nota-tecnica-no-6-2024-cgarb-dedt-svsa-ms)
+  do Ministério manda notificar os casos confirmados com o CID A93.8 (outras febres virais) e escrever "OROPOUCHE" na
+  observação, porque o A93.0 não estava ativo no SINAN. Não sabemos se isso mudou depois. **Dedução:** essas fichas entram na notificação
+  geral, que não tem arquivo próprio no FTP, e por isso não chegam a quem baixa os dados.
+- **Óbitos (SIM).** O arquivo de Roraima de 2025 tem 3.374 óbitos e nenhum com CID A93 nas causas. Os de 2024 e 2026
+  não foram conferidos: o download não terminou em duas tentativas.
+- **Internações (SIHSUS).** Só os nomes dos arquivos foram olhados.
+
+**Onde o dado é público:**
+
+| Fonte | O que oferece | Serve ao painel? |
+|---|---|---|
+| [Painel do Ministério da Saúde](https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/o/oropouche/painel-epidemiologico) | Exames positivos por semana, idade, sexo e estado, com filtro de município de residência; fonte principal: sistema dos laboratórios públicos (GAL), desde 2023 | Só como link. Não vimos arquivo para baixar, e estava **parado**: última atualização em 27/02/2026. Em 2025 mostra 11.988 casos no Brasil e 1 em Roraima |
+| Subpainel da SES-RR | Ver 7.2 | Só como link |
+| [Portal de Dados Abertos do SUS](https://dadosabertos.saude.gov.br/dataset?q=oropouche) | A busca por "oropouche" não devolve nenhum conjunto | Não |
+| [Arboviroses na saúde indígena (Siasi)](https://dadosabertos.saude.gov.br/dataset/siasi_modulo_morbidades_dados_arboviroses) | "Dengue, zika, chikungunya, febre amarela e outras", só de 2022 | Não: um ano só. Não abrimos o arquivo para ver se "outras" inclui oropouche |
+
+### 7.2 Arboviroses: dengue, chikungunya, zika e oropouche
+
+Os quatro têm quase o mesmo desenho; a diferença é o gráfico semanal do oropouche. Título "2015 a 2026", fonte
+"SINAN On-Line", atualizado em 22/12/2026 às 16:20, com notificação mais recente de 21/12/2026.
+
+- **Filtros:** ano de início dos sintomas, município de residência e classificação final.
+- **Mostram:** notificados, prováveis, confirmados e descartados; confirmados por idade e sexo, por raça e no mapa;
+  casos por semana, com botões para trocar a contagem (no oropouche, só confirmados e descartados, sem botões); tabela
+  por município.
+- **Não mostram:** incidência por município, óbitos, hospitalização, sorotipo nem aviso de semanas incompletas.
+
+| | Notificados | Prováveis | Confirmados | Descartados | Período na tela |
+|---|---|---|---|---|---|
+| Dengue | 2.845 | 1.019 | 815 | 1.826 | 2026 |
+| Chikungunya | 163 | 39 | 30 | 124 | 2026 |
+| Zika | 34 | 5 | 4 | 29 | 2026 |
+| Oropouche | 8 | 5 | 1 | 3 | todos os anos |
+
+"Prováveis" é notificados menos descartados nos quatro, **a mesma regra do nosso painel**. Na dengue, porém, o arquivo
+do DATASUS não traz os casos descartados. Por isso, no nosso painel, "todas as notificações" de dengue é igual a
+"prováveis" e não se compara com os 2.845 notificados da SES.
+
+**Diagrama de controle (só dengue, só o estado inteiro).** Mostra a incidência semanal de 2026, a "mediana – últimos
+05 anos" e uma área até o "limite superior". A tela não explica o método nem tem filtro.
+
+![Diagrama de controle da dengue no painel da SES-RR](capturas/ses-rr-diagrama-dengue.png)
+
+**Dedução sobre o método.** Refizemos a conta com os nossos dados (casos prováveis por 100 mil, `QUARTIL.EXC` semana
+a semana, sem média móvel). Os valores da SES foram lidos do gráfico, com erro de uns 0,1:
+
+| Semana | Limite da SES | Conta com 2021–2025 | Conta com 2020–2024 |
+|---|---|---|---|
+| 1 | 0,45 | 0,48 | 3,62 |
+| 2 | 0,65 | 0,76 | 3,59 |
+| 6 | 0,75 | 0,82 | 6,20 |
+| 10 | 1,55 | 1,86 | 2,79 |
+| 16 | 2,45 | 2,53 | 1,36 |
+| 24 | 4,9 | 4,16 | 3,44 |
+| 30 | 1,8 | 1,63 | 1,63 |
+| 35 | 2,75 | 3,31 | 3,31 |
+
+As semanas 30 e 35 não ajudam a escolher a série, porque as duas contas dão o mesmo valor. Nas outras, o limite deste
+painel acompanha **2021–2025**, com diferenças em algumas semanas. É o contrário do boletim 03/2026, que
+ficou mais perto de 2020–2024 (pergunta 6 de [`2026-12-validacao-canal-endemico.md`](2026-12-validacao-canal-endemico.md)).
+Vale levar as duas leituras à vigilância. A linha de 2026 bate com a nossa população: na semana 31, os nossos 51 casos dão
+6,7 por 100 mil, o valor do gráfico.
+
+**Falhas vistas, para não repetir:**
+
+- O título do diagrama diz "2025", mas a linha é de 2026.
+- A linha some na semana 5. Nos nossos dados essa semana tem zero casos: zero virou buraco.
+- As últimas semanas caem (52, 19 e 4 notificações nas semanas 49 a 51) sem aviso de dado incompleto.
+- A semana 53 aparece em 2026 com 8 notificações de dengue, mas 2026 não tem semana 53. **Dedução:** são sintomas de 1 a
+  3 de janeiro de 2026, que pertencem à semana 53 de 2025.
+- As idades estão ordenadas pela quantidade de casos, não pela idade.
+- O subpainel de oropouche mostra idade, sexo, raça e município de um único caso confirmado. É o tipo de contagem que
+  identifica alguém.
+
+### 7.3 Tuberculose
+
+Atualizado em 16/12/2026. Casos de 2001 a 2026, em quatro páginas:
+
+- **Capa:** casos novos (5.926), cura (4.848), abandono (555), óbitos (223) e casos novos por ano.
+  Filtros: ano e município de residência.
+- **Dados sociodemográficos:** sexo, raça, idade, zona urbana ou rural, estabelecimento que notificou (com nome), se a
+  pessoa é estrangeira e de que país. Filtros: ano, município de notificação, modo de entrada e encerramento.
+- **Investigação:** baciloscopia, cultura, teste rápido molecular, raio X, forma, tratamento supervisionado, casos por mês
+  e tabela por município com casos novos, cura, abandono e óbitos.
+- **População vulnerável:** imigrantes, pessoas presas, em situação de rua, profissionais de saúde, aids, drogas, álcool e
+  tabagismo.
+
+Problemas vistos: respostas vazias sem nome nos gráficos (cerca de um terço em seis dos oito de população vulnerável);
+um gráfico inacabado ("Selecione ou arraste campos…"); totais que mudam de uma página para outra (5.926 e 5.882 casos
+novos, 4.848 e 4.388 curas) sem explicação; e cura e abandono só em número, sem a proporção.
+
+### 7.4 IST/aids
+
+Atualizado em 16/12/2026. O portal só tem HIV e aids; **não encontramos painel de sífilis nem de outras IST** na lista de
+painéis de 2026. Há duas páginas, adultos e crianças, com anos de 2013 a 2026.
+
+- **Filtros:** aids ou HIV, ano e município de residência.
+- **Mostram:** total (adultos em 2026: 262, sendo 89 de aids e 173 de HIV), sexo, idade, raça, escolaridade, município e
+  estabelecimento que notificou, com nome. Na página de crianças, raça e escolaridade são as da mãe.
+- O gráfico "Notificações por ano" apareceu vazio com 2026 escolhido.
+- Há contagens de 1 caso de HIV ou aids por município e por unidade de saúde.
+
+### 7.5 O que temos, o que falta e o que fazer
+
+| Item da SES | No nosso painel | Recomendação | Por quê |
+|---|---|---|---|
+| Notificados, prováveis, confirmados e descartados: chikungunya e zika | Igual | Manter | A regra é a mesma |
+| Notificados, prováveis, confirmados e descartados: dengue | Só prováveis e confirmados. **Lacuna:** faltam os descartados e, por isso, o total de notificados | Manter o aviso que o painel já mostra | O arquivo do DATASUS não inclui os descartados; o painel da SES, feito com a base estadual, inclui |
+| Diagrama de controle estadual | Temos, com o método explicado e, no modo local, também por município | **Descartar** a versão da SES | A nossa é mais completa. Usar só para conferência |
+| Semana com zero e últimas semanas | Já marcamos as semanas incompletas | Manter | Evita os erros vistos em 7.2 |
+| Oropouche | Não temos e não dá para ter pelo FTP | **Adaptar:** link para a SES e para o Ministério | Não há arquivo público que sirva; copiar números de tela não é fonte |
+| Tuberculose: cura e abandono | Só no campo de encerramento, sem separar os casos novos | **Adaptar:** proporção entre casos novos encerrados | É o que a gestão acompanha. Excluir anos ainda em tratamento. No site publicado, só no estado: é dado sensível |
+| Tuberculose: população vulnerável | Só em "Outras variáveis", campo por campo | **Adaptar:** um quadro único, com "Não informado" à vista | Os campos já estão no arquivo. O de imigrante preenche a lacuna do recorte de migrantes (item 27) para esse agravo. Só no modo local |
+| Tuberculose: exames e forma | Só em "Outras variáveis" | **Descartar** por ora | Interessa ao programa, não ao gerente de UBS |
+| HIV, aids e sífilis | Os arquivos estão no FTP (HIV e aids: `HIVA`, `AIDA`, `HIVC`, `AIDC`, `HIVE`, `HIVG`; sífilis: `SIFA`, `SIFC`, `SIFG`), mas o catálogo mostra só o código | **Adaptar:** dar nome a eles e conferir as regras de contagem | Hoje a pessoa vê uma sigla. Decidir antes se podem ir ao site publicado |
+| Nome do estabelecimento que notificou | Só o código, no modo local | **Adotar** só no modo local | Já é o item 28 |
+| Contagem de 1 caso por unidade ou perfil de caso único | Não publicamos por unidade | **Descartar** | Pode identificar a pessoa |
+
+### 7.6 O que não foi verificado
+
+- O conteúdo das versões atuais das tabelas do TabWin no FTP: o download não terminou em duas tentativas. Só os nomes dos
+  arquivos e a cópia que está no projeto foram conferidos.
+- Oropouche nas internações e nos óbitos de Roraima de 2024 e 2026.
+- Uma página "Municípios – Roraima" ligada aos subpainéis de arboviroses: o botão existe, mas não respondeu ao clique.
+- Os botões que trocam a contagem do gráfico semanal foram vistos, mas não testados.
+- Se os painéis permitem exportar.

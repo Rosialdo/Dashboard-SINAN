@@ -1179,10 +1179,10 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 25 | ~~Faixa de semanas incompletas na curva~~ **feito** (ISSUE #49, PR #113) | últimas 4 semanas até a data dos dados, nos dois modos |
 | 26 | ~~Qualidade e casos em aberto há mais de 60 dias por unidade notificadora~~ **feito** (ISSUE #50, PR #111) | só no modo local, porque o recorte por unidade aumenta o risco de identificação; mostra o código CNES (nome: item 28) |
 | 27 | ~~Recortes indígena e de fronteira~~ **feito** (ISSUE #51, PR #114) | só no modo local. Ficaram de fora a taxa entre indígenas, que depende de população do IBGE/SESAI, e o recorte de migrantes: nas fichas de Roraima o país de residência é sempre Brasil |
-| 28 | Nome das unidades pelo CNES | nova fonte de dados |
+| 28 | ~~Nome das unidades pelo CNES~~ **feito** (ISSUE #52) | só no modo local, na tabela por unidade e na planilha. Tabela `referencia/unidades_cnes.csv.gz`, dos dados abertos do Ministério da Saúde. Os nomes de autônomos, consultórios, clínicas, laboratórios e serviços de exames particulares foram retirados, mas ainda pode sobrar nome de pessoa em nome de unidade |
 | 29 | ~~Supressão de contagens menores que 5~~ | **decidido em 22/12/2026** (ISSUE #53, §7.5): só no site publicado, só nas variáveis sensíveis (desde 23/12/2026, também nos outros quadros listados na §7.5) e só no recorte estadual, com proteção contra a conta de menos. Não libera recorte por unidade no site publicado (o item 26 continua só no modo local, e a mesma regra vale para o 28) nem contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
-| 31 | Analisar os subpainéis da SES e conferir se oropouche está no FTP | idem |
+| 31 | ~~Analisar os subpainéis da SES e conferir se oropouche está no FTP~~ **feito** (ISSUE #55) | oropouche **não está** no FTP (conferido em 22/12/2026) e só há painéis públicos, sem arquivo que sirva. Subpainéis e recomendações na [seção 7 da comparação](2026-11-comparacao-painel-ses-rr.md#7-subpainéis-da-ses-rr-e-oropouche-no-ftp-22-e-23122026) |
 | 32 | ~~Tela "Exige atenção esta semana" com alertas~~ **feito** (ISSUE #56, PR #69) | depende de N13 |
 | 33 | ~~Taxa suavizada (municípios pequenos)~~ **feito** (ISSUE #57, PR #64) | esforço baixo |
 | 34 | ~~Indicadores de qualidade por prazo (notificação, digitação, investigação, encerramento)~~ **feito** (ISSUE #58, PR #63) | independe do recorte por unidade |

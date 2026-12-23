@@ -16,7 +16,14 @@ import pandas as pd
 
 from . import agravos as cat
 from . import processar
-from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, ARQ_POPULACAO_SEXO_IDADE, ARQ_REGIONAIS, PASTA_PARQUET
+from .config import (
+    ARQ_MUNICIPIOS,
+    ARQ_POPULACAO,
+    ARQ_POPULACAO_SEXO_IDADE,
+    ARQ_REGIONAIS,
+    ARQ_UNIDADES,
+    PASTA_PARQUET,
+)
 
 _local = threading.local()
 _base: duckdb.DuckDBPyConnection | None = None
@@ -351,6 +358,13 @@ def qualidade_por_unidade(f: Filtro, referencia: date | None) -> list[dict] | No
     return [{"unidade": un, "mun_not": mun, "notificacoes": n, "em_aberto_60": ab if aplica else None,
              **{f"{z['id']}_{c}": z.get(c) for z in _ler_prazos(prazos, disponiveis) for c in ("base", "no_prazo", "pct")}}
             for un, mun, n, ab, *prazos in linhas]
+
+
+def nomes_unidades(codigos: list[str]) -> dict[str, str]:
+    """Código CNES -> nome atual da unidade, só dos ``codigos`` que estão na tabela de referência."""
+    return dict(conexao().execute(
+        f"""SELECT cnes, nome FROM read_csv({_sql_texto(ARQ_UNIDADES.as_posix())}, all_varchar=true)
+            WHERE cnes IN (SELECT unnest(?::VARCHAR[]))""", [codigos]).fetchall())
 
 
 def _fora_sem_classificacao(agravo: str) -> tuple[str, list]:

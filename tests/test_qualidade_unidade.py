@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 from dataclasses import replace
 from datetime import date
@@ -159,6 +160,49 @@ def test_local_entrega_por_unidade_com_o_nome_do_municipio(local):
     assert len(local.get("/api/qualidade?agravo=DENG&mun=140020").json()["unidades"]) == 2
 
 
+HGR = ("2319659", *FICHAS[0][1:])  # código real do CNES: Hospital Geral de Roraima
+
+
+def test_nome_da_unidade_pelo_cnes_sem_perder_codigo_desconhecido(local):
+    _gravar([HGR, *FICHAS])
+    un = {u["unidade"]: u["nome"] for u in local.get("/api/qualidade?agravo=DENG").json()["unidades"]}
+    assert un == {"2319659": "HOSPITAL GERAL DE RORAIMA HGR", "0000001": None, "0000002": None, "0000003": None,
+                  "0000004": None, None: None}
+    r = local.get("/api/exportar?agravo=DENG&formato=unidades")
+    t = pd.read_excel(io.BytesIO(r.content), dtype=str, keep_default_na=False)
+    nomes = dict(zip(t.iloc[:, 0], t["Nome da unidade"], strict=True))
+    assert nomes["2319659"] == "HOSPITAL GERAL DE RORAIMA HGR"
+    assert nomes["0000001"] == "Nome não disponível" and nomes["Não informado"] == "Não informado"
+
+
+@pytest.mark.parametrize("mun", ["", "&mun=140010"])
+def test_publicado_nem_le_os_nomes_das_unidades(dados_unidade, publico, monkeypatch, mun):
+    _gravar([HGR, *FICHAS])
+    monkeypatch.setattr(cq, "nomes_unidades", lambda _: pytest.fail("o publicado não pode ler os nomes"))
+    for rota, codigo in (("qualidade?", 200), ("exportar?formato=unidades&", 403)):
+        r = publico.get(f"/api/{rota}agravo=DENG{mun}")
+        assert r.status_code == codigo and "2319659" not in r.text and "HOSPITAL" not in r.text
+
+
+@pytest.mark.parametrize("conteudo", [None, b"", b"isto nao e gzip", gzip.compress(b"cnes,nome\n2319659,HOSPITAL\n" * 9)[:-20],
+                                      gzip.compress(b"outra,tabela\n1,2\n"), gzip.compress(b"cnes,nome\n2319659,\xff\xfe\n")],
+                         ids=["ausente", "vazio", "sem_gzip", "cortado", "outras_colunas", "texto_invalido"])
+def test_tabela_de_nomes_com_problema_nao_derruba_a_tela(local, monkeypatch, tmp_path, conteudo):
+    _gravar([HGR, *FICHAS])
+    esperado = local.get("/api/qualidade?agravo=DENG").json()
+    arquivo = tmp_path / "unidades_cnes.csv.gz"
+    if conteudo is not None:
+        arquivo.write_bytes(conteudo)
+    monkeypatch.setattr(cq, "ARQ_UNIDADES", arquivo)
+    r = local.get("/api/qualidade?agravo=DENG")
+    assert r.status_code == 200
+    assert r.json() == {**esperado, "unidades": [{**u, "nome": None} for u in esperado["unidades"]]}  # só os nomes somem
+    r = local.get("/api/exportar?agravo=DENG&formato=unidades")
+    t = pd.read_excel(io.BytesIO(r.content), dtype=str)
+    assert r.status_code == 200 and "2319659" in set(t.iloc[:, 0])
+    assert set(t["Nome da unidade"]) == {"Nome não disponível", "Não informado"}
+
+
 def test_local_diz_os_anos_do_periodo_sem_classificacao(local):
     _gravar(FICHAS[:1], ano=2023, CLASSI_FIN=None)
     assert local.get("/api/qualidade?agravo=DENG&ini=2023").json()["anos_sem_classificacao"] == [2023]
@@ -169,10 +213,10 @@ def test_local_exporta_planilha_por_unidade(local):
     r = local.get("/api/exportar?agravo=DENG&formato=unidades")
     assert r.status_code == 200 and "_unidades.xlsx" in r.headers["content-disposition"]
     t = pd.read_excel(io.BytesIO(r.content), dtype=object)
-    assert list(t.columns[:4]) == ["Unidade notificadora (código CNES)", "Município da unidade",
+    assert list(t.columns[:5]) == ["Unidade notificadora (código CNES)", "Nome da unidade", "Município da unidade",
                                    "Fichas em aberto há mais de 60 dias", "Notificações"]
     # o código é texto: os zeros à esquerda ficam
-    assert list(t.iloc[0, :7]) == ["0000003", "Boa Vista (RR)", 2, 2, 1, 2, 50]
+    assert list(t.iloc[0, :8]) == ["0000003", "Nome não disponível", "Boa Vista (RR)", 2, 2, 1, 2, 50]
     assert t.iloc[-1, 0] == "Não informado" and len(t) == 5
     assert t["Investigação no prazo (%)"].isna().all()  # prazo indisponível fica vazio, não zero
 
