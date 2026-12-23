@@ -89,6 +89,9 @@ def api_perfil(ctx: Filtros):
 
     def calcular():
         ind = servicos.indicadores(f, ctx.area)
+        criterio = servicos.contagem(f, "criterio_confirmacao")
+        if servicos.sensivel(f.agravo, "CRITERIO"):  # ex.: difteria, com "Morte Pós Clínica Compatível"
+            criterio = servicos.quadro_sensivel(ctx, criterio)
         # só no painel instalado: povo indígena e país de infecção por município podem identificar a pessoa
         recortes = {} if ctx.publico else {"recortes": {
             "indigenas": servicos.indigenas(f, ctx.area), "pais_infeccao": servicos.pais_infeccao(f)}}
@@ -100,7 +103,7 @@ def api_perfil(ctx: Filtros):
             "situacao": servicos.contagem(f, "situacao", True),
             "classificacao": servicos.contagem(f, "classificacao", True),
             "evolucao": servicos.quadro_sensivel(ctx, servicos.contagem(f, "evolucao_caso")),
-            "criterio": servicos.contagem(f, "criterio_confirmacao"),
+            "criterio": criterio,
             "hospitalizado": servicos.quadro_sensivel(ctx, servicos.contagem(f, "hospitalizado")),
         }
     return json_resp(cache.memo(("perfil", ctx), calcular))

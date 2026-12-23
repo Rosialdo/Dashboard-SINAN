@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -30,10 +31,14 @@ log = logging.getLogger(__name__)
 # no site publicado, com um município escolhido, estas informações não aparecem:
 # num município pequeno elas poderiam identificar a pessoa (decisão de 19/11/2026)
 CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_ENCE", *CAMPOS_HOSP,
-                    # os mesmos assuntos com outro nome, em algumas fichas: hospitalização...
-                    "ATE_HOSPIT", "CS_HOSPITA", "STHOSPITAL", "TRA_HOSP",
+                    # os mesmos assuntos com outro nome, em algumas fichas (docs/plans/issue-53.md): hospitalização...
+                    "ATE_HOSPIT", "CS_HOSPITA", "STHOSPITAL", "TRA_HOSP", "TPUNIHOSP",
+                    "CS_TIPO", "ATENDIMENT", "TPATENDE", "REGIME", "ENC_SAUDE",  # ...com a resposta "hospitalar"
+                    "CONS_GRAV", "CONS_ABORT", "PROC_ABORT", "CIRCUNSTAN", "TP_CAUSA",  # ...gestação e aborto
                     "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
-                    "REL_TRAB"}  # ...e relação com o trabalho (violência)
+                    "REL_TRAB", "REL_CAT"}  # ...e relação com o trabalho (violência)
+# em alguns agravos, outros campos têm resposta que cita morte ("Declaração de Óbito", "Pós óbito")
+_CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
@@ -45,6 +50,12 @@ def sem_sensiveis(ind: dict) -> dict:
             "hosp_informado": 0, "variacao": None}
 
 
+def sensivel(agravo: str, campo: str) -> bool:
+    """O campo está na lista ou, na ficha deste agravo, tem resposta que cita morte (decisão de 23/12/2026)."""
+    return campo in CAMPOS_SENSIVEIS or any(
+        _CITA_MORTE.search(r) for v in variaveis_da_ficha(agravo) if v.campo == campo for r in ler_cnv(v.cnv).rotulos)
+
+
 def quadro_sensivel(ctx, linhas: list[dict]) -> list[dict] | None:
     """Linhas de um quadro de variável sensível como podem ser mostradas; None quando o quadro não aparece."""
     if ctx.restrito:
@@ -52,16 +63,18 @@ def quadro_sensivel(ctx, linhas: list[dict]) -> list[dict] | None:
     return privacidade.cortar(linhas) if ctx.publico else linhas
 
 
-def _escondidas(f: cq.Filtro, coluna: str, base: str) -> set[str] | None:
+def _escondidas(f: cq.Filtro, coluna: str, base: str) -> tuple[set[str] | None, dict[str, int]]:
     """Respostas que o indicador calculado sobre a contagem ``base`` não pode repetir ao lado do quadro do filtro:
-    as escondidas num dos dois quadros e as que diferem de 1 a 4 entre eles. None se um dos dois não aparece."""
+    as escondidas num dos dois quadros e as que diferem de 1 a 4 entre eles. None se um dos dois não aparece ou se os
+    totais, sempre à mostra, diferem de 1 a 4: com tão poucas fichas de diferença, um quadro entrega o outro.
+    Devolve também os números do quadro do filtro."""
     quadros = [contagem(replace(f, contagem=c), coluna) for c in (f.contagem, base)]
     cortados = [privacidade.cortar(q) for q in quadros]
-    if None in cortados:
-        return None
     a, b = ({r["valor"]: r["casos"] for r in q} for q in quadros)
+    if None in cortados or 0 < abs(sum(a.values()) - sum(b.values())) < privacidade.MINIMO:
+        return None, a
     return {r["valor"] for q in cortados for r in q if "oculto" in r} | {
-        v for v in a.keys() | b.keys() if 0 < abs(a.get(v, 0) - b.get(v, 0)) < privacidade.MINIMO}
+        v for v in a.keys() | b.keys() if 0 < abs(a.get(v, 0) - b.get(v, 0)) < privacidade.MINIMO}, a
 
 
 def proteger_indicadores(ctx, ind: dict) -> dict:
@@ -73,28 +86,31 @@ def proteger_indicadores(ctx, ind: dict) -> dict:
         return sem_sensiveis(ind)
     ind, ocultos = dict(ind), {}
 
-    def esconder(chave: str, escondidas: set[str] | None, da_linha) -> None:
+    def esconder(chave: str, coluna: str, base: str, da_linha) -> set[str] | None:
+        escondidas, quadro = _escondidas(ctx.filtro, coluna, base)
         n = ind[chave]
         if n is None:
-            return
+            return escondidas
         if escondidas is None:  # nem o zero: mostrar só ele diria que nos outros casos não é zero
             ocultos[chave] = privacidade.NAO_MOSTRADO
         elif 0 < n < privacidade.MINIMO:
-            ocultos[chave] = privacidade.MENOS_DE_5
+            # ao lado de um quadro que conta mais fichas e mostra 5 ou mais, "menos de 5" daria um piso para o número
+            maior = sum(q for v, q in quadro.items() if da_linha(v)) >= privacidade.MINIMO
+            ocultos[chave] = privacidade.NAO_MOSTRADO if maior else privacidade.MENOS_DE_5
         elif n and any(da_linha(v) for v in escondidas):
             ocultos[chave] = privacidade.NAO_MOSTRADO
         else:
-            return
+            return escondidas
         ind[chave] = None
+        return escondidas
 
     # os indicadores contam sempre os confirmados (em investigação: os prováveis), qualquer que seja a contagem do filtro
-    esconder("obitos", _escondidas(ctx.filtro, "evolucao_caso", "confirmados"), processar.e_obito)
-    esconder("obitos_investigacao", _escondidas(ctx.filtro, "evolucao_caso", "provaveis"), processar.e_obito_em_investigacao)
+    esconder("obitos", "evolucao_caso", "confirmados", processar.e_obito)
+    esconder("obitos_investigacao", "evolucao_caso", "provaveis", processar.e_obito_em_investigacao)
     if "obitos" in ocultos:
         ind["letalidade"], ocultos["letalidade"] = None, privacidade.NAO_MOSTRADO
     if ind["hosp_informado"]:  # sem nenhuma resposta, a tela mostra outro quadro no lugar
-        hosp = _escondidas(ctx.filtro, "hospitalizado", "confirmados")
-        esconder("hospitalizados", hosp, lambda v: v == "Sim")
+        hosp = esconder("hospitalizados", "hospitalizado", "confirmados", lambda v: v == "Sim")
         if hosp is None or hosp:  # a base é Sim + Não: entregaria o que falta
             ind["hosp_informado"] = None
     if ind["variacao"]:  # com os óbitos do ano à mostra, a variação entrega os do ano anterior até a mesma semana
@@ -667,8 +683,13 @@ def variaveis(agravo: str) -> list[VariavelDef]:
     A posição nesta lista é o ``id`` usado pela interface.
     """
     existentes = set(cq.colunas(agravo))
+    return [v for v in variaveis_da_ficha(agravo) if v.campo in existentes]
+
+
+def variaveis_da_ficha(agravo: str) -> list[VariavelDef]:
+    """Variáveis do .def do TabNet que a tela pode listar, existam ou não nos dados baixados."""
     lista = [v for v in ler_def(cat.obter(agravo).arquivo_def or "")
-             if v.campo in existentes and v.campo not in _CAMPOS_FORA and not v.cnv.lower().startswith(_CNV_FORA)]
+             if v.campo not in _CAMPOS_FORA and not v.cnv.lower().startswith(_CNV_FORA)]
     # a ficha genérica (notindivinet.def) traz uma versão do campo para cada doença
     # ("Evolução AIDS Adulto", "Clas. Fin. PFA"...); fica só a de "Outros Agravos"
     genericos = {v.campo for v in lista if "outros agravos" in v.rotulo.lower()}

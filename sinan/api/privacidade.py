@@ -4,7 +4,7 @@ from __future__ import annotations
 
 MINIMO = 5  # abaixo disso, e acima de zero, o número não sai do servidor
 MENOS_DE_5 = "menos de 5"
-NAO_MOSTRADO = "não mostrado"  # escondido só para proteger outro: pode ser qualquer número a partir de 5
+NAO_MOSTRADO = "não mostrado"  # escondido só para proteger outro: no quadro, qualquer número a partir de 5
 
 
 def _protegido(cortadas: list[int], complemento: list[int], a_mostra: list[int]) -> bool:

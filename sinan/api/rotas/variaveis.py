@@ -32,7 +32,7 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
     v = vs[min(id, len(vs) - 1)]
     nome = rotulos.nome_amigavel(v.rotulo, v.campo, v.cnv)
     cabecalho = {"rotulo": nome, "rotulo_tabnet": v.rotulo, "campo": v.campo}
-    sensivel = v.campo in servicos.CAMPOS_SENSIVEIS
+    sensivel = servicos.sensivel(f.agravo, v.campo)
     if ctx.restrito and sensivel:
         return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_PRIVACIDADE})
 
