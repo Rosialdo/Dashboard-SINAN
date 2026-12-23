@@ -21,7 +21,7 @@ from ..processar import (
     tem_obito_em_investigacao,
 )
 from ..tabnet import VariavelDef, ler_cnv, ler_def
-from . import cache
+from . import cache, privacidade
 from .respostas import registros
 
 log = logging.getLogger(__name__)
@@ -29,8 +29,13 @@ log = logging.getLogger(__name__)
 # ------------------------------------------------------------- privacidade
 # no site publicado, com um município escolhido, estas informações não aparecem:
 # num município pequeno elas poderiam identificar a pessoa (decisão de 19/11/2026)
-CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_ENCE", *CAMPOS_HOSP}
+CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_ENCE", *CAMPOS_HOSP,
+                    # os mesmos assuntos com outro nome, em algumas fichas: hospitalização...
+                    "ATE_HOSPIT", "CS_HOSPITA", "STHOSPITAL", "TRA_HOSP",
+                    "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
+                    "REL_TRAB"}  # ...e relação com o trabalho (violência)
 AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
+AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 
 def sem_sensiveis(ind: dict) -> dict:
@@ -38,6 +43,63 @@ def sem_sensiveis(ind: dict) -> dict:
     # a variação das semanas, com o total anual mostrado, recalcularia a contagem parcial do município
     return {**ind, "obitos": None, "obitos_investigacao": None, "letalidade": None, "hospitalizados": None,
             "hosp_informado": 0, "variacao": None}
+
+
+def quadro_sensivel(ctx, linhas: list[dict]) -> list[dict] | None:
+    """Linhas de um quadro de variável sensível como podem ser mostradas; None quando o quadro não aparece."""
+    if ctx.restrito:
+        return None
+    return privacidade.cortar(linhas) if ctx.publico else linhas
+
+
+def _escondidas(f: cq.Filtro, coluna: str, base: str) -> set[str] | None:
+    """Respostas que o indicador calculado sobre a contagem ``base`` não pode repetir ao lado do quadro do filtro:
+    as escondidas num dos dois quadros e as que diferem de 1 a 4 entre eles. None se um dos dois não aparece."""
+    quadros = [contagem(replace(f, contagem=c), coluna) for c in (f.contagem, base)]
+    cortados = [privacidade.cortar(q) for q in quadros]
+    if None in cortados:
+        return None
+    a, b = ({r["valor"]: r["casos"] for r in q} for q in quadros)
+    return {r["valor"] for q in cortados for r in q if "oculto" in r} | {
+        v for v in a.keys() | b.keys() if 0 < abs(a.get(v, 0) - b.get(v, 0)) < privacidade.MINIMO}
+
+
+def proteger_indicadores(ctx, ind: dict) -> dict:
+    """Indicadores como podem ser mostrados. No site publicado, os que repetem uma linha escondida dos quadros de
+    evolução ou hospitalização viram None, com o texto em ``ocultos``."""
+    if not ctx.publico:
+        return ind
+    if ctx.restrito:
+        return sem_sensiveis(ind)
+    ind, ocultos = dict(ind), {}
+
+    def esconder(chave: str, escondidas: set[str] | None, da_linha) -> None:
+        n = ind[chave]
+        if n is None:
+            return
+        if escondidas is None:  # nem o zero: mostrar só ele diria que nos outros casos não é zero
+            ocultos[chave] = privacidade.NAO_MOSTRADO
+        elif 0 < n < privacidade.MINIMO:
+            ocultos[chave] = privacidade.MENOS_DE_5
+        elif n and any(da_linha(v) for v in escondidas):
+            ocultos[chave] = privacidade.NAO_MOSTRADO
+        else:
+            return
+        ind[chave] = None
+
+    # os indicadores contam sempre os confirmados (em investigação: os prováveis), qualquer que seja a contagem do filtro
+    esconder("obitos", _escondidas(ctx.filtro, "evolucao_caso", "confirmados"), processar.e_obito)
+    esconder("obitos_investigacao", _escondidas(ctx.filtro, "evolucao_caso", "provaveis"), processar.e_obito_em_investigacao)
+    if "obitos" in ocultos:
+        ind["letalidade"], ocultos["letalidade"] = None, privacidade.NAO_MOSTRADO
+    if ind["hosp_informado"]:  # sem nenhuma resposta, a tela mostra outro quadro no lugar
+        hosp = _escondidas(ctx.filtro, "hospitalizado", "confirmados")
+        esconder("hospitalizados", hosp, lambda v: v == "Sim")
+        if hosp is None or hosp:  # a base é Sim + Não: entregaria o que falta
+            ind["hosp_informado"] = None
+    if ind["variacao"]:  # com os óbitos do ano à mostra, a variação entrega os do ano anterior até a mesma semana
+        ind["variacao"] = {**ind["variacao"], "obitos": None}
+    return {**ind, "ocultos": ocultos}
 
 
 # ------------------------------------------------------------- indicadores

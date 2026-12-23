@@ -27,10 +27,10 @@ def api_visao(ctx: Filtros):
     f = ctx.filtro
 
     def calcular():
-        ind, ano = servicos.indicadores(f, ctx.area), cq.por_ano(f)
+        ind, ano = servicos.proteger_indicadores(ctx, servicos.indicadores(f, ctx.area)), cq.por_ano(f)
         canal, motivo = (None, None) if ctx.restrito else servicos.canal_endemico(f, ctx.area)
-        if ctx.restrito:
-            ind, ano = servicos.sem_sensiveis(ind), ano.drop(columns="obitos")
+        if ctx.publico:  # nenhuma tela usa os óbitos por ano, e eles entregariam contagens pequenas
+            ano = ano.drop(columns="obitos")
         return {
             "indicadores": ind,
             # com município escolhido, a contagem semanal é pequena demais para o site publicado
@@ -50,10 +50,9 @@ def api_visao(ctx: Filtros):
 @router.get("/mapa", summary="Casos e incidência por município")
 def api_mapa(ctx: Filtros):
     def calcular():
-        ind, base = servicos.indicadores(ctx.filtro, ctx.area), servicos.municipios_com_pa(ctx.filtro, ctx.area)
+        ind = servicos.proteger_indicadores(ctx, servicos.indicadores(ctx.filtro, ctx.area))
+        base = servicos.municipios_com_pa(ctx.filtro, ctx.area)
         tabela = base.drop(columns="pa")
-        if ctx.restrito:
-            ind = servicos.sem_sensiveis(ind)
         # por regional só sem município escolhido (com um recorte, a soma seria a do próprio recorte)
         regionais = None if ctx.filtro.municipios else servicos.somar_por_regional(
             base, servicos.incidencia_disponivel(ctx.filtro))
@@ -89,20 +88,19 @@ def api_perfil(ctx: Filtros):
     f = ctx.filtro
 
     def calcular():
-        r = ctx.restrito
         ind = servicos.indicadores(f, ctx.area)
         # só no painel instalado: povo indígena e país de infecção por município podem identificar a pessoa
         recortes = {} if ctx.publico else {"recortes": {
             "indigenas": servicos.indigenas(f, ctx.area), "pais_infeccao": servicos.pais_infeccao(f)}}
         return {
             **recortes,
-            "indicadores": servicos.sem_sensiveis(ind) if r else ind,
+            "indicadores": servicos.proteger_indicadores(ctx, ind),
             "piramide": registros(cq.piramide(f)),
             "raca": servicos.contagem(f, "raca"),
             "situacao": servicos.contagem(f, "situacao", True),
             "classificacao": servicos.contagem(f, "classificacao", True),
-            "evolucao": None if r else servicos.contagem(f, "evolucao_caso"),
+            "evolucao": servicos.quadro_sensivel(ctx, servicos.contagem(f, "evolucao_caso")),
             "criterio": servicos.contagem(f, "criterio_confirmacao"),
-            "hospitalizado": None if r else servicos.contagem(f, "hospitalizado"),
+            "hospitalizado": servicos.quadro_sensivel(ctx, servicos.contagem(f, "hospitalizado")),
         }
     return json_resp(cache.memo(("perfil", ctx), calcular))
