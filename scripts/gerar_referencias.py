@@ -248,11 +248,14 @@ CNES = "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelec
 def tabela_unidades(df: pd.DataFrame) -> pd.DataFrame:
     """Código e nome das unidades, inclusive as desativadas (fichas antigas apontam para elas).
 
-    Sem as que costumam levar o nome da pessoa que atende: pessoa física (natureza jurídica 4xxx),
-    empresário individual (2135), consultório isolado (tipo 22) e nome com CPF.
+    Sem as que mais levam o nome da pessoa que atende: pessoa física (natureza jurídica 4xxx), empresário
+    individual (2135), nome com CPF e, fora das públicas (1xxx) e sem fins lucrativos (3xxx), consultório
+    isolado (tipo 22), clínica (36) e apoio a diagnóstico e terapia (39). Reduz, mas não zera, os nomes de pessoas.
     """
     natureza, nome = df["CO_NATUREZA_JUR"], df["NO_FANTASIA"].str.split().str.join(" ")
-    fica = (natureza.notna() & ~natureza.str.match("4|2135", na=False) & (df["TP_UNIDADE"] != "22")
+    particular = ~natureza.str.match("1|3", na=False)
+    fica = (natureza.notna() & ~natureza.str.match("4|2135", na=False)
+            & ~(particular & df["TP_UNIDADE"].isin(["22", "36", "39"]))
             & nome.fillna("").ne("") & ~nome.str.contains(r"(?<!\d)\d{11}(?!\d)", na=False))
     return (df.assign(cnes=df["CO_CNES"].str.zfill(7), nome=nome)
             .loc[fica, ["cnes", "nome"]].sort_values("cnes", ignore_index=True))

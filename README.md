@@ -89,7 +89,7 @@ incidência, incidência suavizada, semana epidemiológica) e os cuidados de int
 | Nomes dos países | Tabela `paisnet.dbf` do mesmo tabulador (`referencia/tabnet/paisnet.cnv`) |
 | Municípios, população e mapa | IBGE: localidades, estimativas anuais (tabela 6579), Censo 2022 e malha municipal (pasta `referencia`) |
 | Regionais de saúde | Base territorial do DATASUS (`referencia/regionais_saude.csv`); a divisão atual vale para todos os anos |
-| Nomes das unidades de saúde, só no modo local | Cadastro Nacional de Estabelecimentos de Saúde (CNES), dados abertos do Ministério da Saúde, `cnes_estabelecimentos_csv.zip` (`referencia/unidades_cnes.csv.gz`, arquivo de 22/12/2026) |
+| Nomes das unidades de saúde, só no modo local | Cadastro Nacional de Estabelecimentos de Saúde (CNES), dados abertos do Ministério da Saúde, `cnes_estabelecimentos_csv.zip` (`referencia/unidades_cnes.csv.gz`, arquivo de 23/12/2026) |
 | População por sexo e faixa etária (2015 a 2026) | Estimativas do DATASUS por município, sexo e idade, as mesmas do TabNet, `ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS` (`referencia/populacao_sexo_idade.csv.gz`, gerado por `scripts/gerar_referencias.py populacao_sexo_idade`) |
 
 **Atualize a população por sexo e idade todo ano.** O arquivo só cobre os anos de `ANOS_SEXO_IDADE`
@@ -101,7 +101,8 @@ publicar o arquivo do ano novo em `IBGE/POPSVS`, aumente o fim de `ANOS_SEXO_IDA
 **Atualize os nomes das unidades de vez em quando** (uma vez por ano basta) com
 `uv run python scripts/gerar_referencias.py unidades`, que baixa cerca de 57 MB, e troque a data acima e a
 da tela "Sobre os dados". A tabela guarda só o código e o nome atual, inclusive das unidades desativadas.
-Profissionais autônomos e consultórios ficam de fora, porque ali o nome costuma ser o da pessoa que atende.
+Os nomes de profissionais autônomos, consultórios e clínicas particulares foram retirados, porque muitos
+levam o nome da pessoa que atende. Ainda pode sobrar nome de pessoa em nome de unidade.
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.

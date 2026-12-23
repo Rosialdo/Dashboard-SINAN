@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from sinan.config import ARQ_UNIDADES
 
@@ -14,7 +15,7 @@ gerar = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gerar)
 
 
-def test_tabela_so_tem_codigo_e_nome_sem_pessoas():
+def test_tabela_so_tem_codigo_e_nome_sem_consultorios():
     origem = pd.DataFrame([
         ("27", "HOSPITAL  A ", "2062", "5"),
         ("19", "POSTO B", "1244", "2"),
@@ -30,10 +31,18 @@ def test_tabela_so_tem_codigo_e_nome_sem_pessoas():
         "cnes": ["0000019", "0000027", "0000035"], "nome": ["POSTO B", "HOSPITAL A", "FARMACIA 12345678000199"]}
 
 
+@pytest.mark.parametrize("tipo", ["22", "36", "39"])  # consultório isolado, clínica, apoio a diagnóstico e terapia
+def test_consultorio_e_clinica_particular_saem_e_publicos_ficam(tipo):
+    naturezas = {"1": "2062", "2": "2240", "3": "1244", "4": "3999", "5": "8885"}  # 1xxx pública, 3xxx sem fins lucrativos
+    origem = pd.DataFrame([(c, f"CLINICA {c}", n, tipo) for c, n in naturezas.items()],
+                          columns=["CO_CNES", "NO_FANTASIA", "CO_NATUREZA_JUR", "TP_UNIDADE"])
+    assert gerar.tabela_unidades(origem)["cnes"].tolist() == ["0000003", "0000004"]
+
+
 def test_arquivo_versionado():
     t = pd.read_csv(ARQ_UNIDADES, dtype=str, keep_default_na=False)
     assert list(t.columns) == ["cnes", "nome"]  # nada de telefone, endereço, CPF ou responsável
-    assert len(t) > 300_000 and t["cnes"].is_unique and t["cnes"].str.fullmatch(r"\d{7}").all()
+    assert 180_000 < len(t) < 250_000 and t["cnes"].is_unique and t["cnes"].str.fullmatch(r"\d{7}").all()
     assert not t["nome"].str.contains(r"(?<!\d)\d{11}(?!\d)|@").any()
     assert not t["nome"].str.match(r"\s*$|[=+\-@]").any()  # o Excel leria como fórmula
     assert t.set_index("cnes")["nome"]["2319659"] == "HOSPITAL GERAL DE RORAIMA HGR"
