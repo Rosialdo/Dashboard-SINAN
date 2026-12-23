@@ -41,13 +41,18 @@ def linhas_do_painel(pg) -> list[list[str]]:
     return list(linhas.values())
 
 
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
 @pytest.mark.parametrize("tema", ["claro", "escuro"])
-def test_tabela_mostra_todas_as_colunas_no_notebook(mapa, tema):
-    pg = mapa(tema=tema)
+def test_tabela_cabe_sem_rolagem(mapa, tamanho, tema):
+    pg = mapa(tamanho, tema=tema)
     assert pg.eval_on_selector_all("#tab-mun th", "ths => ths.map((t) => t.dataset.col)") == COLUNAS
     # o texto mais longo do alerta está na tabela: é o pior caso da largura
-    assert "faixa histórica zero" in pg.inner_text("#tab-mun")
+    assert "faixa histórica zero" in pg.text_content("#tab-mun")
     assert pg.eval_on_selector("#tab-mun .tabela-wrap", CABE)
+    if tamanho is CELULAR:  # com o texto do alerta à vista, a coluna mais larga
+        pg.click('[data-medida="alerta"]')
+        assert pg.is_visible('#tab-mun td:has-text("faixa histórica zero")')
+        assert pg.eval_on_selector("#tab-mun .tabela-wrap", CABE)
 
 
 @pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
