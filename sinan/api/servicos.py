@@ -36,7 +36,10 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
                     "CS_TIPO", "ATENDIMENT", "TPATENDE", "REGIME", "ENC_SAUDE",  # ...com a resposta "hospitalar"
                     "CONS_GRAV", "CONS_ABORT", "PROC_ABORT", "CIRCUNSTAN", "TP_CAUSA",  # ...gestação e aborto
                     "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
+                    "LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST",  # ...e a amostra colhida depois da morte (paralisia flácida)
                     "REL_TRAB", "REL_CAT"}  # ...e relação com o trabalho (violência)
+# na intoxicação, comunicação de acidente de trabalho e exposição no trabalho; nas outras fichas com CAT todo caso é do trabalho
+SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO")}
 # em alguns agravos, outros campos têm resposta que cita morte ("Declaração de Óbito", "Pós óbito")
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
@@ -51,8 +54,8 @@ def sem_sensiveis(ind: dict) -> dict:
 
 
 def sensivel(agravo: str, campo: str) -> bool:
-    """O campo está na lista ou, na ficha deste agravo, tem resposta que cita morte (decisão de 23/12/2026)."""
-    return campo in CAMPOS_SENSIVEIS or any(
+    """O campo está nas listas ou, na ficha deste agravo, tem resposta que cita morte (decisão de 23/12/2026)."""
+    return campo in CAMPOS_SENSIVEIS or (agravo, campo) in SENSIVEIS_NO_AGRAVO or any(
         _CITA_MORTE.search(r) for v in variaveis_da_ficha(agravo) if v.campo == campo for r in ler_cnv(v.cnv).rotulos)
 
 
@@ -109,7 +112,8 @@ def proteger_indicadores(ctx, ind: dict) -> dict:
     esconder("obitos_investigacao", "evolucao_caso", "provaveis", processar.e_obito_em_investigacao)
     if "obitos" in ocultos:
         ind["letalidade"], ocultos["letalidade"] = None, privacidade.NAO_MOSTRADO
-    if ind["hosp_informado"]:  # sem nenhuma resposta, a tela mostra outro quadro no lugar
+    # sem resposta nem no quadro do filtro não há o que esconder, e a tela mostra outro indicador no lugar
+    if ind["hosp_informado"] or any(r["valor"] in ("Sim", "Não") for r in contagem(ctx.filtro, "hospitalizado")):
         hosp = esconder("hospitalizados", "hospitalizado", "confirmados", lambda v: v == "Sim")
         if hosp is None or hosp:  # a base é Sim + Não: entregaria o que falta
             ind["hosp_informado"] = None

@@ -621,19 +621,23 @@ def test_campos_sensiveis_com_outro_nome():
     from sinan import agravos as cat
     from sinan.api import servicos
     from sinan.tabnet import ler_cnv
-    termos = r"hospitaliza|hospitalar|interna[çc]|unid hosp|gesta|gravidez|abort|[óo]bito|morte|necr[óo]ps|relac trab|acid trab"
+    termos = (r"hospitaliza|hospitalar|interna[çc]|unid hosp|gesta|gravidez|abort|[óo]bito|morte|necr[óo]ps|relac trab|acid trab"
+              r"|\bCAT\b")
     fora = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
             if not servicos.sensivel(a, v.campo) and re.search(termos, " ".join([v.rotulo, *ler_cnv(v.cnv).rotulos]), re.I)}
-    assert fora == {("TETN", "NU_GESTA")}
+    do_trabalho = ("ACBI", "ACGR", "CANC", "DERM", "LER", "LERD", "MENT", "PAIR", "PNEU")  # todo caso já é do trabalho
+    assert fora == {("TETN", "NU_GESTA"), *((a, "CAT") for a in do_trabalho)}
+    # material anatomopatológico (cérebro, medula, intestino) na paralisia flácida: colhido depois da morte
+    assert all(servicos.sensivel("PFAN", c) for c in ("LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST"))
 
 
-def test_campos_que_citam_morte_so_nos_agravos_em_que_citam():
+def test_campos_sensiveis_so_em_alguns_agravos():
     from sinan import agravos as cat
     from sinan.api import servicos
-    citam = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
-             if servicos.sensivel(a, v.campo) and v.campo not in servicos.CAMPOS_SENSIVEIS}
-    assert citam == {("DIFT", "CRITERIO"), ("PFAN", "CRITERIO"), ("RAIV", "CRITERIO"), ("TETA", "TP_ORIGEM"),
-                     ("TETN", "CS_ORIGEM"), ("TUBE", "TRATAMENTO")}
+    so_neles = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
+                if servicos.sensivel(a, v.campo) and v.campo not in servicos.CAMPOS_SENSIVEIS}
+    assert so_neles == {("DIFT", "CRITERIO"), ("PFAN", "CRITERIO"), ("RAIV", "CRITERIO"), ("TETA", "TP_ORIGEM"),
+                        ("TETN", "CS_ORIGEM"), ("TUBE", "TRATAMENTO"), ("IEXO", "CAT"), ("IEXO", "LOC_EXPO")}
 
 
 def _gravar(raiz, agravo, campo, codigos: dict[str, int]):
@@ -691,6 +695,23 @@ def test_publico_quadro_que_cita_morte_segue_a_regra(publico_dengue, dados_dengu
         assert publico_dengue.get(f"/api/perfil?{q}&mun=140010").json()["criterio"] is None
 
 
+@pytest.mark.parametrize("campo", ["CAT", "LOC_EXPO"])
+def test_publico_trabalho_na_intoxicacao_segue_a_regra(publico_dengue, dados_dengue, campo):
+    _gravar(dados_dengue, "IEXO", campo, {"1": 40, "9": 12, "2": 2})
+    q = "agravo=IEXO&ini=2024&fim=2024&contagem=todas"
+    vid = next(v["id"] for v in publico_dengue.get("/api/variaveis?agravo=IEXO").json() if v["campo"] == campo)
+    v = publico_dengue.get(f"/api/variavel?{q}&id={vid}").json()
+    assert sorted(str(x) for x in _quadro(v["valores"]).values()) == ["40", "menos de 5", "não mostrado"]
+    assert publico_dengue.get(f"/api/variavel?{q}&id={vid}&mun=140010").json()["valores"] == []
+
+
+def test_publico_cat_no_acidente_de_trabalho_continua_exato(publico_dengue, dados_dengue):
+    _gravar(dados_dengue, "ACGR", "CAT", {"1": 40, "2": 2})  # todo caso já é do trabalho
+    vid = next(v["id"] for v in publico_dengue.get("/api/variaveis?agravo=ACGR").json() if v["campo"] == "CAT")
+    v = publico_dengue.get(f"/api/variavel?agravo=ACGR&ini=2024&fim=2024&contagem=todas&id={vid}").json()
+    assert sorted(r["casos"] for r in v["valores"]) == [2, 40]
+
+
 def test_publico_criterio_da_dengue_continua_exato(publico_dengue, dados_dengue):
     _gravar_dengue(dados_dengue, [(40, {"CRITERIO": "1"}), (2, {"CRITERIO": "2"})])
     for extra in ("", "&mun=140010"):
@@ -709,6 +730,14 @@ def test_publico_zero_do_indicador_nao_revela_o_quadro(publico_dengue, dados_den
     ind = d["indicadores"]
     assert ind["obitos"] is None and ind["letalidade"] is None and ind["hospitalizados"] is None
     assert ind["hosp_informado"] is None and set(ind["ocultos"].values()) == {"não mostrado"}
+
+
+def test_publico_hospitalizados_sem_resposta_entre_os_confirmados(publico_dengue, dados_dengue):
+    # nenhum dos 60 confirmados tem resposta: o zero diria que o "menos de 5" do quadro é a única não confirmada
+    _gravar_dengue(dados_dengue, [(60, {"HOSPITALIZ": "9"}), (1, {"HOSPITALIZ": "1", "CLASSI_FIN": "8"})])
+    ind = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()["indicadores"]
+    assert ind["hospitalizados"] is None and ind["hosp_informado"] is None
+    assert ind["ocultos"]["hospitalizados"] == "não mostrado"
 
 
 def test_publico_obitos_em_investigacao_comparados_com_os_provaveis(publico_dengue, dados_dengue):

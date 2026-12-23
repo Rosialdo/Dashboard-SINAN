@@ -19,7 +19,8 @@ const PRIVACIDADE = `
       relação ao ano anterior também não aparece. Essa proteção diminui o risco, mas não o elimina: comparar períodos ou
       filtros diferentes ainda pode revelar números pequenos.</p>
     <p>As mesmas duas regras valem para outros quadros que citam mortes: o critério de confirmação na difteria, na paralisia
-      flácida e na raiva humana, a origem do caso no tétano e o tipo de entrada no tratamento na tuberculose. Nas outras
+      flácida e na raiva humana, a origem do caso no tétano e o tipo de entrada no tratamento na tuberculose. Valem também para as amostras de
+      cérebro, medula e intestino na paralisia flácida, colhidas depois da morte. Nas outras
       doenças, o critério de confirmação continua exato.</p>
     <p>O site não usa cookies e não coleta dados de quem o visita: o servidor não guarda registro de acesso nem o
       endereço IP. O tema, os filtros escolhidos e os seus filtros favoritos ficam guardados só no seu navegador.</p>
