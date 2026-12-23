@@ -1,0 +1,80 @@
+# Plano — ISSUE #53: contagens menores que 5 no site publicado
+
+**Objetivo:** no site publicado, sem município escolhido, contagens de 1 a 4 de variáveis sensíveis viram "menos de 5",
+sem que dê para descobrir o número pela diferença.
+
+**Decisão (22/12/2026):** o corte vale só no site publicado, só para as variáveis sensíveis (gestação, evolução do
+caso, hospitalização, doença relacionada ao trabalho) e só no recorte estadual. O resto continua exato. O modo local não
+muda. Com município ou regional escolhidos, essas variáveis continuam sem aparecer. A decisão não libera recorte por
+unidade de saúde no site publicado.
+
+## Critérios de aceite
+
+1. Inventário de tudo o que entrega número de variável sensível no site publicado (abaixo), cada caso tratado.
+2. O corte é feito no servidor: o valor de 1 a 4 não sai no JSON nem em arquivo, nem por percentual, taxa, letalidade
+   ou variação. Zero continua zero.
+3. Supressão complementar: outra categoria é escondida quando o total permitiria a conta de menos, também entre quadros
+   que repetem o mesmo número. O risco entre pedidos com filtros diferentes fica documentado.
+4. A tela diz "menos de 5" ou "não mostrado", explica o motivo e continua legível por leitor de tela.
+5. Regra num lugar só, com testes, inclusive um que percorre as rotas do modo publicado.
+6. "Sobre os dados", §7.5 e item 29 do roadmap atualizados.
+
+## Inventário (modo publicado, sem município)
+
+| Rota | Número sensível | Tela | Tratamento |
+|---|---|---|---|
+| `/api/visao`, `/api/mapa`, `/api/perfil` → `indicadores` | óbitos, óbitos em investigação, letalidade, hospitalizados, base da hospitalização | quadros do topo; painel lateral do mapa | corte ligado ao quadro correspondente do perfil |
+| idem → `indicadores.variacao.obitos` | razão entre os óbitos de dois anos | quadro de óbitos | **não sai**: com os óbitos do ano na mesma tela, entrega os do ano anterior até a mesma semana |
+| `/api/visao` → `ano[].obitos` | óbitos por ano | nenhuma | **não sai** (a tela nunca usou) |
+| `/api/perfil` → `evolucao`, `hospitalizado` | quadros | perfil | corte com complemento |
+| `/api/variavel` (campos de `CAMPOS_SENSIVEIS`) | distribuição | outras variáveis | corte com complemento |
+| `/api/mapa` → `municipios`, `regionais` | nenhum (óbitos já não saem) | mapa e tabela | sem mudança |
+| `/api/exportar?formato=municipios` ou `regionais` | nenhum (óbitos já não saem) | botões de baixar | sem mudança |
+| `/api/exportar` (outros), `/api/registros`, `/api/tabulacao`, `/api/dados` | – | – | já recusados (403 ou 404) |
+| `/api/visao` → semana, mês, canal; `/api/atencao`; `/api/qualidade` | nenhum: casos, fichas em aberto e prazos não são variáveis sensíveis | – | sem mudança |
+| `/api/meta`, `/api/geo`, `/api/variaveis` | nenhum | – | sem mudança |
+
+Uma regional ou vários municípios chegam ao servidor como lista em `mun` e já caem em `Contexto.restrito`: nada
+sensível aparece. O inventário achou os mesmos assuntos sob **outros nomes de campo**, fora de `CAMPOS_SENSIVEIS` e por isso
+visíveis até por município: hospitalização (`ATE_HOSPIT`, `CS_HOSPITA`, `STHOSPITAL`, `TRA_HOSP`), evolução (`SITUA_9_M`
+e `SITUA_12_M` da tuberculose, `CON_AUTOPS` da hantavirose) e trabalho (`REL_TRAB` da violência). Entram na lista.
+
+## A regra (`sinan/api/privacidade.py`)
+
+`cortar(linhas) -> linhas | None`, com `linhas = [{"valor", "casos", ...}]`:
+
+- Valor de 1 a 4: `casos: null, oculto: "menos de 5"`.
+- Complemento: as menores categorias restantes viram `casos: null, oculto: "não mostrado"`, até que a soma escondida
+  (que qualquer um calcula pelo total) seja compatível com **qualquer** valor de 1 a 4 em cada categoria cortada. Esconder
+  só a segunda menor nem sempre basta: 1 + 5 = 6 só tem uma solução, e o complemento não passa do menor valor à mostra.
+- Se nem escondendo tudo a conta fecha (total pequeno), devolve `None` e o quadro inteiro não aparece.
+- Escondidas vão para o fim, em ordem alfabética: a posição na lista não pode revelar o tamanho.
+
+**Indicadores** (`servicos.proteger_indicadores`): óbitos, óbitos em investigação e hospitalizados repetem linhas dos
+quadros, mas sempre sobre os confirmados (em investigação: os prováveis), enquanto o quadro segue a contagem escolhida.
+Só aparecem se a linha estiver à mostra nos dois quadros (o da contagem escolhida e o da contagem do indicador) e se a
+diferença entre eles não for de 1 a 4: com 12 óbitos no quadro e 10 no indicador, sairiam 2. Quando não aparecem, `indicadores.ocultos` traz o texto. Se o quadro inteiro foi escondido, o
+indicador é "não mostrado" mesmo quando é zero: mostrar só o zero diria que nos outros casos houve óbito.
+
+## Passos
+
+1. `privacidade.cortar` e testes (0, 1, 4, 5, um pequeno, vários, total pequeno, e força bruta: nenhuma tabela
+   publicada admite uma só solução).
+2. `processar.e_obito`, `servicos.proteger_indicadores`, `servicos.quadro_sensivel`, rotas, novos campos sensíveis;
+   testes das rotas, das exportações e do modo local.
+3. Tela: `kpis.js`, `barras.js`, `perfil.js`, `variaveis.js` e `mapa.js` (só o painel lateral); teste no navegador.
+4. `sobre.js`, README, §7.5 e item 29.
+
+## Riscos que sobram
+
+- **Pedidos com filtros diferentes.** Quem comparar períodos, sexos, faixas, contagens ou UFs (2023–2024 menos 2023, por
+  exemplo) ainda pode chegar a um número pequeno. Fechar isso exigiria guardar e comparar todos os pedidos.
+- O DATASUS publica as fichas e o TabNet os números exatos: o corte tira a facilidade, não o acesso.
+- O critério de confirmação de paralisia flácida, difteria e raiva humana tem opções que citam óbito; ele não é
+  variável sensível na decisão e continua exato.
+- Os quadros cortados podem não bater com o TabNet linha a linha; o total continua exato.
+
+## Fora do escopo
+
+Corte em contagens não sensíveis (casos, raça/cor, faixa etária), recorte por unidade no site publicado, contagem semanal
+por município (D7), mudança no modo local.
