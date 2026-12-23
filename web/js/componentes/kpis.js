@@ -9,7 +9,7 @@ import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
 export const PRIVADO = "Não mostrado no recorte por município ou regional de saúde, para proteger a privacidade das pessoas.";
 /** Site publicado, sem município: o servidor corta contagens de 1 a 4 (sinan/api/privacidade.py). */
-export const CORTADO = "Para proteger a privacidade das pessoas, números de 1 a 4 aparecem como “menos de 5”. “Não mostrado” é um número escondido para não dar para calcular outro pela diferença.";
+export const CORTADO = "Para proteger a privacidade das pessoas, números de 1 a 4 aparecem como “menos de 5”. “Não mostrado” pode ser qualquer número: fica escondido para não dar para calcular outro pela diferença.";
 export const POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas.";
 
 /**

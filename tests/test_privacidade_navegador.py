@@ -23,6 +23,7 @@ def test_perfil_mostra_o_texto_e_o_motivo(tela, tamanho):
     assert [" ".join(t.split()) for t in linhas] == [
         "Cura 40 · 72,7%", "Não informado não mostrado", "Óbito pelo agravo notificado menos de 5"]
     assert "números de 1 a 4 aparecem como “menos de 5”" in pg.inner_text("#b-evolucao")
+    assert "“Não mostrado” pode ser qualquer número" in pg.inner_text("#b-evolucao")
     assert pg.locator("#b-raca .barras + p").count() == 0  # os outros quadros não levam o aviso
     kpis = pg.inner_text("#kpis")
     assert "menos de 5" in kpis and "não mostrado" in kpis and "NaN" not in pg.inner_text("#pagina")
