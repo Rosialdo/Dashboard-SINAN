@@ -45,6 +45,8 @@ Cada resposta muda um ponto específico do painel (entre parênteses).
 6. **Série e população do boletim 03/2026.** O título do diagrama de Roraima diz 2021–2025, mas o limite de
    cima calculado com 2020–2024 fica muito mais perto do gráfico em quase todas as semanas (seção 3). Qual
    série e qual população foram usadas?
+   O diagrama do painel da SES-RR, visto em 22/12/2026, acompanha 2021–2025: ver a
+   [seção 7.2 da comparação](2026-11-comparacao-painel-ses-rr.md#72-arboviroses-dengue-chikungunya-zika-e-oropouche).
 
 ## 3. Comparação com a faixa publicada
 
