@@ -31,9 +31,10 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
         return json_resp({"rotulo": "", "valores": []})
     v = vs[min(id, len(vs) - 1)]
     nome = rotulos.nome_amigavel(v.rotulo, v.campo, v.cnv)
-    if ctx.restrito and v.campo in servicos.CAMPOS_SENSIVEIS:
-        return json_resp({"rotulo": nome, "rotulo_tabnet": v.rotulo, "campo": v.campo, "valores": [],
-                          "aviso": servicos.AVISO_PRIVACIDADE})
+    cabecalho = {"rotulo": nome, "rotulo_tabnet": v.rotulo, "campo": v.campo}
+    sensivel = servicos.sensivel(f.agravo, v.campo)
+    if ctx.restrito and sensivel:
+        return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_PRIVACIDADE})
 
     def calcular():
         conv = ler_cnv(v.cnv)
@@ -45,6 +46,12 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
         # "Não informado" vai para o fim da lista, depois das respostas de verdade
         d = servicos.simplificar(d, ordenar=False)
         d.loc[d["valor"] == rotulos.NAO_INFORMADO, "ordem"] = 1000
-        return {"rotulo": nome, "rotulo_tabnet": v.rotulo,
-                "campo": v.campo, "valores": registros(d.sort_values("ordem"))}
+        valores = registros(d.sort_values("ordem"))
+        if not (ctx.publico and sensivel):
+            return {**cabecalho, "valores": valores}
+        cortados = servicos.quadro_sensivel(ctx, valores)
+        if cortados is None:
+            return {**cabecalho, "valores": [], "aviso": servicos.AVISO_POUCOS}
+        # de volta à ordem da ficha, que não depende dos números; o total continua exato
+        return {**cabecalho, "valores": sorted(cortados, key=lambda r: r["ordem"]), "total": int(d["casos"].sum())}
     return json_resp(cache.memo(("var", ctx, id), calcular))

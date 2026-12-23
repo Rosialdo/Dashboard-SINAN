@@ -1071,16 +1071,30 @@ gestação, evolução do caso (óbito por dengue ou por outra causa), hospitali
 Somem os quadros de óbitos e letalidade, os de evolução e hospitalização do perfil e essas variáveis na tela
 "Outras variáveis". A tabela e a exportação por município não têm a coluna de óbitos, porque óbito por município
 é o mesmo detalhe, mesmo sem filtro. Continuam visíveis por município: totais, sexo, faixa etária, raça/cor,
-escolaridade, classificação final e exames. Não há corte numérico ("menos de 5"), então todos os números que
+escolaridade, classificação final e exames. Nesse recorte não há corte numérico ("menos de 5"), então todos os números que
 aparecem são exatos e comparáveis com o TabNet.
 
 - Igual ao TabNet (opção 1) foi descartado: a facilidade que o painel acrescenta é o que cria o risco novo.
-- "Menos de 5" (opção 2) foi descartado: exige esconder outros valores em todas as telas para o número escondido
+- "Menos de 5" em todos os números (opção 2) foi descartado: exige esconder outros valores em todas as telas para o número escondido
   não ser descoberto pela diferença, e os números deixariam de bater com o TabNet.
 
-**Risco que sobra.** No recorte estadual, uma combinação como "óbito, sexo feminino, 20 a 29 anos" ainda pode dar
-1 caso. Em geral esse caso já foi divulgado pelo boletim da SESAU ou pela imprensa; é um risco aceito para o
-estudo. Se houver incômodo, aplicar o corte "menos de 5" só às variáveis sensíveis no recorte estadual.
+**Corte "menos de 5" no recorte estadual (22/12/2026, ISSUE #53).** Uma combinação como "óbito, sexo feminino, 20 a
+29 anos" ainda podia dar 1 caso no estado. Decisão: no site publicado, sem município escolhido, as contagens de 1 a 4
+das variáveis sensíveis (as mesmas do recorte por município) aparecem como "menos de 5". Outras categorias do quadro
+aparecem como "não mostrado" quando o número sairia pela diferença com o total, e o quadro inteiro some quando há
+poucos casos demais. Óbitos, letalidade e hospitalizados do topo seguem os quadros, e a variação dos óbitos em relação
+ao ano anterior não sai. O zero dos quadros e todos os outros números continuam exatos; os quadros cortados podem não
+bater linha a linha com o TabNet. O modo local não muda. A regra fica em `sinan/api/privacidade.py`; inventário das
+rotas em `docs/plans/issue-53.md`. **Isso não libera recorte por unidade de saúde no site publicado**, nem contagem
+semanal por município: ali os números pequenos não são só das variáveis sensíveis.
+
+**Outros quadros que citam morte (23/12/2026).** O corte, e o sumiço com município escolhido, valem também para o
+critério de confirmação de difteria, paralisia flácida e raiva humana, a origem do caso no tétano ("Declaração de Óbito")
+e o tipo de entrada da tuberculose ("Pós óbito"). Nos outros agravos esses campos não citam morte e continuam exatos.
+
+**Risco que sobra.** Quem comparar pedidos com filtros diferentes (períodos, sexos, faixas etárias, contagens ou UFs)
+ainda pode chegar a um número pequeno pela diferença. O corte tira a facilidade, não o acesso: o DATASUS publica as
+fichas e o TabNet mostra os números exatos. É um risco aceito para o estudo.
 
 **Quem visita o site.** Sem cookies e sem ferramenta de estatística de visitas. A decisão previa guardar os logs
 com IP por 30 dias, mas a implantação com Docker já é mais restrita: o proxy e o painel rodam sem log de acesso
@@ -1162,7 +1176,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 26 | ~~Qualidade e casos em aberto há mais de 60 dias por unidade notificadora~~ **feito** (ISSUE #50, PR #111) | só no modo local, porque o recorte por unidade aumenta o risco de identificação; mostra o código CNES (nome: item 28) |
 | 27 | ~~Recortes indígena e de fronteira~~ **feito** (ISSUE #51, PR #114) | só no modo local. Ficaram de fora a taxa entre indígenas, que depende de população do IBGE/SESAI, e o recorte de migrantes: nas fichas de Roraima o país de residência é sempre Brasil |
 | 28 | ~~Nome das unidades pelo CNES~~ **feito** (ISSUE #52) | só no modo local, na tabela por unidade e na planilha. Tabela `referencia/unidades_cnes.csv.gz`, dos dados abertos do Ministério da Saúde. Os nomes de autônomos, consultórios, clínicas, laboratórios e serviços de exames particulares foram retirados, mas ainda pode sobrar nome de pessoa em nome de unidade |
-| 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados no site publicado (o 26 foi entregue só no modo local); trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
+| 29 | ~~Supressão de contagens menores que 5~~ | **decidido em 22/12/2026** (ISSUE #53, §7.5): só no site publicado, só nas variáveis sensíveis (desde 23/12/2026, também nos outros quadros que citam morte) e só no recorte estadual, com proteção contra a conta de menos. Não libera recorte por unidade no site publicado (o item 26 continua só no modo local, e a mesma regra vale para o 28) nem contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
 | 31 | ~~Analisar os subpainéis da SES e conferir se oropouche está no FTP~~ **feito** (ISSUE #55) | oropouche **não está** no FTP (conferido em 22/12/2026) e só há painéis públicos, sem arquivo que sirva. Subpainéis e recomendações na [seção 7 da comparação](2026-11-comparacao-painel-ses-rr.md#7-subpainéis-da-ses-rr-e-oropouche-no-ftp-22-e-23122026) |
 | 32 | ~~Tela "Exige atenção esta semana" com alertas~~ **feito** (ISSUE #56, PR #69) | depende de N13 |

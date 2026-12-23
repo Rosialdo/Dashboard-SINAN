@@ -308,7 +308,7 @@ function desenharLateral(d) {
     // vários municípios: o título já diz quantos, aqui vão os nomes; regional: quantos municípios ela tem
     uf = f.mun.length > 1 ? d.municipios.map((x) => x.municipio).sort((a, b) => a.localeCompare(b, "pt-BR")).join(", ")
       : recorteMunicipal() ? `${d.municipios.length} municípios` : d.area.length === 1 ? "Todos os municípios" : d.area.join(", ");
-    inc = d.indicadores.incidencia; casos = d.indicadores.casos; obitos = d.indicadores.obitos;
+    inc = d.indicadores.incidencia; casos = d.indicadores.casos; obitos = d.indicadores.ocultos?.obitos ?? d.indicadores.obitos;
     botao = "Ver perfil dos casos";
   }
   el.innerHTML = `
@@ -318,7 +318,7 @@ function desenharLateral(d) {
       ${(cod ? d.incidencia : inc != null) ? `<div><div class="r">Incidência</div><div class="v">${fmt(inc, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
       ${cod && !unico && d.suavizada && suav != null ? `<div><div class="r">Incidência suavizada</div><div class="v">${fmt(suav, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
       <div><div class="r">${cap(termo())}</div><div class="v">${fmt(casos)}</div></div>
-      ${obitos === null || obitos === undefined ? "" : `<div><div class="r">Óbitos</div><div class="v">${fmt(obitos)}</div></div>`}
+      ${obitos === null || obitos === undefined ? "" : `<div><div class="r">Óbitos</div>${typeof obitos === "string" ? `<div class="s">${esc(obitos)}</div>` : `<div class="v">${fmt(obitos)}</div>`}</div>`}
     </div>
     ${nivel}
     ${!unico && estado.mapaSel ? `<p class="card-sub" style="margin-top:14px">Clique de novo no município, ou escolha Toda a área na lista, para voltar ao total da área.</p>` : ""}

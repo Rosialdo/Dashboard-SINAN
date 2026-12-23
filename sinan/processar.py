@@ -97,12 +97,22 @@ _OBITO_INVESTIGACAO = "^[óo]bito.*investiga"
 SQL_OBITO_INVESTIGACAO = f"(regexp_matches(lower(evolucao_caso), '{_OBITO_INVESTIGACAO}') AND situacao <> 'Descartado')"
 
 
+def e_obito(rotulo: str) -> bool:
+    """Rótulo de evolução que conta como óbito pelo agravo (não por outras causas nem em investigação)."""
+    r = rotulo.lower()
+    return r.startswith(("óbito", "obito")) and "outra" not in r and "investiga" not in r
+
+
+def e_obito_em_investigacao(rotulo: str) -> bool:
+    return bool(re.match(_OBITO_INVESTIGACAO, rotulo.lower()))
+
+
 def tem_obito_em_investigacao(codigo: str) -> bool:
     """A ficha do agravo tem a evolução "Óbito em investigação" (rótulos oficiais do TabNet)."""
     agravo = cat.obter(codigo)
     conv = _conversor(agravo, agravo.campo_evolucao)
     rotulos = conv.rotulos if conv else (agravo.rotulos or {}).get(agravo.campo_evolucao, {}).values()
-    return any(re.match(_OBITO_INVESTIGACAO, r.lower()) for r in rotulos)
+    return any(e_obito_em_investigacao(r) for r in rotulos)
 
 
 def _uf_de(cod_uf: pd.Series | None, mun: pd.Series | None, n: int) -> pd.Series:
@@ -188,10 +198,8 @@ def derivar(df: pd.DataFrame, agravo: cat.Agravo, ano: int) -> pd.DataFrame:
     campo_evo = agravo.campo_evolucao if agravo.campo_evolucao in df else "EVOLUCAO"
     if campo_evo in df:
         evo = _mapear(_conversor(agravo, campo_evo), df[campo_evo], rotulos.get(campo_evo, {}), n)
-        rot = evo.str.lower()
         out["evolucao_caso"] = evo
-        out["obito"] = (rot.str.startswith("óbito") | rot.str.startswith("obito")) & \
-            ~rot.str.contains("outra") & ~rot.str.contains("investiga")
+        out["obito"] = evo.isin([r for r in evo.unique() if e_obito(r)])
     else:
         out["evolucao_caso"] = "Sem informação"
         out["obito"] = False

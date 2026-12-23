@@ -35,10 +35,12 @@
 .barra-trilho { height: 14px; background: var(--card-2); border-radius: 4px; overflow: hidden; }
 .barra-valor-barra { height: 100%; background: var(--serie-1); border-radius: 0 4px 4px 0; min-width: 2px; }
 .barra-num { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barra-trilho.sem-valor { background: none; } /* número escondido: trilho vazio pareceria zero */
 .barra-num b { color: var(--text); font-weight: 600; }
 
 /* telas menores */
 @media (max-width: 520px) {
   .barra-linha { grid-template-columns: 1fr 70px; }
+  .com-oculto .barra-linha { grid-template-columns: 1fr auto; }
   .barra-trilho { grid-column: 1 / -1; grid-row: 2; }
 }
