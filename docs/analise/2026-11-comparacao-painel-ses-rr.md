@@ -213,14 +213,18 @@ não têm taxa por município nem aviso de semanas incompletas. O que vale aprov
 | `Dados_Abertos` (inclui uma cópia do SINAN em CSV, JSON, XML e Parquet), `ESUSNOTIFICA`, `RESP`, `PCE`, `SIM`, `SIHSUS`, `TABWIN`, `TABDOS`, `TABNET` | Nomes de pastas e arquivos | Nenhum. `ESUSNOTIFICA` só tem doença de Chagas crônica |
 | Cópia das tabelas do TabNet no projeto (`referencia/tabnet`) | Conteúdo, por "oropou" e "A93" | Nenhuma ocorrência |
 
+**Repetição em 23/12/2026:** `PRELIM` foi listada de novo, com os mesmos 362 arquivos e nenhum código de oropouche. `FINAIS`
+não respondeu em duas tentativas, então os 754 arquivos são só da listagem de 22/12. As outras pastas não foram
+listadas de novo.
+
 A listagem salva pelo painel não esconderia o agravo: ela guarda todos os códigos do FTP, mesmo os que o catálogo não
 conhece.
 
 **Dentro de outra base:**
 
 - **SINAN.** A [Nota Técnica 6/2024](https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/notas-tecnicas/2024/nota-tecnica-no-6-2024-cgarb-dedt-svsa-ms)
-  do Ministério manda notificar com o CID A93.8 (outras febres virais) e escrever "OROPOUCHE" na observação, porque o
-  A93.0 não estava ativo no SINAN. Não sabemos se isso mudou depois. **Dedução:** essas fichas entram na notificação
+  do Ministério manda notificar os casos confirmados com o CID A93.8 (outras febres virais) e escrever "OROPOUCHE" na
+  observação, porque o A93.0 não estava ativo no SINAN. Não sabemos se isso mudou depois. **Dedução:** essas fichas entram na notificação
   geral, que não tem arquivo próprio no FTP, e por isso não chegam a quem baixa os dados.
 - **Óbitos (SIM).** O arquivo de Roraima de 2025 tem 3.374 óbitos e nenhum com CID A93 nas causas. Os de 2024 e 2026
   não foram conferidos: o download não terminou em duas tentativas.
@@ -237,12 +241,13 @@ conhece.
 
 ### 7.2 Arboviroses: dengue, chikungunya, zika e oropouche
 
-Os quatro têm o mesmo desenho. Título "2015 a 2026", fonte "SINAN On-Line", atualizado em 22/12/2026 às 16:20, com
-notificação mais recente de 21/12/2026.
+Os quatro têm quase o mesmo desenho; a diferença é o gráfico semanal do oropouche. Título "2015 a 2026", fonte
+"SINAN On-Line", atualizado em 22/12/2026 às 16:20, com notificação mais recente de 21/12/2026.
 
 - **Filtros:** ano de início dos sintomas, município de residência e classificação final.
 - **Mostram:** notificados, prováveis, confirmados e descartados; confirmados por idade e sexo, por raça e no mapa;
-  casos por semana, com botões para trocar a contagem; tabela por município.
+  casos por semana, com botões para trocar a contagem (no oropouche, só confirmados e descartados, sem botões); tabela
+  por município.
 - **Não mostram:** incidência por município, óbitos, hospitalização, sorotipo nem aviso de semanas incompletas.
 
 | | Notificados | Prováveis | Confirmados | Descartados | Período na tela |
@@ -252,7 +257,9 @@ notificação mais recente de 21/12/2026.
 | Zika | 34 | 5 | 4 | 29 | 2026 |
 | Oropouche | 8 | 5 | 1 | 3 | todos os anos |
 
-"Prováveis" é notificados menos descartados nos quatro, **a mesma regra do nosso painel**.
+"Prováveis" é notificados menos descartados nos quatro, **a mesma regra do nosso painel**. Na dengue, porém, o arquivo
+do DATASUS não traz os casos descartados. Por isso, no nosso painel, "todas as notificações" de dengue é igual a
+"prováveis" e não se compara com os 2.845 notificados da SES.
 
 **Diagrama de controle (só dengue, só o estado inteiro).** Mostra a incidência semanal de 2026, a "mediana – últimos
 05 anos" e uma área até o "limite superior". A tela não explica o método nem tem filtro.
@@ -265,13 +272,16 @@ a semana, sem média móvel). Os valores da SES foram lidos do gráfico, com err
 | Semana | Limite da SES | Conta com 2021–2025 | Conta com 2020–2024 |
 |---|---|---|---|
 | 1 | 0,45 | 0,48 | 3,62 |
+| 2 | 0,65 | 0,76 | 3,59 |
 | 6 | 0,75 | 0,82 | 6,20 |
+| 10 | 1,55 | 1,86 | 2,79 |
 | 16 | 2,45 | 2,53 | 1,36 |
 | 24 | 4,9 | 4,16 | 3,44 |
 | 30 | 1,8 | 1,63 | 1,63 |
 | 35 | 2,75 | 3,31 | 3,31 |
 
-O limite deste painel acompanha **2021–2025**, com diferenças em algumas semanas. É o contrário do boletim 03/2026, que
+As semanas 30 e 35 não ajudam a escolher a série, porque as duas contas dão o mesmo valor. Nas outras, o limite deste
+painel acompanha **2021–2025**, com diferenças em algumas semanas. É o contrário do boletim 03/2026, que
 ficou mais perto de 2020–2024 (pergunta 6 de [`2026-12-validacao-canal-endemico.md`](2026-12-validacao-canal-endemico.md)).
 Vale levar as duas leituras à vigilância. A linha de 2026 bate com a nossa população: na semana 31, os nossos 51 casos dão
 6,7 por 100 mil, o valor do gráfico.
@@ -319,14 +329,15 @@ painéis de 2026. Há duas páginas, adultos e crianças, com anos de 2013 a 202
 
 | Item da SES | No nosso painel | Recomendação | Por quê |
 |---|---|---|---|
-| Notificados, prováveis, confirmados e descartados | Igual | Manter | A regra é a mesma |
+| Notificados, prováveis, confirmados e descartados: chikungunya e zika | Igual | Manter | A regra é a mesma |
+| Notificados, prováveis, confirmados e descartados: dengue | Só prováveis e confirmados. **Lacuna:** faltam os descartados e, por isso, o total de notificados | Manter o aviso que o painel já mostra | O arquivo do DATASUS não inclui os descartados; o painel da SES, feito com a base estadual, inclui |
 | Diagrama de controle estadual | Temos, com o método explicado e, no modo local, também por município | **Descartar** a versão da SES | A nossa é mais completa. Usar só para conferência |
 | Semana com zero e últimas semanas | Já marcamos as semanas incompletas | Manter | Evita os erros vistos em 7.2 |
 | Oropouche | Não temos e não dá para ter pelo FTP | **Adaptar:** link para a SES e para o Ministério | Não há arquivo público que sirva; copiar números de tela não é fonte |
 | Tuberculose: cura e abandono | Só no campo de encerramento, sem separar os casos novos | **Adaptar:** proporção entre casos novos encerrados | É o que a gestão acompanha. Excluir anos ainda em tratamento. No site publicado, só no estado: é dado sensível |
 | Tuberculose: população vulnerável | Só em "Outras variáveis", campo por campo | **Adaptar:** um quadro único, com "Não informado" à vista | Os campos já estão no arquivo. O de imigrante preenche a lacuna do recorte de migrantes (item 27) para esse agravo. Só no modo local |
 | Tuberculose: exames e forma | Só em "Outras variáveis" | **Descartar** por ora | Interessa ao programa, não ao gerente de UBS |
-| HIV e aids | Os arquivos estão no FTP (`HIVA`, `AIDA`, `HIVC`, `AIDC`), mas o catálogo mostra só o código | **Adaptar:** dar nome a eles e conferir as regras de contagem | Hoje a pessoa vê uma sigla. Decidir antes se podem ir ao site publicado |
+| HIV, aids e sífilis | Os arquivos estão no FTP (HIV e aids: `HIVA`, `AIDA`, `HIVC`, `AIDC`, `HIVE`, `HIVG`; sífilis: `SIFA`, `SIFC`, `SIFG`), mas o catálogo mostra só o código | **Adaptar:** dar nome a eles e conferir as regras de contagem | Hoje a pessoa vê uma sigla. Decidir antes se podem ir ao site publicado |
 | Nome do estabelecimento que notificou | Só o código, no modo local | **Adotar** só no modo local | Já é o item 28 |
 | Contagem de 1 caso por unidade ou perfil de caso único | Não publicamos por unidade | **Descartar** | Pode identificar a pessoa |
 
