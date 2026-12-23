@@ -361,9 +361,9 @@ function tabelaMunicipios(d) {
       const c = typeof x === "string" ? x.localeCompare(y, "pt-BR", { numeric: true }) : x - y; // "2ª RS" antes de "10ª RS"
       return (ordem.desc ? -c : c) || a[nome].localeCompare(b[nome], "pt-BR", { numeric: true }) || a[cod].localeCompare(b[cod]); // desempate: nome e código (há nomes repetidos entre UFs)
     });
-    // padrão de tabela ordenável: botão no título, aria-sort só na coluna ordenada, seta só visual
+    // padrão de tabela ordenável: botão no título, aria-sort só na coluna ordenada, seta só visual, antes da unidade (que vai na segunda linha)
     el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">${reg ? "Regionais de saúde" : "Municípios"}. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
-      `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r}${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}</button></th>`).join("")}</tr></thead>
+      `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r.replace(/ \(.*\)|$/, (unidade) => `${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}${unidade && `<span class="unidade">${unidade}</span>`}`)}</button></th>`).join("")}</tr></thead>
       <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
           c === "municipio" || c === "uf" || c === "regional" ? esc(r[c] ?? "") : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
         || `<tr><td colspan="${cols.length}">${reg ? "Nenhuma regional encontrada." : "Nenhum município encontrado."}</td></tr>`}</tbody></table></div>`;
