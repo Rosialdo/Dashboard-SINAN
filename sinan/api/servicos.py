@@ -39,7 +39,9 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
                     "LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST",  # ...e a amostra colhida depois da morte (paralisia flácida)
                     "REL_TRAB", "REL_CAT"}  # ...e relação com o trabalho (violência)
 # na intoxicação, comunicação de acidente de trabalho e exposição no trabalho; nas outras fichas com CAT todo caso é do trabalho
-SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO")}
+SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
+                       ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),  # ventilação mecânica: só com a pessoa internada
+                       ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")}  # agressor patrão ou chefe e trabalho infantil
 # em alguns agravos, outros campos têm resposta que cita morte ("Declaração de Óbito", "Pós óbito")
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
