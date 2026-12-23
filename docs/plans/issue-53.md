@@ -49,6 +49,14 @@ A revisão da PR (23/12/2026) achou mais campos, também incluídos. Cada nome a
 | Hospitalização | `ENC_SAUDE` | violência | "Internação Hosp." |
 | Gestação | `CONS_GRAV`, `CONS_ABORT`, `PROC_ABORT` | violência | "Sim" |
 | Trabalho | `REL_CAT` | violência | "Sim": houve comunicação de acidente de trabalho |
+| Trabalho | `CAT` | só intoxicação | "Sim": o mesmo que `REL_CAT` |
+| Trabalho | `LOC_EXPO` | só intoxicação | "Ambiente de trabalho" e "Trajeto do trabalho" |
+| Morte | `LAB_CELEBR`, `LAB_MEDULA`, `LAB_INTEST` | paralisia flácida | "Sim": amostra de cérebro, medula ou intestino, colhida na necrópsia |
+
+`CAT` também existe nas fichas de acidente e doença do trabalho, onde continua exato: ali todo caso já é do trabalho. Por
+isso a regra é por agravo (`servicos.SENSIVEIS_NO_AGRAVO`). `LOC_EXPO` entra porque, na intoxicação, o rótulo oficial de
+`DOENCA_TRA` é "Exposição trabalho": os dois campos dizem quase a mesma coisa. O custo é que o quadro do local de exposição
+inteiro, com residência e escola, some com município escolhido.
 
 Casos de fronteira:
 
@@ -57,8 +65,23 @@ Casos de fronteira:
   porque a resposta diz que a pessoa estava ou esteve grávida. O custo é que o quadro inteiro some com município escolhido.
 - `NU_GESTA` (tétano neonatal), número de gestações da mãe: **exato**. O caso é o recém-nascido e toda mãe da ficha esteve
   grávida, então o número não revela uma gestação. O mesmo vale para as consultas de pré-natal e o local do parto.
-- Lugar de exposição ou infecção com a opção "trabalho" (`LOC_EXPO`, `CS_LOCAL`, `CON_AMBIEN` e parecidos): **exato**. É o
-  lugar, não o vínculo da doença com o trabalho.
+
+**Varredura completa (23/12/2026):** foram lidos o rótulo e as respostas de todos os campos com categorias, em todos os
+agravos do site publicado. Os que falam de gestação, morte, internação ou trabalho e ficam **exatos**:
+
+| Campo | Ficha | Por que fica exato |
+|---|---|---|
+| `CAT`, `SIT_TRAB`, `NUTEMPO`, `TPTEMPO`, `MAIS_TRAB`, `TRAB_DOE`, `AFAST_TRAB`, `MUDA_TRAB` | acidente e doenças do trabalho | todo caso já é do trabalho |
+| `SIT_TRAB` | intoxicação | é a situação no mercado de trabalho (empregado, aposentado), não a causa |
+| `AMBIENTE`, `CON_AMBIEN`, `CS_LOCAL`, `DS_INF_LOC`, `STTRABALHO` | febre maculosa, hantavirose, leptospirose, tétanos, surto por alimentos, botulismo | é o lugar provável da infecção ou da refeição |
+| `CONTATO`, `FC_CONTATO`, `ANT_CONT_N`, `ANT_TIPOCO` | febre tifoide, cólera, coqueluche, meningite, difteria | é o lugar do contato com outro doente, inclusive "Hospital" |
+| `VIOL_INFAN`, `REL_PATRAO` | violência | é o tipo de violência e o autor; o vínculo com o trabalho é `REL_TRAB`, já sensível |
+| `NU_GESTA`, `NUM_CON_N`, `CS_NASCIDO`, `CS_ATEND_N` | tétano neonatal | gestação e parto da mãe, que toda ficha tem |
+| `CON_PROVAV` ("Vertical"), `MAECHAGA`, `VIA_1` a `VIA_3` ("Transplacentária") | Chagas, intoxicação | dizem respeito à mãe do caso, como no tétano neonatal |
+| `TPUNINOT`, `INSTITUCIO`, `TP_PRO_PRE` | dengue, tuberculose, doença por alimentos | unidade que notificou, moradia em instituição e local de preparo da comida, não internação |
+| `STVENTILA`, `TRA_MECANI` | botulismo, hantavirose | tratamento; sugerem internação, mas não a registram |
+| `ENC_IML`, `CONS_SUIC` | violência | exame no IML também é feito em pessoa viva; tentativa de suicídio não é morte |
+| `CONDIC_ANI`, `FIM_ANIMAL` | antirrábico | é o animal |
 
 **Quadros que citam morte (decisão de 23/12/2026): seguem a mesma regra.** São `CRITERIO` (paralisia flácida "Óbito";
 difteria "Morte Pós Clínica Compatível" e "Necrópsia"; raiva humana "Óbito c/clín.compat."), `CS_ORIGEM` (tétano neonatal)
@@ -90,7 +113,8 @@ diferença entre eles não for de 1 a 4: com 12 óbitos no quadro e 10 no indica
   de 5" do quadro só poderia ser 1.
 
 Um indicador de 1 a 4 ao lado de um quadro que mostra 5 ou mais também é "não mostrado", porque "menos de 5" daria um piso
-para ele. Um teste de força bruta confere quadro e indicador juntos.
+para ele. Um teste de força bruta confere quadro e indicador juntos. O de hospitalizados segue a regra também quando nenhum
+confirmado tem resposta, desde que o quadro do filtro tenha alguma.
 
 ## Passos
 
@@ -105,6 +129,9 @@ para ele. Um teste de força bruta confere quadro e indicador juntos.
 
 - **Pedidos com filtros diferentes.** Quem comparar períodos, sexos, faixas, contagens ou UFs (2023–2024 menos 2023, por
   exemplo) ainda pode chegar a um número pequeno. Fechar isso exigiria guardar e comparar todos os pedidos.
+- **Casos raros com a contagem "Notificações".** Na força bruta com três respostas no quadro, 12 de cerca de 12 mil saídas
+  (todas com 60 confirmados em 70 fichas) ainda deixam um só valor possível para um "menos de 5" em "Cura", "Não" ou "Não
+  informado". Com óbito ou "Sim" isso só apareceu com 20 fichas no total. Fechar esses casos complicaria a regra.
 - O DATASUS publica as fichas e o TabNet os números exatos: o corte tira a facilidade, não o acesso.
 - Os quadros cortados podem não bater com o TabNet linha a linha; o total continua exato.
 
