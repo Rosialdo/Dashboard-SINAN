@@ -10,6 +10,7 @@
 .kpi-rotulo { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-2); }
 /* o número acompanha a largura do quadro, para "31/12/2006" caber em seis colunas */
 .kpi-valor { font-size: clamp(20px, 17cqi, 28px); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; margin-top: 4px; white-space: nowrap; font-variant-numeric: lining-nums; }
+.kpi-oculto { font-size: 18px; white-space: normal; }
 .kpi-sub { font-size: 13px; color: var(--text-2); margin-top: 2px; }
 .kpi-var { font-size: 13px; color: var(--text-2); margin-top: 2px; }
 /* esqueleto: o mesmo quadro, com o conteúdo invisível ocupando o lugar */

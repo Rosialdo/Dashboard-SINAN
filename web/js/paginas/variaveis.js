@@ -51,7 +51,7 @@ export async function montar(raiz, pedido) {
     try {
       const d = await api(`/api/variavel?${query({ id: estado.varId })}`);
       if (minhaVez !== vez) return;
-      const total = d.valores.reduce((s, r) => s + r.casos, 0);
+      const total = d.total ?? d.valores.reduce((s, r) => s + r.casos, 0);
       $("#var-titulo").textContent = d.rotulo;
       $("#var-sub").textContent = `${fmt(total)} ${termo()}`;
       $("#var-sub").title = `No TabNet: ${d.rotulo_tabnet} (campo ${d.campo})`;
