@@ -10,7 +10,7 @@ No painel, "Óbitos" fica sozinho na segunda linha e a unidade quebra em três.
 ## Critérios de aceite
 
 1. Em 1366 px a tabela mostra todas as colunas sem rolagem horizontal; rolagem só em telas realmente estreitas.
-2. Com quatro indicadores, o painel lateral fica em 2 × 2, sem item sozinho; com dois ou três, uma linha só, como hoje.
+2. Com quatro indicadores, o painel lateral fica em 2 × 2, sem item sozinho; com dois ou três, uma linha só.
 3. Conferido nos temas claro e escuro e no celular; `@media` no arquivo do elemento.
 
 ## Decisões
@@ -22,6 +22,9 @@ No painel, "Óbitos" fica sozinho na segunda linha e a unidade quebra em três.
 - **Só na tela** (`@media screen`): a impressão já quebra linha e tem margens próprias em `impressao.css`.
 - **Painel:** `:has()` escolhe 2 × 2 quando existe o quarto indicador. O JavaScript do painel não muda. Os números de
   uma mesma linha ficam na mesma altura, mesmo quando só um dos nomes quebra.
+- **Três indicadores** (total da área e site publicado sem município no filtro; incluído depois da revisão): margens e
+  unidade menores, para ela caber em duas linhas, e `subgrid` para os números ficarem na mesma altura sem reservar
+  espaço onde o nome cabe em uma linha.
 - As classes comuns (`.tabela-wrap`, `th`, `td`, `.botao-ord`) ficam como estão: outras telas usam. `.mini-kpis` só existe
   no mapa.
 

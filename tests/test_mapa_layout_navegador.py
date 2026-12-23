@@ -74,6 +74,29 @@ def test_dois_ou_tres_indicadores_numa_linha(mapa):
     assert linhas_do_painel(pg) == [["Casos confirmados", "Óbitos"]]
 
 
+def conferir_tres_indicadores(pg, nomes):
+    """Uma linha só, números na mesma altura e unidade em até duas linhas."""
+    assert linhas_do_painel(pg) == [nomes]
+    assert len(set(pg.eval_on_selector_all(".mini-kpis .v", "vs => vs.map((v) => Math.round(v.getBoundingClientRect().top))"))) == 1
+    linhas = pg.eval_on_selector_all(".mini-kpis .s", """ss => ss.map((s) => {
+        const r = document.createRange(); r.selectNodeContents(s);
+        return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size; })""")
+    assert linhas and max(linhas) <= 2
+    assert pg.eval_on_selector_all(".mini-kpis > div", "ks => ks.every((k) => k.scrollWidth <= k.clientWidth)")
+
+
+@pytest.mark.parametrize("largura", [1366, 1400])
+def test_tres_indicadores_alinhados_no_total_da_area(mapa, largura):
+    conferir_tres_indicadores(mapa({"width": largura, "height": 650}), ["Incidência", "Casos confirmados", "Óbitos"])
+
+
+@pytest.mark.parametrize("largura", [1366, 1400])
+def test_tres_indicadores_alinhados_no_publicado(publicado, mapa, largura):  # noqa: F811
+    pg = mapa({"width": largura, "height": 650})
+    pg.select_option("#sel-mun", PACARAIMA)
+    conferir_tres_indicadores(pg, ["Incidência", "Incidência suavizada", "Casos confirmados"])
+
+
 def test_publicado_com_municipio_fica_numa_linha(publicado, mapa):  # noqa: F811
     assert linhas_do_painel(mapa(filtros=f"&mun={PACARAIMA}")) == [["Incidência", "Casos confirmados"]]
 

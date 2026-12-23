@@ -35,6 +35,10 @@
 .mini-kpis .r { font-size: 14px; color: var(--text-2); }
 .mini-kpis .v { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
 .mini-kpis .s { font-size: 14px; color: var(--text-2); }
+/* três indicadores: unidade em até duas linhas no notebook; nome, número e unidade dividem as mesmas linhas da grade */
+.mini-kpis:has(> :nth-child(3):last-child) > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; padding: 0 8px; }
+.mini-kpis:has(> :nth-child(3):last-child) > :first-child { padding-left: 0; }
+.mini-kpis:has(> :nth-child(3):last-child) .s { font-size: 12.5px; }
 .lateral .acao { margin-top: auto; padding-top: 22px; }
 
 /* telas menores */
