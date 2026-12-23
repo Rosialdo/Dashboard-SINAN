@@ -1164,7 +1164,7 @@ inteiras; depois as fases de §7.3; por último as ideias da comparação com a 
 | 28 | Nome das unidades pelo CNES | nova fonte de dados |
 | 29 | Supressão de contagens menores que 5 | **conflita** com §7.5, que descartou o corte "menos de 5" em geral, mas deixou aberta a opção de aplicá-lo só às variáveis sensíveis no recorte estadual. A comparação trata o corte como pré-requisito de todo recorte por unidade: sem ele, os itens 26 e 28 ficam travados no site publicado (o 26 foi entregue só no modo local); trava a publicação de contagens semanais por município (D7 do plano do canal endêmico) |
 | 30 | Medir o atraso do DATASUS em relação à base estadual e conversar com a SES | "Pontos em aberto" da comparação |
-| 31 | Analisar os subpainéis da SES e conferir se oropouche está no FTP | idem |
+| 31 | ~~Analisar os subpainéis da SES e conferir se oropouche está no FTP~~ **feito** (ISSUE #55) | oropouche **não está** no FTP (conferido em 22/12/2026) e só há painéis públicos, sem arquivo que sirva. Subpainéis e recomendações na [seção 7 da comparação](2026-11-comparacao-painel-ses-rr.md#7-subpainéis-da-ses-rr-e-oropouche-no-ftp-22-e-23122026) |
 | 32 | ~~Tela "Exige atenção esta semana" com alertas~~ **feito** (ISSUE #56, PR #69) | depende de N13 |
 | 33 | ~~Taxa suavizada (municípios pequenos)~~ **feito** (ISSUE #57, PR #64) | esforço baixo |
 | 34 | ~~Indicadores de qualidade por prazo (notificação, digitação, investigação, encerramento)~~ **feito** (ISSUE #58, PR #63) | independe do recorte por unidade |
