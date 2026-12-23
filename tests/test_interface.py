@@ -237,7 +237,7 @@ def test_tabela_no_celular_mostra_so_municipio_e_medida():
     css = (WEB / "css/paginas/mapa.css").read_text(encoding="utf-8")
     assert ".so-largo { display: none; }" in css.split("@media (max-width: 520px)")[1]
     # texto longo (alerta, nomes de município) quebra linha em vez de forçar rolagem
-    assert "#tab-mun th, #tab-mun td { white-space: normal; }" in css.split("@media (max-width: 520px)")[1]
+    assert "#tab-mun th, #tab-mun td { white-space: normal;" in css.split("@media screen {")[1]
 
 
 def test_mapa_e_tabela_redesenham_ao_girar_a_tela():

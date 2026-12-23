@@ -8,5 +8,7 @@
   #tab-unidades thead th { white-space: normal; vertical-align: bottom; min-width: 100px; }
   #tab-unidades th, #tab-unidades td { padding: 9px 12px; }
   #tab-unidades th:first-child { position: sticky; left: 0; }
+  #tab-unidades tbody th { white-space: normal; min-width: 150px; max-width: 280px; }
+  #tab-unidades td:nth-child(3) { white-space: normal; } /* o município cede espaço ao nome da unidade */
 }
 #tab-unidades small { display: block; color: var(--text-2); }

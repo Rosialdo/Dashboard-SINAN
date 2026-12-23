@@ -12,9 +12,9 @@ from test_primeira_tela import CELULAR, NOTEBOOK, abrir, endereco, navegador, se
 PRAZOS = ("notificacao", "digitacao", "investigacao", "encerramento")
 
 
-def unidade(codigo, municipio, notificacoes, aberto, base=0, no_prazo=0):
+def unidade(codigo, municipio, notificacoes, aberto, base=0, no_prazo=0, nome=None):
     prazo = {"base": base, "no_prazo": no_prazo, "pct": round(100 * no_prazo / base, 1) if base else None}
-    return {"unidade": codigo, "municipio": municipio, "notificacoes": notificacoes, "em_aberto_60": aberto,
+    return {"unidade": codigo, "nome": nome, "municipio": municipio, "notificacoes": notificacoes, "em_aberto_60": aberto,
             **{f"{p}_{c}": v for p in PRAZOS for c, v in prazo.items()}}
 
 
@@ -33,7 +33,8 @@ def com_unidades(pg, unidades, anos=()):
 
 
 def codigos(pg):
-    return pg.locator("#tab-unidades tbody th").all_inner_texts()
+    """O código de cada linha (embaixo do nome) ou "Não informado"."""
+    return [t.split("CNES ")[-1].strip() for t in pg.locator("#tab-unidades tbody th").all_inner_texts()]
 
 
 def test_amostra_real_soma_fecha_e_em_aberto_nao_se_aplica(abrir):  # noqa: F811
@@ -55,9 +56,22 @@ def test_tabela_base_traco_e_nao_informado(abrir):  # noqa: F811
     assert [" ".join(t.split()) for t in prazo] == ["66,7% 2 de 3", "0,0% 0 de 4", "–"]
     assert pg.locator("#tab-unidades tbody b").count() == 0  # texto dos dados nunca vira HTML
     texto = pg.inner_text("#unidades")
-    for trecho in ("não onde a pessoa mora", "só o código", "10 fichas em aberto", "Exige atenção esta semana",
+    for trecho in ("não onde a pessoa mora", "Nome não disponível", "10 fichas em aberto", "Exige atenção esta semana",
                    "Não entram na conta das fichas em aberto os anos sem classificação final nos arquivos: 2005"):
         assert trecho in texto, trecho
+
+
+def test_nome_com_o_codigo_a_vista_e_ordem_pelo_nome(abrir):  # noqa: F811
+    pg = abrir("qualidade", NOTEBOOK)
+    com_unidades(pg, [unidade("0000003", "Boa Vista (RR)", 9, 5, nome="UBS B"), unidade("0000001", "Cantá (RR)", 4, 4),
+                      unidade(None, None, 2, 3), unidade("0000002", "Cantá (RR)", 4, 2, nome="<b>UBS A</b>")])
+    linhas = pg.locator("#tab-unidades tbody th").all_inner_texts()
+    assert [" ".join(t.split()) for t in linhas] == [
+        "UBS B CNES 0000003", "Nome não disponível CNES 0000001", "Não informado", "<b>UBS A</b> CNES 0000002"]
+    pg.click('#tab-unidades th[data-col="nome"] button')
+    assert codigos(pg) == ["0000002", "0000003", "0000001", "Não informado"]  # sem nome no fim, na ordem padrão
+    pg.click('#tab-unidades th[data-col="nome"] button')
+    assert codigos(pg) == ["0000003", "0000002", "0000001", "Não informado"]
 
 
 def test_ordenar_com_teclado_deixa_o_traco_no_fim(abrir):  # noqa: F811

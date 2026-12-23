@@ -6,6 +6,7 @@ população do IBGE, os rótulos do TabNet ou as regionais de saúde:
 
     uv run python scripts/gerar_referencias.py
     uv run python scripts/gerar_referencias.py populacao_sexo_idade   # ~46 MB de download
+    uv run python scripts/gerar_referencias.py unidades               # ~57 MB de download
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ import urllib.request
 import zipfile
 from ftplib import FTP
 from pathlib import Path
+
+import pandas as pd
 
 RAIZ = Path(__file__).resolve().parents[1]
 REF = RAIZ / "referencia"
@@ -44,7 +47,6 @@ def baixar_json(url: str):
 # ---------------------------------------------------------------- TabNet
 def paises_cnv(dbf: Path) -> str:
     """Tabela de países do TabNet (``paisnet.dbf``) no formato .cnv, que ``sinan.tabnet.ler_cnv`` já lê."""
-    import pandas as pd
     sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
     from sinan.dbf import iterar_dbf
     paises = pd.concat(iterar_dbf(dbf))
@@ -201,8 +203,6 @@ def gerar_populacao_sexo_idade() -> None:
     Fonte: ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS (POPSBRaa.zip, um DBF por ano com
     COD_MUN, ANO, SEXO, IDADE de 0 a 80 (80 = 80 ou mais) e POP). Nada é interpolado.
     """
-    import pandas as pd
-
     sys.path.insert(0, str(RAIZ))  # o projeto não é pacote instalável
     from sinan.dbf import iterar_dbf
     from sinan.processar import _LIMITES, FAIXAS
@@ -241,6 +241,40 @@ def gerar_populacao_sexo_idade() -> None:
     print(f"População por sexo e idade: {len(tabela)} linhas")
 
 
+# ------------------------------------------------------------ Unidades de saúde
+CNES = "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/CNES/cnes_estabelecimentos_csv.zip"
+
+
+def tabela_unidades(df: pd.DataFrame) -> pd.DataFrame:
+    """Código e nome das unidades, inclusive as desativadas (fichas antigas apontam para elas).
+
+    Sem as que mais levam o nome da pessoa que atende: pessoa física (natureza jurídica 4xxx), empresário
+    individual (2135), nome com CPF e, fora das públicas (1xxx) e sem fins lucrativos (3xxx), consultório
+    isolado (tipo 22), clínica (36) e apoio a diagnóstico e terapia (39). Reduz, mas não zera, os nomes de pessoas.
+    """
+    natureza, nome = df["CO_NATUREZA_JUR"], df["NO_FANTASIA"].str.split().str.join(" ")
+    particular = ~natureza.str.match("1|3", na=False)
+    fica = (natureza.notna() & ~natureza.str.match("4|2135", na=False)
+            & ~(particular & df["TP_UNIDADE"].isin(["22", "36", "39"]))
+            & nome.fillna("").ne("") & ~nome.str.contains(r"(?<!\d)\d{11}(?!\d)", na=False))
+    return (df.assign(cnes=df["CO_CNES"].str.zfill(7), nome=nome)
+            .loc[fica, ["cnes", "nome"]].sort_values("cnes", ignore_index=True))
+
+
+def gerar_unidades() -> None:
+    """Nomes do CNES, dos dados abertos do Ministério da Saúde (um arquivo com o Brasil todo, refeito todo dia)."""
+    with zipfile.ZipFile(io.BytesIO(baixar(CNES))) as z:
+        info = z.infolist()[0]
+        with z.open(info) as fh:
+            df = pd.read_csv(fh, sep=";", encoding="latin-1", dtype=str,
+                             usecols=["CO_CNES", "NO_FANTASIA", "CO_NATUREZA_JUR", "TP_UNIDADE"])
+    t = tabela_unidades(df)
+    with gzip.GzipFile(REF / "unidades_cnes.csv.gz", "wb", mtime=0) as fh:
+        fh.write(t.to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    print(f"Unidades de saúde: {len(t)} de {len(df)}. Arquivo de {info.date_time[2]:02d}/{info.date_time[1]:02d}/"
+          f"{info.date_time[0]}: atualize essa data no README e em web/js/paginas/sobre.js")
+
+
 # ------------------------------------------------------------------ Mapa
 def gerar_mapa() -> None:
     url = (f"{IBGE}/v3/malhas/paises/BR?formato=application/vnd.geo%2Bjson"
@@ -268,3 +302,5 @@ if __name__ == "__main__":
         gerar_regionais()
     if "populacao_sexo_idade" in etapas:  # fora do padrão: ~46 MB de download
         gerar_populacao_sexo_idade()
+    if "unidades" in etapas:  # fora do padrão: ~57 MB de download
+        gerar_unidades()

@@ -79,14 +79,16 @@ def api_exportar(request: Request, ctx: Filtros,
         unidades = servicos.qualidade_por_unidade(ctx)
         if unidades is None:
             raise ErroUsuario("Os arquivos desta doença não trazem o código da unidade que notificou.")
-        colunas = {"unidade": "Unidade notificadora (código CNES)", "municipio": "Município da unidade",
+        colunas = {"unidade": "Unidade notificadora (código CNES)", "nome": "Nome da unidade", "municipio": "Município da unidade",
                    "em_aberto_60": "Fichas em aberto há mais de 60 dias", "notificacoes": "Notificações"}
         for id_, nome_prazo in (("notificacao", "Notificação"), ("digitacao", "Digitação"),
                                 ("investigacao", "Investigação"), ("encerramento", "Encerramento")):
             colunas |= {f"{id_}_no_prazo": f"{nome_prazo}: fichas no prazo", f"{id_}_base": f"{nome_prazo}: fichas avaliáveis",
                         f"{id_}_pct": f"{nome_prazo} no prazo (%)"}
         t = pd.DataFrame(unidades, columns=list(colunas)).rename(columns=colunas)
+        sem_unidade = t.iloc[:, 0].isna()
         t.iloc[:, 0] = t.iloc[:, 0].fillna(rotulos.NAO_INFORMADO)
+        t["Nome da unidade"] = t["Nome da unidade"].fillna("Nome não disponível").mask(sem_unidade, rotulos.NAO_INFORMADO)
         buf = io.BytesIO()  # Excel, e não CSV: ao abrir um CSV, o Excel tiraria os zeros à esquerda do código
         t.to_excel(buf, index=False, sheet_name="por_unidade")
         return anexo(buf.getvalue(), f"{nome}_unidades.xlsx", XLSX)
