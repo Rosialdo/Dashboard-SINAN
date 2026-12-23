@@ -10,8 +10,8 @@ junto do código CNES. **Só no modo local.**
 
 1. Tabela e planilha mostram o nome, com o código CNES visível.
 2. Código sem nome conhecido continua na tabela e na planilha, com o código e "Nome não disponível".
-3. Fonte oficial e pública, com data e forma de atualizar documentadas. Só código e nome: nada de profissional, CPF,
-   telefone ou responsável.
+3. Fonte oficial e pública, com data e forma de atualizar documentadas. Só código e nome da unidade: nenhum
+   campo de profissional, CPF, telefone ou responsável. O nome da unidade pode conter o de uma pessoa (ver Decisões).
 4. Funciona sem internet depois da instalação.
 5. O modo publicado não mostra nem entrega nada por unidade, com teste.
 6. O nome entra só na hora de mostrar; ninguém baixa os dados de novo.
@@ -28,15 +28,19 @@ junto do código CNES. **Só no modo local.**
 ## Decisões
 
 - **Tabela versionada, e não download junto com os dados.** Reduzida a código e nome, a tabela do Brasil inteiro tem
-  319 mil unidades e 3,8 MB compactada, tamanho parecido com o de `populacao_sexo_idade.csv.gz`. Baixar junto com os
+  190 mil unidades e 2,3 MB compactada, menor que `populacao_sexo_idade.csv.gz`. Baixar junto com os
   dados custaria 57 MB por computador, mais um ponto de falha, e obrigaria quem já tem os dados a baixar de novo.
-- **Sem nomes de pessoas.** O arquivo de origem traz autônomos e consultórios, cujo "nome da unidade" costuma ser o da
-  pessoa que atende. Ficam fora da tabela: natureza jurídica de pessoa física (4xxx), empresário individual (2135),
-  consultório isolado (tipo 22) e nomes com 11 dígitos seguidos (CPF). Nos dados de Roraima e na amostra nacional de
-  2006 dos testes, nenhuma unidade notificadora caiu nesse corte.
+- **Menos nomes de pessoas (regra revista na revisão da PR).** No cadastro, o "nome da unidade" de autônomos,
+  consultórios e clínicas particulares muitas vezes é o da pessoa que atende. Saem da tabela: natureza jurídica de
+  pessoa física (4xxx), empresário individual (2135), nomes com 11 dígitos seguidos (CPF) e, quando a unidade não é
+  pública (1xxx) nem sem fins lucrativos (3xxx), consultório isolado (tipo 22), clínica (36) e apoio a diagnóstico e
+  terapia (39). A primeira versão tirava o tipo 22 inteiro, inclusive o público, e deixava os tipos 36 e 39: eram
+  319.183 unidades, agora são 189.906. **O corte reduz, mas não zera:** ainda pode sobrar nome de pessoa em nome de
+  unidade, e a tela, o README e o roadmap dizem isso.
+- **Tabela ausente ou estragada:** a tela e a planilha seguem com os códigos e "Nome não disponível".
 - **Município não vai na tabela.** A tela já mostra o município da unidade que está na ficha.
-- **Unidades desativadas ficam** (54 mil): fichas antigas apontam para elas. Conferido: 195 dos 197 códigos dos dados
-  de Roraima (10 desativados) e 96 dos 98 da amostra de 2006 (7 desativados) têm nome.
+- **Unidades desativadas ficam** (28 mil): fichas antigas apontam para elas. Têm nome 188 dos 197 códigos dos dados de
+  Roraima (4.791 das 4.844 fichas; eram 195 antes do corte novo) e 95 dos 98 da amostra de 2006.
 - **Nomes que mudaram:** o cadastro só guarda o nome atual, que vale para todos os anos. A tela avisa.
 - **Leitura sob demanda.** `cq.nomes_unidades(codigos)` lê o arquivo com o DuckDB e devolve só os códigos pedidos.
   Não entra no cache nem nas tabelas criadas ao abrir, então o publicado nunca lê o arquivo.
@@ -56,7 +60,7 @@ junto do código CNES. **Só no modo local.**
 
 ## Tarefas (teste primeiro; `uv run pytest` e `uv run ruff check .` antes de cada commit)
 
-1. **Tabela:** `tabela_unidades(df)` tira pessoas físicas, consultórios, CPF e nomes vazios, completa o código com zeros;
+1. **Tabela:** `tabela_unidades(df)` tira pessoas físicas, consultórios e clínicas particulares, CPF e nomes vazios, completa o código com zeros;
    teste do arquivo versionado (só duas colunas, código único com 7 dígitos, nenhum texto que o Excel leria como fórmula).
 2. **Consulta, API e planilha:** `nome` em cada linha, `null` sem nome; publicado sem nada e sem ler o arquivo.
 3. **Tela:** nome e código, "Nome não disponível", ordem pelo nome, celular.
@@ -66,7 +70,7 @@ junto do código CNES. **Só no modo local.**
 
 - O endereço do arquivo pode mudar: só afeta quem regenera a tabela, não o uso do painel.
 - Unidade aberta depois da data da tabela aparece sem nome até a próxima atualização.
-- O corte por natureza jurídica não garante que nenhuma empresa tenha nome de pessoa; são nomes de estabelecimento
+- O corte por tipo de cadastro não garante que nenhuma unidade tenha nome de pessoa; são nomes de estabelecimento
   publicados pelo Ministério, e só no modo local.
 
 ## Fora do escopo
