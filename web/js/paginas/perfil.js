@@ -10,7 +10,7 @@ import { agravoAtual, filtrarPeloGrafico, query, recorteMunicipal, termo } from 
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
 const QUADROS = ["raca", "situacao", "classificacao", "evolucao", "criterio", "hospitalizado"];
-const TOTAL_CASOS = new Set(["evolucao", "hospitalizado"]); // podem vir com números cortados: a soma não daria o total
+const TOTAL_CASOS = new Set(["evolucao", "criterio", "hospitalizado"]); // podem vir com números cortados: a soma não daria o total
 
 export async function montar(raiz, pedido) {
   const ag = agravoAtual();
