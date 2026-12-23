@@ -52,6 +52,13 @@ A revisão da PR (23/12/2026) achou mais campos, também incluídos. Cada nome a
 | Trabalho | `CAT` | só intoxicação | "Sim": o mesmo que `REL_CAT` |
 | Trabalho | `LOC_EXPO` | só intoxicação | "Ambiente de trabalho" e "Trajeto do trabalho" |
 | Morte | `LAB_CELEBR`, `LAB_MEDULA`, `LAB_INTEST` | paralisia flácida | "Sim": amostra de cérebro, medula ou intestino, colhida na necrópsia |
+| Hospitalização | `STVENTILA`, `TRA_MECANI` | só botulismo; só hantavirose | "Sim": ventilação mecânica, feita com a pessoa internada |
+| Trabalho | `REL_PATRAO` | só violência | "Sim": o agressor é o patrão ou chefe |
+| Trabalho | `VIOL_INFAN` | só violência | "Sim": trabalho infantil |
+
+**Decisão complementar (23/12/2026):** as três últimas linhas (ventilação mecânica, patrão ou chefe e trabalho infantil)
+tinham ficado exatas e passam a seguir a regra, numa PR depois da #120. O custo é que esses quadros somem com município
+escolhido.
 
 `CAT` também existe nas fichas de acidente e doença do trabalho, onde continua exato: ali todo caso já é do trabalho. Por
 isso a regra é por agravo (`servicos.SENSIVEIS_NO_AGRAVO`). `LOC_EXPO` entra porque, na intoxicação, o rótulo oficial de
@@ -75,11 +82,10 @@ agravos do site publicado. Os que falam de gestação, morte, internação ou tr
 | `SIT_TRAB` | intoxicação | é a situação no mercado de trabalho (empregado, aposentado), não a causa |
 | `AMBIENTE`, `CON_AMBIEN`, `CS_LOCAL`, `DS_INF_LOC`, `STTRABALHO` | febre maculosa, hantavirose, leptospirose, tétanos, surto por alimentos, botulismo | é o lugar provável da infecção ou da refeição |
 | `CONTATO`, `FC_CONTATO`, `ANT_CONT_N`, `ANT_TIPOCO` | febre tifoide, cólera, coqueluche, meningite, difteria | é o lugar do contato com outro doente, inclusive "Hospital" |
-| `VIOL_INFAN`, `REL_PATRAO` | violência | é o tipo de violência e o autor; o vínculo com o trabalho é `REL_TRAB`, já sensível |
 | `NU_GESTA`, `NUM_CON_N`, `CS_NASCIDO`, `CS_ATEND_N` | tétano neonatal | gestação e parto da mãe, que toda ficha tem |
 | `CON_PROVAV` ("Vertical"), `MAECHAGA`, `VIA_1` a `VIA_3` ("Transplacentária") | Chagas, intoxicação | dizem respeito à mãe do caso, como no tétano neonatal |
 | `TPUNINOT`, `INSTITUCIO`, `TP_PRO_PRE` | dengue, tuberculose, doença por alimentos | unidade que notificou, moradia em instituição e local de preparo da comida, não internação |
-| `STVENTILA`, `TRA_MECANI` | botulismo, hantavirose | tratamento; sugerem internação, mas não a registram |
+| `TRA_VASOAT`, `TRA_CPAP` | hantavirose | drogas vasoativas e CPAP/BIPAP: parecidos com a ventilação mecânica, mas não entraram na decisão de 23/12/2026 |
 | `ENC_IML`, `CONS_SUIC` | violência | exame no IML também é feito em pessoa viva; tentativa de suicídio não é morte |
 | `CONDIC_ANI`, `FIM_ANIMAL` | antirrábico | é o animal |
 
