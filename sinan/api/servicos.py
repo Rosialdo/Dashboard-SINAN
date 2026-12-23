@@ -6,6 +6,7 @@ import logging
 from dataclasses import replace
 from datetime import date, timedelta
 
+import duckdb
 import numpy as np
 import pandas as pd
 
@@ -496,7 +497,12 @@ def qualidade_por_unidade(ctx) -> list[dict] | None:
     Fora do cache: com o Brasil inteiro são dezenas de milhares de linhas por filtro."""
     linhas = cq.qualidade_por_unidade(ctx.filtro, qualidade(ctx)["referencia"])
     nomes = nomes_municipios()
-    unidades = cq.nomes_unidades([u["unidade"] for u in linhas]) if linhas else {}
+    unidades = {}
+    try:
+        if linhas:
+            unidades = cq.nomes_unidades([u["unidade"] for u in linhas])
+    except duckdb.Error:  # tabela ausente ou estragada: a tela e a planilha seguem só com os códigos
+        log.exception("Falha ao ler os nomes das unidades de saúde")
     for u in linhas or []:
         u["nome"] = unidades.get(u["unidade"])
         cod = u.pop("mun_not")

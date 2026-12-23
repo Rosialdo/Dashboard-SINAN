@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 from dataclasses import replace
 from datetime import date
@@ -181,6 +182,25 @@ def test_publicado_nem_le_os_nomes_das_unidades(dados_unidade, publico, monkeypa
     for rota, codigo in (("qualidade?", 200), ("exportar?formato=unidades&", 403)):
         r = publico.get(f"/api/{rota}agravo=DENG{mun}")
         assert r.status_code == codigo and "2319659" not in r.text and "HOSPITAL" not in r.text
+
+
+@pytest.mark.parametrize("conteudo", [None, b"", b"isto nao e gzip", gzip.compress(b"cnes,nome\n2319659,HOSPITAL\n" * 9)[:-20],
+                                      gzip.compress(b"outra,tabela\n1,2\n"), gzip.compress(b"cnes,nome\n2319659,\xff\xfe\n")],
+                         ids=["ausente", "vazio", "sem_gzip", "cortado", "outras_colunas", "texto_invalido"])
+def test_tabela_de_nomes_com_problema_nao_derruba_a_tela(local, monkeypatch, tmp_path, conteudo):
+    _gravar([HGR, *FICHAS])
+    esperado = local.get("/api/qualidade?agravo=DENG").json()
+    arquivo = tmp_path / "unidades_cnes.csv.gz"
+    if conteudo is not None:
+        arquivo.write_bytes(conteudo)
+    monkeypatch.setattr(cq, "ARQ_UNIDADES", arquivo)
+    r = local.get("/api/qualidade?agravo=DENG")
+    assert r.status_code == 200
+    assert r.json() == {**esperado, "unidades": [{**u, "nome": None} for u in esperado["unidades"]]}  # só os nomes somem
+    r = local.get("/api/exportar?agravo=DENG&formato=unidades")
+    t = pd.read_excel(io.BytesIO(r.content), dtype=str)
+    assert r.status_code == 200 and "2319659" in set(t.iloc[:, 0])
+    assert set(t["Nome da unidade"]) == {"Nome não disponível", "Não informado"}
 
 
 def test_local_diz_os_anos_do_periodo_sem_classificacao(local):
