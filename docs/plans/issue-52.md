@@ -31,7 +31,7 @@ junto do código CNES. **Só no modo local.**
   190 mil unidades e 2,3 MB compactada, menor que `populacao_sexo_idade.csv.gz`. Baixar junto com os
   dados custaria 57 MB por computador, mais um ponto de falha, e obrigaria quem já tem os dados a baixar de novo.
 - **Menos nomes de pessoas (regra revista na revisão da PR).** No cadastro, o "nome da unidade" de autônomos,
-  consultórios e clínicas particulares muitas vezes é o da pessoa que atende. Saem da tabela: natureza jurídica de
+  consultórios, clínicas, laboratórios e serviços de exames particulares muitas vezes é o da pessoa que atende. Saem da tabela: natureza jurídica de
   pessoa física (4xxx), empresário individual (2135), nomes com 11 dígitos seguidos (CPF) e, quando a unidade não é
   pública (1xxx) nem sem fins lucrativos (3xxx), consultório isolado (tipo 22), clínica (36) e apoio a diagnóstico e
   terapia (39). A primeira versão tirava o tipo 22 inteiro, inclusive o público, e deixava os tipos 36 e 39: eram
@@ -60,7 +60,7 @@ junto do código CNES. **Só no modo local.**
 
 ## Tarefas (teste primeiro; `uv run pytest` e `uv run ruff check .` antes de cada commit)
 
-1. **Tabela:** `tabela_unidades(df)` tira pessoas físicas, consultórios e clínicas particulares, CPF e nomes vazios, completa o código com zeros;
+1. **Tabela:** `tabela_unidades(df)` tira pessoas físicas, consultórios, clínicas, laboratórios e serviços de exames particulares, CPF e nomes vazios, completa o código com zeros;
    teste do arquivo versionado (só duas colunas, código único com 7 dígitos, nenhum texto que o Excel leria como fórmula).
 2. **Consulta, API e planilha:** `nome` em cada linha, `null` sem nome; publicado sem nada e sem ler o arquivo.
 3. **Tela:** nome e código, "Nome não disponível", ordem pelo nome, celular.

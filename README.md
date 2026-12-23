@@ -101,8 +101,8 @@ publicar o arquivo do ano novo em `IBGE/POPSVS`, aumente o fim de `ANOS_SEXO_IDA
 **Atualize os nomes das unidades de vez em quando** (uma vez por ano basta) com
 `uv run python scripts/gerar_referencias.py unidades`, que baixa cerca de 57 MB, e troque a data acima e a
 da tela "Sobre os dados". A tabela guarda só o código e o nome atual, inclusive das unidades desativadas.
-Os nomes de profissionais autônomos, consultórios e clínicas particulares foram retirados, porque muitos
-levam o nome da pessoa que atende. Ainda pode sobrar nome de pessoa em nome de unidade.
+Os nomes de profissionais autônomos, consultórios, clínicas, laboratórios e serviços de exames particulares
+foram retirados, porque muitos levam o nome da pessoa que atende. Ainda pode sobrar nome de pessoa em nome de unidade.
 
 Os arquivos do DATASUS são **nacionais** (um por doença por ano). O programa baixa o arquivo, guarda
 só as UFs escolhidas (por residência **ou** notificação) e apaga o original.
