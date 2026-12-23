@@ -17,6 +17,7 @@ ARQ_POPULACAO = PASTA_REFERENCIA / "populacao.csv"
 ARQ_POPULACAO_SEXO_IDADE = PASTA_REFERENCIA / "populacao_sexo_idade.csv.gz"  # DATASUS, por município, sexo e faixa
 ARQ_MAPA = PASTA_REFERENCIA / "municipios.geojson"
 ARQ_REGIONAIS = PASTA_REFERENCIA / "regionais_saude.csv"
+ARQ_UNIDADES = PASTA_REFERENCIA / "unidades_cnes.csv.gz"  # CNES: código e nome das unidades de saúde
 
 
 
