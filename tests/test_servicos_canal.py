@@ -402,3 +402,31 @@ def test_semanas_encerradas_por_ano(monkeypatch):
     assert servicos.semanas_encerradas(f, ("RR",)) == {"2024": 52, "2025": 53, "2026": 46}  # 2022 e 2023 sem o ano seguinte
     monkeypatch.setattr(servicos, "data_referencia", lambda a: None)
     assert servicos.semanas_encerradas(f, ("RR",)) == {}
+
+
+@pytest.mark.parametrize("data, baixados, periodo, semanas, esperado", [  # baixados: anos ou {ano: data do arquivo}
+    # com intervalo, o ano só precisa do próprio arquivo; 2023 não foi baixado e não vira zero
+    (date(2026, 11, 23), [2022, 2024], (2022, 2024), (1, 20), {"2022": 20, "2024": 20}),
+    (date(2026, 11, 23), [2022, 2024], (2022, 2024), None, {}),
+    (date(2026, 11, 23), [2025, 2026], (2025, 2026), (40, 50), {"2025": 50, "2026": 46}),  # ano em curso: até a referência
+    # virada: a semana 53 de 2025 termina em janeiro, e as fichas do arquivo de 2026 não entram no intervalo
+    (date(2026, 1, 10), [2025], (2025, 2025), (1, 52), {"2025": 52}),
+    (date(2026, 1, 10), [2025], (2025, 2025), None, {}),
+    # semana 1 de 2025 começa em dezembro, e as fichas do arquivo de 2024 não entram no intervalo
+    (date(2025, 1, 8), [2025], (2025, 2025), (1, 20), {"2025": 1}),
+    (date(2025, 1, 8), [2025], (2025, 2025), None, {}),
+    (date(2026, 11, 23), [2025], (2025, 2026), (1, 20), {"2025": 20}),  # arquivo do ano em curso não baixado
+    # arquivo gerado no meio do próprio ano: as semanas seguintes não chegaram, não são zero
+    (date(2026, 11, 23), {2024: "07-15-24", 2026: "11-23-26"}, (2024, 2026), (1, 40), {"2026": 40}),
+    (date(2026, 11, 23), {2024: "02-10-25", 2026: "11-23-26"}, (2024, 2026), (1, 40), {"2024": 40, "2026": 40}),
+    (date(2026, 11, 23), {2024: "07-15-24", 2025: "02-10-26", 2026: "11-23-26"}, (2024, 2026), (1, 40),
+     {"2025": 40, "2026": 40}),  # o arquivo do ano seguinte não traz as fichas que faltam no de 2024
+    (date(2026, 1, 10), {2025: "12-20-25"}, (2025, 2025), (1, 52), {}),
+])
+def test_semanas_encerradas_com_intervalo_usam_o_ano_de_notificacao(monkeypatch, data, baixados, periodo, semanas, esperado):
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: data)
+    monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: list(baixados))
+    monkeypatch.setattr(processar, "ler_inventario", lambda: {
+        f"DENG_{a}": {"agravo": "DENG", "ano": a, "data_ftp": baixados[a] if isinstance(baixados, dict) else ""} for a in baixados})
+    f = cq.Filtro("DENG", *periodo, sem_ini=semanas and semanas[0], sem_fim=semanas and semanas[1])
+    assert servicos.semanas_encerradas(f, ("RR",)) == esperado
