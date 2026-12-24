@@ -8,7 +8,7 @@ import pytest
 from sinan.api import servicos
 from tests.test_favoritos_navegador import publicado  # noqa: F401
 from tests.test_primeira_tela import CELULAR, NOTEBOOK, abrir, endereco, navegador, sem_rolagem_lateral  # noqa: F401
-from tests.test_recortes import FICHAS, PACARAIMA, _gravar, raiz  # noqa: F401
+from tests.test_recortes import BONFIM, FICHAS, PACARAIMA, _gravar, raiz  # noqa: F401
 
 CABE = "e => e.scrollWidth <= e.clientWidth"
 COLUNAS = ["municipio", "uf", "regional", "alerta", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
@@ -116,3 +116,66 @@ def test_impressao_mantem_as_margens_da_folha(mapa):
     pg.emulate_media(media="print")
     assert pg.eval_on_selector("#tab-mun td", "e => getComputedStyle(e).padding") == "3px 4px"
     assert pg.eval_on_selector("#tab-mun .tabela-wrap", CABE)
+
+
+FALTAM = "Sem histórico suficiente (são precisos 5 anos anteriores completos"
+POUCOS = "Sem histórico suficiente (sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos"
+
+
+@pytest.fixture
+def motivos(monkeypatch):
+    """Troca o nível calculado pelos motivos dados, {cod6: motivo}; com ``geral``, nenhum município tem nível."""
+    real = servicos.alerta_municipios
+
+    def _trocar(por_municipio, geral=False):
+        def alerta(f, area):
+            s, r = real(f, area)
+            sem_nivel = r["cod6"].map(por_municipio)
+            r["alerta_motivo"] = sem_nivel.astype(object).where(sem_nivel.notna(), None)
+            r["alerta"] = r["alerta"].where(sem_nivel.isna(), None)
+            return None if geral else s, r
+        monkeypatch.setattr(servicos, "alerta_municipios", alerta)
+    return _trocar
+
+
+def _conferir_motivos(pg, fim_faltam, fim_poucos):
+    for cod, texto in ((BONFIM, FALTAM + fim_faltam), (PACARAIMA, POUCOS + fim_poucos)):
+        pg.select_option("#sel-mun", cod)
+        assert texto in pg.inner_text("#lateral")
+        nome = pg.inner_text("#lateral h2")
+        assert texto in pg.inner_text(f'#tab-mun tr:has(td:text-is("{nome}"))')
+        pg.locator(f'path.mun[data-cod="{cod}"]').dispatch_event("pointermove")
+        assert texto in pg.inner_text("#tooltip")
+    assert pg.eval_on_selector("#tab-mun .tabela-wrap", CABE)
+
+
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
+def test_um_texto_para_cada_motivo_sem_nivel(mapa, motivos, tamanho):
+    motivos({BONFIM: "sem_cobertura", PACARAIMA: "poucos_anos_validos"})
+    pg = mapa(tamanho)
+    pg.click('[data-medida="alerta"]')  # no celular, a tabela só mostra a coluna da medida escolhida
+    _conferir_motivos(pg, ": baixar mais anos resolve)", ": baixar mais anos pode não resolver)")
+
+
+def test_publicado_nao_manda_baixar_dados(publicado, mapa, motivos):  # noqa: F811
+    motivos({BONFIM: "sem_cobertura", PACARAIMA: "poucos_anos_validos"})
+    _conferir_motivos(mapa(), ")", ")")
+
+
+@pytest.mark.parametrize(("bonfim", "trechos"), [
+    ("sem_cobertura", ("em alguns municípios", "nos outros")),
+    ("poucos_anos_validos", ("sobraram menos de 5 anos", "pode não resolver")),
+])
+def test_aviso_quando_nenhum_municipio_tem_nivel(mapa, motivos, bonfim, trechos):
+    cods = servicos.cq.municipios_da_uf(["RR"])["cod6"]
+    motivos(dict.fromkeys(cods, "poucos_anos_validos") | {BONFIM: bonfim}, geral=True)
+    aviso = mapa().inner_text("#alerta-indisponivel")
+    assert aviso.startswith("Alerta da semana indisponível: ") and all(t in aviso for t in trechos)
+
+
+@pytest.mark.parametrize("bonfim", ["sem_cobertura", "poucos_anos_validos"])
+def test_aviso_no_publicado_nao_manda_baixar(publicado, mapa, motivos, bonfim):  # noqa: F811
+    cods = servicos.cq.municipios_da_uf(["RR"])["cod6"]
+    motivos(dict.fromkeys(cods, "poucos_anos_validos") | {BONFIM: bonfim}, geral=True)
+    aviso = mapa().inner_text("#alerta-indisponivel")
+    assert "muito mais casos" in aviso and "baixa" not in aviso.lower()
