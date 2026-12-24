@@ -18,6 +18,7 @@ import { nomeMarca } from "./nucleo/meta.js";
 import { oculta, paginaAtual } from "./nucleo/navegacao.js";
 import { $ } from "./nucleo/util.js";
 import * as atualizar from "./paginas/atualizar.js";
+import * as autores from "./paginas/autores.js";
 import * as dados from "./paginas/dados.js";
 import * as mapa from "./paginas/mapa.js";
 import * as perfil from "./paginas/perfil.js";
@@ -39,6 +40,7 @@ const MONTADORES = {
   "dados": dados.montar,
   "atualizar": atualizar.montar,
   "sobre": sobre.montar,
+  "sobre-os-autores": autores.montar,
 };
 
 const NOTA_MAPA = "<b>Incidência</b> = casos ÷ soma da população dos anos selecionados × 100 mil "
@@ -85,7 +87,7 @@ export async function render() {
     return;
   }
   const foco = seletorDoFoco(raiz);
-  raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas(id) : "");
+  raiz.innerHTML = (p.cabecalhoProprio ? "" : htmlCabecalho(id, p.filtros)) + (p.filtros ? htmlFiltros() + htmlAlertas(id) : "");
   if (p.filtros) { ligarFiltros(raiz); ligarAlertas(raiz); }
   if (foco) $(foco, raiz)?.focus(); // quem usa teclado continua no mesmo controle depois de trocar um filtro
   ligarExportar(raiz);

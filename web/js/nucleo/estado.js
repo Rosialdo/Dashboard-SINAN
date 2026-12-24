@@ -4,7 +4,8 @@ Os ganchos evitam importação circular: o roteador registra a função que mont
 a tela, e quem muda um filtro só chama renderizar().
 */
 
-/** Telas do menu. ``filtros: true`` mostra a barra de filtros no topo. */
+/** Telas do menu. ``filtros: true`` mostra a barra de filtros no topo;
+    ``cabecalhoProprio: true``: a própria tela desenha o cabeçalho. */
 export const PAGINAS = {
   "atencao": { titulo: "Exige atenção esta semana", menu: "Exige atenção", icone: "alerta", secao: "ANÁLISE", filtros: true },
   "visao-geral": { titulo: "Evolução epidemiológica", menu: "Visão geral", icone: "visao", secao: "ANÁLISE", filtros: true },
@@ -15,6 +16,7 @@ export const PAGINAS = {
   "dados": { titulo: "Dados e exportação", menu: "Dados e exportação", icone: "baixar", secao: "ANÁLISE", filtros: true },
   "atualizar": { titulo: "Atualizar dados", menu: "Atualizar dados", icone: "atualizar", secao: "GESTÃO" },
   "sobre": { titulo: "Sobre os dados", menu: "Sobre os dados", icone: "sobre", secao: "GESTÃO" },
+  "sobre-os-autores": { titulo: "Sobre os autores e contato", menu: "Sobre os autores", icone: "usuarios", secao: "GESTÃO", cabecalhoProprio: true },
   "variaveis": { titulo: "Outras variáveis", menu: "Outras variáveis", icone: "vars", secao: "AVANÇADO", filtros: true },
 };
 
