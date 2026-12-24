@@ -98,7 +98,8 @@ def contexto(
     if not disponiveis:
         raise ErroUsuario(f"Não há dados de {cat.nome(agravo)} no computador.")
     fim = disponiveis[-1] if fim is None else fim
-    ini = max(disponiveis[0], fim - ANOS_PADRAO + 1) if ini is None else ini
+    if ini is None:  # a mesma regra da tela (normalizarFiltros, em web/js/nucleo/filtros.js)
+        ini = next((a for a in disponiveis if a > fim - ANOS_PADRAO), disponiveis[0])
     if cat.obter(agravo).todos_casos:
         contagem = "todas"  # agravos sem confirmação: toda notificação é um caso
     elif contagem == "provaveis" and agravo not in ARBOVIROSES:

@@ -480,6 +480,9 @@ def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
     assert ctx(list(range(2024, 2027))).ano_ini == 2024  # menos de 6 anos: todos
     assert ctx(list(range(2018, 2027)), fim=2022).ano_ini == 2018  # o fim escolhido manda
     assert ctx(list(range(2018, 2027)), ini=2019).ano_ini == 2019  # ano escolhido não muda
+    sem_2021 = [a for a in range(2018, 2027) if a != 2021]
+    assert ctx(sem_2021).ano_ini == 2022  # ano faltando no meio: abre no mesmo ano que a tela
+    assert ctx([2018, 2019], fim=2030).ano_ini == 2018  # fim além dos anos baixados: não quebra
 
 
 # ---------------------------------------------------------------- regionais de saúde (N18)
