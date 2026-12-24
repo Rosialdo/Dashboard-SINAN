@@ -609,8 +609,9 @@ def test_canal_com_semanas_usa_o_ano_inteiro(cliente, dados_teste, cache_limpo, 
     d = cliente.get("/api/visao", params={"agravo": "ACBI", "ini": 2006, "fim": 2006, "semini": 5,
                                           "semfim": 20}).json()
     assert {s["sem_epi"] for s in d["canal"]["semanas"]} == set(range(5, 21))
-    canal = [f for f in pedidos if f.ano_ini == 1999]  # a faixa histórica: anos epidêmicos pelo total do ano
-    assert canal and all(f.sem_ini is None for f in canal)
+    # a faixa histórica: anos epidêmicos pelo total do ano; quartis de todas as semanas (a 53 usa a 52), como a curva
+    canal = [(f.sem_ini, f.sem_fim) for f in pedidos if f.ano_ini == 1999]
+    assert canal == [(None, None), (1, 53)]
 
 
 def test_mapa_semana_de_referencia_fora_das_semanas(cliente, dados_teste, cache_limpo, monkeypatch):

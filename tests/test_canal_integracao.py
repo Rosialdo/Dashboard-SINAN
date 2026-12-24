@@ -97,3 +97,58 @@ def test_alerta_soma_as_fichas_da_semana_nos_dois_anos(tmp_path, monkeypatch, da
         assert (x.casos_semana, x.esperado_ate, x.alerta) == (3 if sem == 53 else 5, 1, "acima")
     finally:
         cache.limpar()
+
+
+def _baixar(raiz, monkeypatch, por_ano):
+    """Parquet e inventário de RR com ``por_ano`` = {ano de notificação: [(ano_epi, sem_epi, quantidade)]}."""
+    _redirecionar(monkeypatch, raiz)
+    cache.limpar()
+    for ano, linhas in por_ano.items():
+        _escrever(raiz, ano, linhas)
+    (raiz / "inventario.json").write_text(json.dumps(
+        {f"DENG_{a}": {"agravo": "DENG", "ano": a, "ufs": ["RR"]} for a in por_ano}), encoding="utf-8")
+
+
+def _faixa(**semanas):
+    canal = servicos.canal_endemico(cq.Filtro("DENG", 2026, 2026, **semanas), ("RR",))[0]
+    return canal, {s["sem_epi"]: (s["q1"], s["mediana"], s["q3"]) for s in canal["semanas"]}
+
+
+def test_faixa_com_semanas_conta_as_fichas_como_a_curva(tmp_path, monkeypatch):
+    # todo ano: 4 fichas da semana 1 e 4 da 52 notificadas no próprio ano; mais 2 da semana 1 do ano seguinte,
+    # notificadas em dezembro, e 2 da semana 52 do anterior, notificadas em janeiro
+    _baixar(tmp_path, monkeypatch, {a: [(a, 1, 4), (a, 52, 4), (a + 1, 1, 2), (a - 1, 52, 2)] for a in range(2018, 2027)})
+    try:
+        com, faixa = _faixa(sem_ini=1, sem_fim=52)
+        curva = cq.por_semana(cq.Filtro("DENG", 2025, 2026, sem_ini=1, sem_fim=52)).set_index(["ano_epi", "sem_epi"])["casos"]
+        assert faixa[1] == faixa[52] == (4, 4, 4) and curva[2026, 1] == curva[2025, 52] == 4  # a mesma regra dos dois lados
+        assert set(faixa) == set(range(1, 53))
+        sem, inteira = _faixa()
+        assert inteira[1] == inteira[52] == (6, 6, 6) and len(inteira) == 53  # sem intervalo, contam todas
+        assert com["anos"] == sem["anos"] == list(range(2019, 2026))
+    finally:
+        cache.limpar()
+
+
+def test_anos_epidemicos_com_semanas_saem_do_total_do_ano_inteiro(tmp_path, monkeypatch):
+    por_ano = {a: [(a, 10, 4), (a, 40, 16)] for a in range(2018, 2027)}
+    por_ano[2021] = [(2021, 10, 4), (2021, 40, 60)]  # muito acima no ano, normal nas semanas 1 a 20: fica fora
+    por_ano[2023] = [(2023, 10, 12), (2023, 40, 8)]  # muito acima só nas semanas 1 a 20: continua dentro
+    # 2022 só passa do limite (30) com as fichas notificadas em janeiro de 2023: o total do ano conta essas também
+    por_ano[2022] = [(2022, 10, 4), (2022, 40, 24)]
+    por_ano[2023].append((2022, 52, 6))
+    _baixar(tmp_path, monkeypatch, por_ano)
+    try:
+        com, sem = _faixa(sem_ini=1, sem_fim=20)[0], _faixa()[0]
+        assert com["excluidos"] == sem["excluidos"] == [2021, 2022]
+        assert com["anos"] == sem["anos"] == [2019, 2020, 2023, 2024, 2025]
+    finally:
+        cache.limpar()
+
+
+def test_faixa_so_da_semana_53_usa_a_52(tmp_path, monkeypatch):
+    _baixar(tmp_path, monkeypatch, {a: [(a, 52, 3)] for a in range(2018, 2027)})
+    try:
+        assert _faixa(sem_ini=53, sem_fim=53)[1] == {53: (3, 3, 3)}
+    finally:
+        cache.limpar()

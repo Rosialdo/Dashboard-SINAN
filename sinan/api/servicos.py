@@ -345,7 +345,9 @@ def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, st
     if faixa.empty:
         return None, "poucos_anos_validos"
     if f.sem_ini is not None:
-        faixa = faixa[faixa["sem_epi"].between(f.sem_ini, f.sem_fim)]
+        # como a curva filtrada, só fichas com a semana no ano da notificação; 1 a 53 porque a 53 usa a faixa da 52
+        sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano, sem_ini=1, sem_fim=53))
+        faixa = faixa_esperada(sem, anos, tuple(range(f.sem_ini, f.sem_fim + 1)))
     return {"ano": ano, "ano_coberto": ano in baixados,
             "anos": [int(a) for a in anos.loc[~anos["excluido"], "ano_epi"]],
             "excluidos": [int(a) for a in anos.loc[anos["excluido"], "ano_epi"]],
