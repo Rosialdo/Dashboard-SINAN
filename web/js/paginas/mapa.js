@@ -19,7 +19,7 @@ const PESO = { acima: 3, dentro: 2, abaixo: 1 }; // sem histórico (null) pesa 0
 // no site publicado o visitante não baixa dados: a parte sobre baixar só aparece no painel instalado
 const seInstalado = (texto) => estado.meta.publico ? "" : texto;
 const MOTIVOS = {
-  sem_cobertura: () => `Sem histórico suficiente (são precisos 5 anos anteriores completos${seInstalado(": baixar mais anos resolve")})`,
+  sem_cobertura: () => `Sem histórico suficiente (são precisos 5 anos anteriores completos${seInstalado(": baixe mais anos para poder comparar")})`,
   poucos_anos_validos: () => `Sem histórico suficiente (sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos${seInstalado(": baixar mais anos pode não resolver")})`,
   semana_nao_baixada: () => "Semana ainda não baixada para esta UF",
 };
@@ -27,9 +27,9 @@ const MOTIVOS_GERAIS = {
   sem_data: "não há data de atualização dos dados deste agravo.",
   fora_do_periodo: (d) => `a última semana considerada é de ${d.alerta_ano_referencia}, fora do período escolhido. Inclua o ano de ${d.alerta_ano_referencia}.`,
   fora_das_semanas: (d) => `a última semana considerada é a semana ${d.alerta_semana_referencia} de ${d.alerta_ano_referencia}, fora das semanas escolhidas. Inclua a semana ${d.alerta_semana_referencia}.`,
-  sem_cobertura: () => `são precisos 5 anos anteriores completos para comparar.${seInstalado(" Baixar mais anos resolve.")}`,
+  sem_cobertura: () => `são precisos pelo menos 5 anos anteriores completos.${seInstalado(" Baixe mais anos para poder comparar.")}`,
   poucos_anos_validos: () => `sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos.${seInstalado(" Baixar mais anos pode não resolver.")}`,
-  motivos_diferentes: () => `em alguns municípios faltam anos anteriores completos${seInstalado(" (baixar mais anos resolve)")}; nos outros, sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos${seInstalado(" (baixar mais anos pode não resolver)")}.`,
+  motivos_diferentes: () => `em alguns municípios faltam anos anteriores completos${seInstalado(" (baixe mais anos para poder comparar)")}; nos outros, sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos${seInstalado(" (baixar mais anos pode não resolver)")}.`,
 };
 
 /** Nível do alerta em texto (nunca só cor); "faixa histórica zero" quando poucos casos. */

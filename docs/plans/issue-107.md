@@ -1,6 +1,6 @@
 # Plano — ISSUE #107: separar os motivos de "Sem histórico suficiente" no alerta por município
 
-**Objetivo:** no mapa e na tabela, dizer por que o município está sem nível: faltam anos baixados (baixar mais resolve)
+**Objetivo:** no mapa e na tabela, dizer por que o município está sem nível: faltam anos baixados (é preciso baixar mais)
 ou sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos (baixar mais pode não resolver). Nenhum
 nível, faixa ou contagem muda.
 
@@ -25,9 +25,9 @@ nível, faixa ou contagem muda.
 
 | Motivo | Município (mapa e tabela) | Aviso geral |
 |---|---|---|
-| `sem_cobertura` | Sem histórico suficiente (são precisos 5 anos anteriores completos: baixar mais anos resolve) | são precisos 5 anos anteriores completos para comparar. Baixar mais anos resolve. |
+| `sem_cobertura` | Sem histórico suficiente (são precisos 5 anos anteriores completos: baixe mais anos para poder comparar) | são precisos pelo menos 5 anos anteriores completos. Baixe mais anos para poder comparar. |
 | `poucos_anos_validos` | Sem histórico suficiente (sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos: baixar mais anos pode não resolver) | sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos. Baixar mais anos pode não resolver. |
-| `motivos_diferentes` | o de cada um | em alguns municípios faltam anos anteriores completos (baixar mais anos resolve); nos outros, sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos (baixar mais anos pode não resolver). |
+| `motivos_diferentes` | o de cada um | em alguns municípios faltam anos anteriores completos (baixe mais anos para poder comparar); nos outros, sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos (baixar mais anos pode não resolver). |
 
 - **Sem falar em "surto":** em município pequeno, um ano com 2 casos já pode sair da conta (mais de 1,5 vez a mediana). O
   texto segue o da Visão geral. "Exige atenção" ainda diz "sem surto"; fica para outra issue.
@@ -56,7 +56,8 @@ nível, faixa ou contagem muda.
 ## Riscos
 
 - O texto fica mais longo na tabela: conferir que ela continua cabendo em 1366 px e no celular (regra da #65).
-- "Baixar mais anos resolve" vale para a falta de anos; depois de baixados, o município ainda pode cair no segundo motivo.
+- Depois de baixar os anos que faltam, o município ainda pode cair no segundo motivo. Por isso o texto pede para baixar
+  mais anos, mas não garante o nível (ajuste da revisão).
 
 ## Fora do escopo
 

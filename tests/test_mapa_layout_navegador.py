@@ -154,7 +154,7 @@ def test_um_texto_para_cada_motivo_sem_nivel(mapa, motivos, tamanho):
     motivos({BONFIM: "sem_cobertura", PACARAIMA: "poucos_anos_validos"})
     pg = mapa(tamanho)
     pg.click('[data-medida="alerta"]')  # no celular, a tabela só mostra a coluna da medida escolhida
-    _conferir_motivos(pg, ": baixar mais anos resolve)", ": baixar mais anos pode não resolver)")
+    _conferir_motivos(pg, ": baixe mais anos para poder comparar)", ": baixar mais anos pode não resolver)")
 
 
 def test_publicado_nao_manda_baixar_dados(publicado, mapa, motivos):  # noqa: F811
@@ -162,15 +162,17 @@ def test_publicado_nao_manda_baixar_dados(publicado, mapa, motivos):  # noqa: F8
     _conferir_motivos(mapa(), ")", ")")
 
 
-@pytest.mark.parametrize(("bonfim", "trechos"), [
-    ("sem_cobertura", ("em alguns municípios", "nos outros")),
-    ("poucos_anos_validos", ("sobraram menos de 5 anos", "pode não resolver")),
+@pytest.mark.parametrize(("bonfim", "outros", "trechos"), [
+    ("sem_cobertura", "poucos_anos_validos", ("em alguns municípios", "baixe mais anos para poder comparar", "nos outros")),
+    ("sem_cobertura", "sem_cobertura", ("pelo menos 5 anos anteriores", "Baixe mais anos para poder comparar")),
+    ("poucos_anos_validos", "poucos_anos_validos", ("sobraram menos de 5 anos", "pode não resolver")),
 ])
-def test_aviso_quando_nenhum_municipio_tem_nivel(mapa, motivos, bonfim, trechos):
+def test_aviso_quando_nenhum_municipio_tem_nivel(mapa, motivos, bonfim, outros, trechos):
     cods = servicos.cq.municipios_da_uf(["RR"])["cod6"]
-    motivos(dict.fromkeys(cods, "poucos_anos_validos") | {BONFIM: bonfim}, geral=True)
+    motivos(dict.fromkeys(cods, outros) | {BONFIM: bonfim}, geral=True)
     aviso = mapa().inner_text("#alerta-indisponivel")
     assert aviso.startswith("Alerta da semana indisponível: ") and all(t in aviso for t in trechos)
+    assert "mais anos resolve" not in aviso  # com mais anos, o município pode cair no outro motivo
 
 
 @pytest.mark.parametrize("bonfim", ["sem_cobertura", "poucos_anos_validos"])
