@@ -24,7 +24,8 @@ Sem intervalo de semanas, nenhum número muda.
 - **Tabela (item 3):** com intervalo, ano coberto é o ano de notificação baixado. No ano da semana de referência, basta
   o arquivo desse ano, em vez de `semana_coberta`: na virada (semana 53 com dias em janeiro, ou semana 1 com dias em
   dezembro), as fichas do outro arquivo não entram na conta. O limite continua sendo a semana de referência.
-  Arquivo gerado antes de o próprio ano acabar não vale sozinho: as semanas finais virariam um zero falso.
+  Arquivo gerado antes de o próprio ano acabar vale só até a última semana encerrada nele (a mais antiga entre a data
+  do arquivo e a última notificação desse ano, como em `data_referencia`); depois dela, "–", para não dar zero falso.
   Continua "–" a semana 53 quando a última notificação é do fim de dezembro, porque a referência ainda é a 52.
 - **Excel (item 4):** só as duas colunas de incidência mudam de nome, com o mesmo texto do CSV. As outras ficam, para não
   quebrar planilhas que já as usam. Nada no projeto lê essas colunas do Excel.
@@ -34,6 +35,7 @@ Sem intervalo de semanas, nenhum número muda.
 | Arquivo | Mudança |
 |---|---|
 | `sinan/api/servicos.py` | `canal_endemico` e `semanas_encerradas`, só com intervalo |
+| `sinan/consultas.py` | `ultima_notificacao` aceita um ano |
 | `sinan/api/rotas/registros.py` | nomes das colunas na aba `por_municipio` |
 | `web/js/componentes/alertas.js`, `web/js/roteador.js` | aviso; `htmlAlertas` recebe a tela |
 | `web/js/paginas/sobre.js` | parágrafo do filtro de semanas |

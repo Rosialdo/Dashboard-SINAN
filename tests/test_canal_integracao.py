@@ -146,6 +146,24 @@ def test_anos_epidemicos_com_semanas_saem_do_total_do_ano_inteiro(tmp_path, monk
         cache.limpar()
 
 
+def test_semanas_encerradas_param_na_ultima_notificacao_do_arquivo_antigo(tmp_path, monkeypatch):
+    # arquivo de 2024 gerado em 15/11/2024, mas com fichas só até 20/10/2024: a última encerrada é a 42 (13 a 19/10), não a 45
+    _redirecionar(monkeypatch, tmp_path)
+    cache.limpar()
+    (tmp_path / "parquet" / "DENG").mkdir(parents=True)
+    for ano, dia in ((2024, "2024-10-20"), (2025, "2025-12-30"), (2026, "2026-11-20")):
+        pd.DataFrame({"ano": [ano], "data_notificacao": [date.fromisoformat(dia)]}).to_parquet(
+            tmp_path / "parquet" / "DENG" / f"DENG_{ano}.parquet")
+    (tmp_path / "inventario.json").write_text(json.dumps(
+        {f"DENG_{a}": {"agravo": "DENG", "ano": a, "ufs": ["RR"], "data_ftp": g}
+         for a, g in ((2024, "11-15-24"), (2025, "02-10-26"), (2026, "11-23-26"))}), encoding="utf-8")
+    try:
+        f = cq.Filtro("DENG", 2024, 2025, sem_ini=1, sem_fim=52)
+        assert servicos.semanas_encerradas(f, ("RR",)) == {"2024": 42, "2025": 52}
+    finally:
+        cache.limpar()
+
+
 def test_faixa_so_da_semana_53_usa_a_52(tmp_path, monkeypatch):
     _baixar(tmp_path, monkeypatch, {a: [(a, 52, 3)] for a in range(2018, 2027)})
     try:
