@@ -71,7 +71,8 @@ def api_mapa(ctx: Filtros):
             elif not servicos.semana_no_intervalo(ctx.filtro, sem := servicos.semana_referencia(data)["semana"]):
                 motivo_geral, ano_ref, sem_ref = "fora_das_semanas", ano, sem
             else:
-                motivo_geral = "sem_historico"
+                motivos = alerta["alerta_motivo"].unique()
+                motivo_geral = motivos[0] if len(motivos) == 1 else "motivos_diferentes" if len(motivos) else "sem_cobertura"
         if ctx.publico:  # D7: o nível e a faixa zero continuam; o número por município não
             alerta[["casos_semana", "esperado_ate"]] = None
         tabela = tabela.merge(alerta, on="cod6", how="left")

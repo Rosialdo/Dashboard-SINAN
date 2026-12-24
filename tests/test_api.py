@@ -456,7 +456,7 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
     from sinan.api import cache, servicos
     monkeypatch.setattr(servicos, "alerta_municipios", lambda f, area: (None, servicos.pd.DataFrame(
         columns=["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"])))
-    for data, motivo, ano in [(None, "sem_data", None), (datetime.date(2006, 11, 12), "sem_historico", None),
+    for data, motivo, ano in [(None, "sem_data", None), (datetime.date(2006, 11, 12), "sem_cobertura", None),
                               (datetime.date(2010, 11, 12), "fora_do_periodo", 2010),
                               (datetime.date(2006, 1, 7), "fora_do_periodo", 2005)]:  # virada: semana 52 de 2005
         cache.limpar()
@@ -464,6 +464,26 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
         d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
         assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == motivo
         assert d["alerta_ano_referencia"] == ano
+
+
+@pytest.mark.parametrize(("motivos", "geral"), [
+    (["sem_cobertura"] * 2, "sem_cobertura"),
+    (["poucos_anos_validos"] * 2, "poucos_anos_validos"),
+    (["poucos_anos_validos", "sem_cobertura"], "motivos_diferentes"),
+])
+def test_mapa_diz_o_motivo_quando_nenhum_municipio_tem_nivel(cliente, dados_teste, cache_limpo, monkeypatch, motivos,
+                                                             geral):
+    import datetime
+
+    from sinan.api import servicos
+    cods = cq.municipios_da_uf(["RR"])["cod6"].iloc[:2].tolist()
+    monkeypatch.setattr(servicos, "data_referencia", lambda ag: datetime.date(2006, 11, 12))
+    monkeypatch.setattr(servicos, "alerta_municipios", lambda f, area: (None, pd.DataFrame(
+        {"cod6": cods, "alerta_motivo": motivos}).reindex(
+        columns=["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"])))
+    d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
+    assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == geral
+    assert all(m["alerta"] is None for m in d["municipios"])
 
 
 def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):

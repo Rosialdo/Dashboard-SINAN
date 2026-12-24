@@ -322,7 +322,7 @@ def test_municipio_sem_casos_na_semana_com_historico(monkeypatch):
 def test_municipio_sem_historico_suficiente(monkeypatch):
     _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, {("A", 2026, 44): 1}, {"RR": [2022, 2023, 2024, 2025, 2026]})
     s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
-    assert s is None and r.empty
+    assert s is None and _motivos(r) == {"A": "sem_cobertura"} and r["alerta"].isna().all()
     # um município com histórico e outro sem: o sem histórico sai com alerta None
     _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM"}, {},
            {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]})
@@ -360,12 +360,52 @@ def test_semana_nao_baixada_na_uf_nao_vira_sem_alerta(monkeypatch):
     assert x["alerta"] is None and x["casos_semana"] is None and x["alerta_motivo"] == "semana_nao_baixada"
 
 
-def test_motivos_de_municipio_sem_nivel(monkeypatch):
-    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM"}, {},
-           {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]})
+def _motivos(r):
+    return r.set_index("cod6")["alerta_motivo"].to_dict()
+
+
+# 7 anos baixados, 3 com muito mais casos (mediana 2, limite 3): sobram 4
+SURTOS = [2, 2, 2, 2, 20, 20, 20]
+
+
+def test_motivo_faltam_anos_baixados(monkeypatch):
+    # 4 anos anteriores em AM (2022 a 2025), um a menos que o mínimo; nada baixado em AC; RR tem histórico
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM", "C": "AC"}, {},
+           {"RR": list(range(2018, 2028)), "AM": list(range(2022, 2027)), "AC": []})
+    _, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR", "AM", "AC"))
+    assert _motivos(r) == {"A": None, "B": "sem_cobertura", "C": "sem_cobertura"}
+
+
+def test_motivo_poucos_anos_depois_de_tirar_os_com_muito_mais_casos(monkeypatch):
+    casos = _hist("A", range(2019, 2026), 44, [2] * 7) | _hist("B", range(2019, 2026), 44, SURTOS)
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "RR"}, casos, {"RR": list(range(2018, 2028))})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s["semana"] == 44 and _motivos(r) == {"A": None, "B": "poucos_anos_validos"}
+
+
+def test_motivo_com_5_anos_baixados_e_um_com_muito_mais_casos(monkeypatch):
+    # 5 anos anteriores (2021 a 2025) bastam na cobertura; o que falta é ano sem surto
+    casos = _hist("A", range(2021, 2026), 44, [2, 2, 2, 2, 20])
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, casos, {"RR": list(range(2021, 2027))})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s is None and _motivos(r) == {"A": "poucos_anos_validos"}
+
+
+def test_motivos_diferentes_por_uf_no_mesmo_mapa(monkeypatch):
+    casos = _hist("B", range(2019, 2026), 44, SURTOS)
+    muns, anos = {"A": "RR", "B": "RR", "C": "AM"}, {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]}
+    _Mundo(monkeypatch, date(2026, 11, 12), muns, casos, anos)
     _, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR", "AM"))
-    x = r.set_index("cod6")
-    assert x["alerta_motivo"]["B"] == "sem_historico" and x["alerta_motivo"]["A"] is None
+    assert _motivos(r) == {"A": None, "B": "poucos_anos_validos", "C": "sem_cobertura"}
+    # sem o município com histórico, nenhum tem nível: os motivos continuam separados
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026, municipios=("B", "C")), ("RR", "AM"))
+    assert s is None and _motivos(r) == {"B": "poucos_anos_validos", "C": "sem_cobertura"}
+
+
+def test_motivo_sem_nenhum_ano_anterior_baixado(monkeypatch):
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, {}, {"RR": [2026]})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s is None and _motivos(r) == {"A": "sem_cobertura"}
 
 
 def test_cada_uf_usa_os_seus_anos_candidatos(monkeypatch):
