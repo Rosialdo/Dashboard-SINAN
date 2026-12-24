@@ -1,4 +1,4 @@
-# Agravos e UFs do site publicado: material para a vigilância (#31)
+# Agravos e estados do site publicado: material para a vigilância (#31)
 
 **Situação:** escolha provisória, em uso no site publicado e **pendente da Vigilância Epidemiológica local**
 ([#31](https://github.com/Rosialdo/Dashboard-SINAN/issues/31)). Este documento mostra o que o site tem hoje, o
@@ -16,13 +16,14 @@ que cada escolha muda e as perguntas que a vigilância precisa responder.
 ## 2. O que cada escolha muda
 
 **Doenças e anos mudam o tamanho do download.** O DATASUS publica um arquivo por doença e ano, sempre com o
-Brasil inteiro. Tamanho de cada arquivo, em MB (listagem do DATASUS de 23/11/2026):
+Brasil inteiro. Tamanho de cada arquivo em megabytes (MB), a medida do espaço que ele ocupa: quanto maior o número,
+mais demorado é o download (lista de arquivos do DATASUS de 23/11/2026):
 
 | Ano | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
 |---|---|---|---|---|---|---|---|---|---|
 | Dengue | 11 | 73 | 48 | 23 | 65 | 62 | 288 | 66 | 25 |
 | Chikungunya | 5 | 8 | 5 | 6 | 13 | 10 | 16 | 9 | 7 |
-| Zika | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| Zika | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | menos de 1 |
 
 Toda semana o servidor baixa só os arquivos que o DATASUS mudou.
 
@@ -32,8 +33,8 @@ arquivos baixados são apagados depois do processamento, então trocar ou acresc
 passar de Roraima para Roraima e Amazonas) faz a atualização seguinte baixar os 9 anos das três doenças de novo:
 **uns 750 MB**, uma vez só.
 
-**Doenças novas precisam estar no DATASUS e no painel.** O painel só baixa doenças que estão no FTP do SINAN e
-na lista do painel. A febre do Oropouche, por exemplo, não aparece na listagem do DATASUS
+**Doenças novas precisam estar no DATASUS e no painel.** O painel só baixa doenças que estão na lista de
+arquivos do DATASUS e na lista do painel. A febre do Oropouche, por exemplo, não aparece na lista do DATASUS
 ([#55](https://github.com/Rosialdo/Dashboard-SINAN/issues/55)); incluir uma doença assim exige trabalho a mais.
 
 ## 3. O que a faixa esperada mostra hoje
@@ -61,14 +62,14 @@ Entre parênteses, a resposta provisória, em uso hoje.
 Para publicar na issue, se o grupo quiser:
 
 ```markdown
-## Escolha provisória dos agravos e UFs do site publicado
+## Escolha provisória dos agravos e estados do site publicado
 
 **Responsável pelo registro:** <nome>\
 **Data:** <data>\
 **Status:** provisório, **pendente da Vigilância Epidemiológica local**.
 
 - **Agravos:** dengue, chikungunya e zika.
-- **UF:** Roraima.
+- **Estado:** Roraima.
 - **Anos:** o servidor guarda 9 anos, para a faixa do canal endêmico ter os 7 anos de histórico; a tela abre
   nos últimos 6.
 - **Atualização:** semanal, segunda às 3h no relógio do servidor.
