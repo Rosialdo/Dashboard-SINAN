@@ -245,3 +245,20 @@ def test_publicado_com_municipio_nao_mostra_faixa(referencia, abrir):  # noqa: F
 def test_sobre_explica_as_semanas_incompletas():
     t = (Path(__file__).parents[1] / "web/js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "<dt>Semanas incompletas</dt>" in t and f"últimas {servicos.SEMANAS_INCOMPLETAS} semanas" in t
+
+
+# ------------------------------------------------------------- aviso do filtro de semanas (ISSUE #103)
+AVISO = '.alerta:has([data-dispensar="semanas"])'
+
+
+@pytest.mark.parametrize("tema", ["claro", "escuro"])
+def test_aviso_so_com_intervalo_de_semanas(referencia, abrir, tema):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK, tema)
+    assert pg.locator(AVISO).count() == 0
+    _abrir_visao(pg, extra="&semini=1&semfim=52")
+    texto = pg.inner_text(AVISO)
+    assert "pode ser menor que o do ano inteiro" in texto and "Sobre os dados" in texto
+    # "Exige atenção" não usa o intervalo: o aviso ali estaria errado
+    pg.evaluate("location.hash = location.hash.replace('visao-geral', 'atencao')")
+    pg.wait_for_function("document.title.startsWith('Exige atenção')")
+    assert pg.locator(AVISO).count() == 0
