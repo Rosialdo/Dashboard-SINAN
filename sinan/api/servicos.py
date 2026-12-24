@@ -345,7 +345,9 @@ def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, st
     if faixa.empty:
         return None, "poucos_anos_validos"
     if f.sem_ini is not None:
-        faixa = faixa[faixa["sem_epi"].between(f.sem_ini, f.sem_fim)]
+        # como a curva filtrada, só fichas com a semana no ano da notificação; 1 a 53 porque a 53 usa a faixa da 52
+        sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano, sem_ini=1, sem_fim=53))
+        faixa = faixa_esperada(sem, anos, tuple(range(f.sem_ini, f.sem_fim + 1)))
     return {"ano": ano, "ano_coberto": ano in baixados,
             "anos": [int(a) for a in anos.loc[~anos["excluido"], "ano_epi"]],
             "excluidos": [int(a) for a in anos.loc[anos["excluido"], "ano_epi"]],
@@ -380,17 +382,28 @@ def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
     """{ano epidemiológico: última semana com contagem completa} na série semanal do recorte.
 
     Até essa semana, semana sem linha teve zero casos (a consulta só devolve semanas com casos); depois dela, ainda
-    não chegou. Fica de fora o ano sem os arquivos de notificação necessários: ali a falta de linha não é zero."""
+    não chegou. Fica de fora o ano sem os arquivos de notificação necessários: ali a falta de linha não é zero.
+    Com intervalo de semanas só contam fichas com a semana no ano da notificação: basta o arquivo do próprio ano;
+    se ele foi gerado antes de o ano acabar, vale até a última semana encerrada nele."""
     d = data_referencia(f.agravo)
     if d is None:
         return {}
     ref = semana_referencia(d)
     baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
-    cobertos = set(anos_epi_cobertos(baixados))
-    r = {str(a): semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
-    if f.ano_ini <= ref["ano"] <= f.ano_fim and semana_coberta(ref, d, baixados):
-        r[str(ref["ano"])] = ref["semana"]
-    return {a: min(s, f.sem_fim or 53) for a, s in r.items()}
+    cobertos, limite = set(anos_epi_cobertos(baixados)), {}
+    if f.sem_ini is not None:
+        cobertos, inv = set(baixados), processar.ler_inventario()
+        for a in baixados:
+            gerado = processar.data_do_arquivo(inv.get(f"{f.agravo}_{a}", {}))  # sem data, não há como saber
+            if gerado and gerado.year <= a:  # as últimas semanas não chegaram: mesma regra de ``data_referencia``
+                fim = semana_referencia(min(gerado, cq.ultima_notificacao(f.agravo, a) or gerado))
+                limite[a] = fim["semana"] if fim["ano"] == a else 0
+    r = {a: semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
+    ref_coberta = semana_coberta(ref, d, baixados) if f.sem_ini is None else ref["ano"] in cobertos
+    if f.ano_ini <= ref["ano"] <= f.ano_fim and ref_coberta:
+        r[ref["ano"]] = ref["semana"]
+    r = {a: min(s, limite.get(a, 53), f.sem_fim or 53) for a, s in r.items()}
+    return {str(a): s for a, s in r.items() if s}
 
 
 SEMANAS_INCOMPLETAS = 4  # regra fixa: a maior parte das fichas é digitada até 4 semanas depois dos sintomas

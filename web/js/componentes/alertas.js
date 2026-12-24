@@ -1,17 +1,22 @@
-/* Avisos amarelos/azuis abaixo dos filtros (filtro aplicado por clique, dados preliminares, avisos do agravo). */
+/* Avisos amarelos/azuis abaixo dos filtros (filtro aplicado por clique, dados preliminares, semanas escolhidas, avisos do agravo). */
 
 import { estado } from "../nucleo/estado.js";
 import { agravoAtual, cliqueAtivo, desfazerClique } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { $, $$, esc } from "../nucleo/util.js";
 
-export function htmlAlertas() {
+export function htmlAlertas(tela) {
   const ag = agravoAtual(), f = estado.f, m = estado.meta;
   const avisos = [];
   const prelim = ag.preliminares.filter((a) => a >= f.ini && a <= f.fim);
   if (prelim.length) {
     const anos = prelim.length === 1 ? `de ${prelim[0]}` : `de ${prelim.slice(0, -1).join(", ")} e ${prelim.at(-1)}`;
     avisos.push(["prelim-" + prelim.join(), "", `Dados ${anos} são preliminares e podem mudar conforme os casos são investigados e encerrados.`]);
+  }
+  if (f.semini && tela !== "atencao") { // "Exige atenção" não usa o intervalo de semanas
+    avisos.push(["semanas", "info", "Com semanas escolhidas, o total pode ser menor que o do ano inteiro, mesmo de 1 a 52: "
+      + "ficam de fora a semana 53, quando existe, e, em várias doenças, casos da virada do ano. "
+      + "Entenda em “Sobre os dados”."]);
   }
   const ufsArea = f.ufs.length ? f.ufs : m.ufs;
   if (ag.aviso && (!ag.aviso_so_amazonia || ufsArea.some((u) => m.amazonia_legal.includes(u)))) {
