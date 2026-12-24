@@ -146,7 +146,7 @@ def test_curva_do_ano_e_a_mesma_sozinho_ou_num_periodo(visao):
     assert sozinho == {k: n for k, n in visao(IGUAIS, 2024, 2026)[1].items() if k[0] == 2024}
 
 
-def _faixa(d, semana):
+def _quartis_da_semana(d, semana):
     s = next(s for s in d["canal"]["semanas"] if s["sem_epi"] == semana)
     return s["q1"], s["mediana"], s["q3"]
 
@@ -159,7 +159,7 @@ TARDIAS = {a: [(a, 10, 10), (a - 1, 10, 5), (a - 2, 10, 4)] for a in range(2012,
 
 def test_curva_e_faixa_contam_igual_a_semana_1_notificada_em_dezembro(visao):
     d, curva = visao(SEMANA_1, 2025, 2025)
-    assert curva == {(2025, 1): 8} and _faixa(d, 1) == (8, 8, 8)
+    assert curva == {(2025, 1): 8} and _quartis_da_semana(d, 1) == (8, 8, 8)
     assert visao(SEMANA_1, 2024, 2025)[1] == {(2024, 1): 8, (2025, 1): 8}
 
 
@@ -167,7 +167,7 @@ def test_faixa_conta_dezembro_antes_do_ano_mais_antigo(visao):
     # 2018 é o ano mais antigo dos 7: 1 ficha no próprio ano e 5 em dezembro de 2017
     n = {2018: 1, 2019: 1, 2020: 2, 2021: 3, 2022: 7, 2023: 8, 2024: 9, 2025: 5, 2026: 5}
     d, _ = visao({2017: [(2018, 1, 5)], **{a: [(a, 1, k), (a, 10, 50)] for a, k in n.items()}}, 2025, 2025)
-    assert d["canal"]["anos"] == list(range(2018, 2025)) and _faixa(d, 1)[1] == 6
+    assert d["canal"]["anos"] == list(range(2018, 2025)) and _quartis_da_semana(d, 1)[1] == 6
 
 
 def test_curva_nao_ganha_o_primeiro_ano_sem_arquivo(visao):
@@ -178,7 +178,7 @@ def test_curva_nao_ganha_o_primeiro_ano_sem_arquivo(visao):
 
 def test_curva_e_faixa_contam_ate_o_ano_seguinte(visao):
     d, curva = visao(TARDIAS, 2022, 2022)
-    assert curva == {(2022, 10): 15} and _faixa(d, 10) == (15, 15, 15)
+    assert curva == {(2022, 10): 15} and _quartis_da_semana(d, 10) == (15, 15, 15)
     assert visao(TARDIAS, 2022, 2025)[1][(2022, 10)] == 15  # a linha do ano não muda com o período
 
 
