@@ -14,10 +14,11 @@ Sem intervalo de semanas, nenhum número muda.
 
 ## Decisões
 
-- **Aviso (item 1): sim.** Um aviso azul, no mesmo lugar e com o mesmo "fechar" dos outros
+- **Aviso (item 1): sim, confirmado pelo grupo.** Um aviso azul, no mesmo lugar e com o mesmo "fechar" dos outros
   (`componentes/alertas.js`), só com intervalo ativo. Não aparece em "Exige atenção esta semana", que não usa o
-  intervalo. Texto: "Com semanas escolhidas, o total pode ser menor que o do ano inteiro, mesmo de 1 a 52: só entram
-  fichas com a semana no mesmo ano da notificação. Entenda em “Sobre os dados”."
+  intervalo, nem no site publicado, que não tem o filtro de semanas. Texto: "Com semanas escolhidas, o total pode ser
+  menor que o do ano inteiro, mesmo de 1 a 52: ficam de fora os casos do fim de um ano notificados no ano seguinte e os
+  da semana 1 notificados em dezembro. Entenda em “Sobre os dados”."
 - **Faixa (item 2):** segunda consulta, só com intervalo, com `sem_ini=1, sem_fim=53` (é o que liga `ano_epi = ano`).
   Não usa o próprio intervalo porque a semana 53 copia a faixa da 52: com "53 a 53" faltaria a 52. O total que escolhe
   os anos epidêmicos e a exigência do arquivo do ano seguinte ficam como estão.
@@ -27,7 +28,7 @@ Sem intervalo de semanas, nenhum número muda.
   Arquivo gerado antes de o próprio ano acabar vale só até a última semana encerrada nele (a mais antiga entre a data
   do arquivo e a última notificação desse ano, como em `data_referencia`); depois dela, "–", para não dar zero falso.
   Continua "–" a semana 53 quando a última notificação é do fim de dezembro, porque a referência ainda é a 52.
-- **Excel (item 4):** só as duas colunas de incidência mudam de nome, com o mesmo texto do CSV. As outras ficam, para não
+- **Excel (item 4), confirmado pelo grupo:** só as duas colunas de incidência mudam de nome, com o mesmo texto do CSV. As outras ficam, para não
   quebrar planilhas que já as usam. Nada no projeto lê essas colunas do Excel.
 
 ## Arquivos

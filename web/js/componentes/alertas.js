@@ -15,7 +15,8 @@ export function htmlAlertas(tela) {
   }
   if (f.semini && tela !== "atencao") { // "Exige atenção" não usa o intervalo de semanas
     avisos.push(["semanas", "info", "Com semanas escolhidas, o total pode ser menor que o do ano inteiro, mesmo de 1 a 52: "
-      + "só entram fichas com a semana no mesmo ano da notificação. Entenda em “Sobre os dados”."]);
+      + "ficam de fora os casos do fim de um ano notificados no ano seguinte e os da semana 1 notificados em dezembro. "
+      + "Entenda em “Sobre os dados”."]);
   }
   const ufsArea = f.ufs.length ? f.ufs : m.ufs;
   if (ag.aviso && (!ag.aviso_so_amazonia || ufsArea.some((u) => m.amazonia_legal.includes(u)))) {
