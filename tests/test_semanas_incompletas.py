@@ -258,8 +258,15 @@ def test_aviso_so_com_intervalo_de_semanas(referencia, abrir, tema):  # noqa: F8
     _abrir_visao(pg, extra="&semini=1&semfim=52")
     texto = pg.inner_text(AVISO)
     assert "pode ser menor que o do ano inteiro" in texto and "Sobre os dados" in texto
-    assert "notificados no ano seguinte" in texto and "notificados em dezembro" in texto
+    assert "a semana 53, quando existe, e, em várias doenças, casos da virada do ano" in texto
     # "Exige atenção" não usa o intervalo: o aviso ali estaria errado
     pg.evaluate("location.hash = location.hash.replace('visao-geral', 'atencao')")
     pg.wait_for_function("document.title.startsWith('Exige atenção')")
     assert pg.locator(AVISO).count() == 0
+
+
+def test_sobre_nao_diz_que_a_virada_do_ano_sai_em_todas_as_doencas():
+    t = (Path(__file__).parents[1] / "web/js/paginas/sobre.js").read_text(encoding="utf-8")
+    item = t.split("<dt>Filtro de semanas epidemiológicas</dt>")[1].split("</dd>")[0]
+    assert "a semana 53, quando existe, e, em várias doenças, casos da virada do ano" in item
+    assert "mesmo ano da notificação" not in item  # na dengue, o ano do arquivo é o da semana epidemiológica

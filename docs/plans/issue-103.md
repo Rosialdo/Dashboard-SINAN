@@ -17,8 +17,9 @@ Sem intervalo de semanas, nenhum número muda.
 - **Aviso (item 1): sim, confirmado pelo grupo.** Um aviso azul, no mesmo lugar e com o mesmo "fechar" dos outros
   (`componentes/alertas.js`), só com intervalo ativo. Não aparece em "Exige atenção esta semana", que não usa o
   intervalo, nem no site publicado, que não tem o filtro de semanas. Texto: "Com semanas escolhidas, o total pode ser
-  menor que o do ano inteiro, mesmo de 1 a 52: ficam de fora os casos do fim de um ano notificados no ano seguinte e os
-  da semana 1 notificados em dezembro. Entenda em “Sobre os dados”."
+  menor que o do ano inteiro, mesmo de 1 a 52: ficam de fora a semana 53, quando existe, e, em várias doenças,
+  casos da virada do ano. Entenda em “Sobre os dados”." O filtro compara a semana com o ano do arquivo do DATASUS: na
+  dengue, ele já é o da semana epidemiológica, e de 1 a 52 só sai a semana 53.
 - **Faixa (item 2):** segunda consulta, só com intervalo, com `sem_ini=1, sem_fim=53` (é o que liga `ano_epi = ano`).
   Não usa o próprio intervalo porque a semana 53 copia a faixa da 52: com "53 a 53" faltaria a 52. O total que escolhe
   os anos epidêmicos e a exigência do arquivo do ano seguinte ficam como estão.
