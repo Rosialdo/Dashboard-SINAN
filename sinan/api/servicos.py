@@ -328,6 +328,19 @@ def filtro_da_serie(f: cq.Filtro, area: tuple[str, ...]) -> cq.Filtro:
     return f if f.ufs or f.municipios else replace(f, ufs=area)
 
 
+def curva_semanal(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
+    """Casos por semana dos anos do período. Sem intervalo de semanas, conta como a faixa histórica: as fichas de cada
+    ano notificadas do ano anterior (semana 1, em dezembro) ao seguinte, nos arquivos baixados."""
+    fs = filtro_da_serie(f, area)
+    if f.sem_ini is not None:  # com intervalo só vale a ficha notificada no ano da semana
+        return cq.por_semana(fs)
+    # sem o arquivo do próprio ano, as poucas fichas dele que estão no arquivo vizinho pareceriam o ano inteiro
+    baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
+    sem = cq.por_semana(replace(fs, ano_ini=f.ano_ini - (f.ano_ini in baixados),
+                                ano_fim=f.ano_fim + (f.ano_fim in baixados), ate_ano_seguinte=True))
+    return sem[sem["ano_epi"].between(f.ano_ini, f.ano_fim)]
+
+
 def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, str | None]:
     """(canal, motivo): faixa esperada por semana; sem ela, "sem_cobertura" (menos de 5 anos
     anteriores baixados) ou "poucos_anos_validos" (menos de 5 depois de tirar os epidêmicos)."""
@@ -337,8 +350,9 @@ def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, st
     if len(candidatos) < CANAL_MINIMO:
         return None, "sem_cobertura"
     # sem o intervalo de semanas: os anos epidêmicos são escolhidos pelo total do ano (regra do canal)
-    sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano,
-                                sem_ini=None, sem_fim=None))
+    vizinhos = f.sem_ini is None  # mesma regra de curva_semanal
+    sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos) - vizinhos, ano_fim=ano,
+                                sem_ini=None, sem_fim=None, ate_ano_seguinte=vizinhos))
     tot = sem.groupby("ano_epi", as_index=False)["casos"].sum()
     anos = anos_do_canal(tot, ano, candidatos)
     faixa = faixa_esperada(sem, anos)
@@ -530,8 +544,8 @@ def atencao_item(a: str, ctx) -> dict:
     canal, motivo = canal_endemico(f, ctx.area)
     if canal is None:
         return {**_item_sem_nivel(a, "sem_historico", s, motivo), "em_aberto_60": pend}
-    sem = cq.por_semana(replace(filtro_da_serie(f, ctx.area), ano_ini=s["inicio"].year, ano_fim=s["ano"] + 1))
-    casos = int(sem.loc[(sem["ano_epi"] == s["ano"]) & (sem["sem_epi"] == s["semana"]), "casos"].sum())
+    sem = curva_semanal(f, ctx.area)  # a mesma contagem da faixa
+    casos = int(sem.loc[sem["sem_epi"] == s["semana"], "casos"].sum())
     faixa = next(x for x in canal["semanas"] if x["sem_epi"] == s["semana"])
     q1, q3 = faixa["q1"], faixa["q3"]
     nomes = nomes_municipios()

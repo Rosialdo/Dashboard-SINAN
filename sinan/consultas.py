@@ -121,6 +121,7 @@ class Filtro:
     faixas: tuple[str, ...] = ()
     sem_ini: int | None = None  # semanas epidemiológicas (os dois juntos ou nenhum)
     sem_fim: int | None = None
+    ate_ano_seguinte: bool = False  # só fichas notificadas até o ano seguinte ao da semana (curva e faixa histórica)
 
     @property
     def col_uf(self) -> str:
@@ -137,6 +138,8 @@ class Filtro:
             # semana 52 do anterior (notificada em janeiro) ficam fora, e cada ano conta igual sozinho ou num período
             cond.append("sem_epi BETWEEN ? AND ? AND ano_epi = ano")
             params += [self.sem_ini, self.sem_fim]
+        if self.ate_ano_seguinte:
+            cond.append("ano <= ano_epi + 1")
         if self.ufs:
             cond.append(f"{self.col_uf} IN ({','.join('?' * len(self.ufs))})")
             params += list(self.ufs)

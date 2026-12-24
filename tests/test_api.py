@@ -392,7 +392,7 @@ def test_canal_usa_os_7_anos_cobertos_mais_recentes(cliente, dados_teste, cache_
     assert d["canal"]["anos"] == [1995, 1996, 2001, 2002, 2003, 2004, 2005]
     s10 = next(s for s in d["canal"]["semanas"] if s["sem_epi"] == 10)
     assert s10["q1"] == s10["mediana"] == s10["q3"] == 10
-    assert any(f.ano_ini == 1995 for f in pedidos)
+    assert any(f.ano_ini == 1994 for f in pedidos)  # um ano antes: fichas da semana 1 notificadas em dezembro
 
 
 def _visao_canal(cliente, monkeypatch, cobertos, casos):
