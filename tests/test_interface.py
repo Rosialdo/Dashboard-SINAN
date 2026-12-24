@@ -637,3 +637,9 @@ def test_sobre_avisa_que_a_populacao_por_sexo_difere_bastante_ate_2021():
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "difere um pouco" not in sobre
     assert "Até 2021" in sobre and "mais de 20%" in sobre
+
+
+def test_sobre_explica_a_curva_no_fim_do_ano():
+    t = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    item = t.split("<dt>Curva por semana no fim do ano</dt>")[1].split("</dd>")[0]
+    assert "arquivo do ano seguinte" in item and "a soma da curva pode ser diferente do total de casos" in item
