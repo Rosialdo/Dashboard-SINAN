@@ -387,14 +387,14 @@ def test_mapa_e_tabela_por_regional(abrir):
 
 # ------------------------------------------------------------ data de cada ano e limpar filtros (N30)
 
-def com_varios_anos(pg):
-    """Acrescenta à amostra (2006) os anos de 2001 a 2008, com as datas dos arquivos e um ano sem data."""
+def com_varios_anos(pg, falta=None):
+    """Acrescenta à amostra (2006) os anos de 2001 a 2008 (menos ``falta``), com as datas dos arquivos e um ano sem data."""
     def meta(rota):
         r = rota.fetch()
         d = r.json()
         d["publico"] = False
         for a in d["agravos"]:
-            a.update(todos_casos=False, provaveis=True, anos=list(range(2001, 2009)),
+            a.update(todos_casos=False, provaveis=True, anos=[a for a in range(2001, 2009) if a != falta],
                      datas={str(ano): f"2026-05-{ano - 2000:02d}" for ano in range(2001, 2008)})
         outro = {**d["agravos"][0], "codigo": "DENG", "nome": "Dengue"}
         d["agravos"].append(outro)  # o padrão é a dengue, quando existe
@@ -402,10 +402,10 @@ def com_varios_anos(pg):
     pg.route("**/api/meta*", meta)
 
 
-def abrir_varios_anos(navegador, endereco, tamanho, tela="perfil"):
+def abrir_varios_anos(navegador, endereco, tamanho, tela="perfil", falta=None):
     ctx = navegador.new_context(viewport=tamanho)
     pg = ctx.new_page()
-    com_varios_anos(pg)
+    com_varios_anos(pg, falta)
     pg.goto(f"{endereco}/#/{tela}")
     pg.wait_for_selector("#pagina .rodape", timeout=20000)
     return pg
@@ -463,4 +463,15 @@ def test_limpar_todos_volta_ao_que_se_ve_na_primeira_abertura(navegador, enderec
     assert pg.evaluate("document.activeElement.id") == "limpar-filtros"  # o foco não se perde no redesenho
     pg.select_option("#f-local", "not")  # os controles novos seguem ligados ao mesmo estado
     pg.wait_for_function("location.hash.includes('local=not')")
+    pg.context.close()
+
+
+@pytest.mark.parametrize(("falta", "ini"), [(None, 2003), (2003, 2004)], ids=["todos-os-anos", "sem-2003"])
+def test_atalho_ultimos_6_anos_volta_ao_periodo_inicial(navegador, endereco, falta, ini):
+    pg = abrir_varios_anos(navegador, endereco, COMPUTADOR, falta=falta)
+    assert pg.inner_text("#periodo-btn") == f"{ini} – 2008"
+    pg.click("#periodo-btn")  # o menu continua aberto depois de cada atalho
+    for atalho, texto in (("Todos", "2001 – 2008"), ("Últimos 6 anos", f"{ini} – 2008"), ("Último ano", "2008")):
+        pg.click(f"#periodo .atalhos >> text='{atalho}'")
+        pg.wait_for_function("t => document.querySelector('#periodo-btn').textContent === t", arg=texto, timeout=5000)
     pg.context.close()

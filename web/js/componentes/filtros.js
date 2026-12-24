@@ -31,7 +31,7 @@ export function htmlFiltros() {
           <div class="atalhos">
             <button class="chip" data-anos="1">Último ano</button>
             <button class="chip" data-anos="3">Últimos 3 anos</button>
-            <button class="chip" data-anos="5">Últimos 5 anos</button>
+            <button class="chip" data-anos="6">Últimos 6 anos</button>
             <button class="chip" data-anos="0">Todos</button>
           </div>
         </div>
@@ -145,7 +145,8 @@ export function ligarFiltros(raiz) {
   $("#f-fim", raiz).onchange = (e) => mudarFiltro({ fim: +e.target.value });
   $$("[data-anos]", raiz).forEach((b) => b.onclick = () => {
     const anos = agravoAtual().anos, n = +b.dataset.anos;
-    mudarFiltro({ ini: n ? anos[Math.max(0, anos.length - n)] : anos[0], fim: anos[anos.length - 1] });
+    const fim = anos[anos.length - 1];
+    mudarFiltro({ ini: n ? anos.find((a) => a > fim - n) : anos[0], fim }); // anos do calendário, como o período inicial
   });
   const semini = $("#f-semini", raiz); // não existe no site publicado
   if (semini) {

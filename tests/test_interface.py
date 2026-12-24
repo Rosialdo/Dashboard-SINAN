@@ -637,3 +637,15 @@ def test_sobre_avisa_que_a_populacao_por_sexo_difere_bastante_ate_2021():
     sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
     assert "difere um pouco" not in sobre
     assert "Até 2021" in sobre and "mais de 20%" in sobre
+
+
+def test_periodo_inicial_e_o_mesmo_na_tela_na_api_e_nos_textos():
+    # mudar só um dos lados faria a tela e a API abrirem em períodos diferentes
+    from sinan.api.filtros import ANOS_PADRAO
+
+    js = (WEB / "js/nucleo/filtros.js").read_text(encoding="utf-8")
+    assert re.findall(r"^const ANOS_PADRAO = (\d+);", js, re.M) == [str(ANOS_PADRAO)]
+    atalhos = (WEB / "js/componentes/filtros.js").read_text(encoding="utf-8")
+    assert f'data-anos="{ANOS_PADRAO}">Últimos {ANOS_PADRAO} anos</button>' in atalhos
+    sobre = (WEB / "js/paginas/sobre.js").read_text(encoding="utf-8")
+    assert f"abre nos últimos {ANOS_PADRAO} anos" in sobre.split("<dt>Período inicial</dt>")[1].split("</dd>")[0]
