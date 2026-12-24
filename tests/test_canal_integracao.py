@@ -6,16 +6,19 @@ from datetime import date
 import pandas as pd
 import pytest
 from conftest import _redirecionar
+from starlette.testclient import TestClient
 
 from sinan import consultas as cq
-from sinan.api import cache, servicos
+from sinan.api import cache, criar_app, servicos
 
 
 def _escrever(raiz, ano, linhas):
     """Um Parquet por ano de notificação; ``linhas`` = [(ano_epi, sem_epi, quantidade[, município[, situação]])]."""
     padrao = ("140010", "Confirmado")
     reg = [dict(ano=ano, ano_epi=ae, sem_epi=se, uf_res="RR", uf_not="RR", mun_res=mun, mun_not=mun,
-                confirmado=sit == "Confirmado", situacao=sit, sexo="Feminino", faixa_etaria="20 a 29 anos")
+                confirmado=sit == "Confirmado", situacao=sit, sexo="Feminino", faixa_etaria="20 a 29 anos",
+                obito=False, hospitalizado="Não", evolucao_caso="Cura", data_referencia=date(ae, 6, 1),
+                data_notificacao=date(ano, 6, 1))
            for ae, se, n, mun, sit in (tuple(lin) + padrao[len(lin) - 3:] for lin in linhas)
            for _ in range(n)]
     pasta = raiz / "parquet" / "DENG"
@@ -97,3 +100,79 @@ def test_alerta_soma_as_fichas_da_semana_nos_dois_anos(tmp_path, monkeypatch, da
         assert (x.casos_semana, x.esperado_ate, x.alerta) == (3 if sem == 53 else 5, 1, "acima")
     finally:
         cache.limpar()
+
+
+# ------------------------------------------------------------- curva da Visão geral no fim do ano
+@pytest.fixture
+def visao(tmp_path, monkeypatch, cliente):
+    """Grava {ano de notificação: linhas} e consulta a Visão geral; ``baixadas`` = UFs de cada ano (RR se não disser)."""
+    _redirecionar(monkeypatch, tmp_path)
+    monkeypatch.setattr(servicos, "data_referencia", lambda ag: date(2026, 11, 12))
+
+    def consultar(arquivos, ini, fim, baixadas=None, cliente=cliente, **filtros):
+        cache.limpar()
+        for ano, linhas in arquivos.items():
+            _escrever(tmp_path, ano, linhas)
+        (tmp_path / "inventario.json").write_text(json.dumps(
+            {f"DENG_{a}": {"agravo": "DENG", "ano": a, "ufs": (baixadas or {}).get(a, ["RR"])} for a in arquivos}),
+            encoding="utf-8")
+        d = cliente.get("/api/visao", params={"agravo": "DENG", "ini": ini, "fim": fim, "ufs": "RR", **filtros}).json()
+        return d, d["semana"] and {(r["ano_epi"], r["sem_epi"]): r["casos"] for r in d["semana"]}
+    yield consultar
+    cache.limpar()
+
+
+# todos os anos iguais: na semana 52, 2 fichas notificadas no próprio ano e 3 em janeiro do ano seguinte
+IGUAIS = {a: [(a, 10, 1), (a, 52, 2), (a - 1, 52, 3)] for a in range(2018, 2027)}
+SEM_2026 = {a: linhas for a, linhas in IGUAIS.items() if a < 2026}
+
+
+def test_curva_e_faixa_contam_igual_as_fichas_de_janeiro(visao):
+    d, curva = visao(IGUAIS, 2025, 2025)
+    faixa = next(s for s in d["canal"]["semanas"] if s["sem_epi"] == 52)
+    assert faixa["q1"] == faixa["q3"] == 5
+    assert curva == {(2025, 10): 1, (2025, 52): 5}  # e nenhuma semana de 2024 ou de 2026
+    assert d["semanas_encerradas"] == {"2025": 53}
+    # os outros números continuam pelo ano de notificação: 1 + 2 + 3 (as de janeiro de 2025, da semana 52 de 2024)
+    assert d["indicadores"]["casos"] == 6 and [(r["ano"], r["casos"]) for r in d["ano"]] == [(2025, 6)]
+
+
+def test_curva_de_municipio_no_modo_local(visao):
+    assert visao(IGUAIS, 2025, 2025, ufs="", mun="140010")[1] == {(2025, 10): 1, (2025, 52): 5}
+
+
+def test_curva_do_ano_e_a_mesma_sozinho_ou_num_periodo(visao):
+    sozinho = visao(IGUAIS, 2024, 2024)[1]
+    assert sozinho == {k: n for k, n in visao(IGUAIS, 2024, 2026)[1].items() if k[0] == 2024}
+
+
+def test_curva_sem_o_arquivo_do_ano_seguinte(visao):
+    d, curva = visao(SEM_2026, 2025, 2025)
+    assert curva == {(2025, 10): 1, (2025, 52): 2}
+    assert d["semanas_encerradas"] == {}  # a falta de linha em 2025 não vira zero
+
+
+def test_curva_com_o_ano_seguinte_baixado_so_em_parte_das_ufs(visao):
+    # as fichas que existem contam, mas o ano não é dado como completo
+    d, curva = visao(IGUAIS, 2025, 2025, {a: ["AM", "RR"] for a in SEM_2026}, ufs="AM,RR")
+    assert curva[(2025, 52)] == 5 and d["semanas_encerradas"] == {}
+
+
+def test_curva_nao_ganha_ano_sem_arquivo(visao):
+    # 2025 não foi baixado: as 3 fichas dele que estão no arquivo de 2026 não podem virar a linha do ano
+    d, curva = visao({a: linhas for a, linhas in IGUAIS.items() if a != 2025}, 2024, 2025)
+    assert {a for a, _ in curva} == {2024} and d["canal"]["ano_coberto"] is False
+
+
+def test_curva_com_intervalo_de_semanas_nao_muda(visao):
+    d, curva = visao(IGUAIS, 2025, 2025, semini=40, semfim=52)
+    assert curva == {(2025, 52): 2} and d["indicadores"]["casos"] == 2
+
+
+def test_curva_de_municipio_continua_fora_do_site_publicado(visao, monkeypatch):
+    monkeypatch.setenv("SINAN_MODO", "publico")
+    monkeypatch.setenv("SINAN_HOSTS", "painel.exemplo.br")
+    with TestClient(criar_app(), base_url="https://painel.exemplo.br") as c:
+        assert visao(IGUAIS, 2025, 2025, cliente=c)[1][(2025, 52)] == 5
+        d, curva = visao(IGUAIS, 2025, 2025, cliente=c, mun="140010")
+        assert curva is None and d["contagens_ocultas"] is True

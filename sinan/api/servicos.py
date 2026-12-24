@@ -328,6 +328,18 @@ def filtro_da_serie(f: cq.Filtro, area: tuple[str, ...]) -> cq.Filtro:
     return f if f.ufs or f.municipios else replace(f, ufs=area)
 
 
+def curva_semanal(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
+    """Casos por semana dos anos do período, com as fichas do último ano notificadas no ano seguinte (se baixado),
+    como a faixa histórica já faz com os anos anteriores."""
+    fs = filtro_da_serie(f, area)
+    # com intervalo de semanas só vale a ficha notificada no ano da semana; e, sem o arquivo do próprio último ano,
+    # as poucas fichas dele que estão no arquivo seguinte pareceriam o ano inteiro
+    if f.sem_ini is not None or f.ano_fim not in cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area)):
+        return cq.por_semana(fs)
+    sem = cq.por_semana(replace(fs, ano_fim=f.ano_fim + 1))
+    return sem[sem["ano_epi"] <= f.ano_fim]
+
+
 def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, str | None]:
     """(canal, motivo): faixa esperada por semana; sem ela, "sem_cobertura" (menos de 5 anos
     anteriores baixados) ou "poucos_anos_validos" (menos de 5 depois de tirar os epidêmicos)."""
