@@ -1,27 +1,35 @@
 # Plano — ISSUE #106: curva por semana e faixa histórica contam o fim do ano do mesmo jeito
 
-**Objetivo:** na Visão geral, sem intervalo de semanas, a curva do último ano do período passa a somar as fichas notificadas
-no ano seguinte, como a faixa histórica já faz com os anos anteriores. Hoje o fim do ano parece mais baixo do que foi.
+**Objetivo:** na Visão geral, sem intervalo de semanas, a curva e a faixa histórica contam as fichas com a mesma regra. Antes,
+a faixa somava fichas que a curva deixava de fora, e o ano parecia mais baixo do que foi.
+
+**Regra única:** em cada ano epidemiológico contam as fichas notificadas do ano anterior (semana 1, em dezembro) até o ano
+seguinte, nos arquivos baixados.
 
 ## Critérios de aceite
 
 1. Verificado em quais agravos o ano epidemiológico difere do ano do arquivo (tabela no fim).
 2. Com o arquivo do ano seguinte baixado, curva e faixa usam a mesma regra.
 3. Teste com fichas notificadas em janeiro do ano seguinte (2 no próprio ano e 3 em janeiro: curva 5, faixa 5 a 5).
+   Depois da revisão: também a semana 1 notificada em dezembro (5 e 3: 8 e 8 a 8) e as fichas de dois anos depois (15 e 15 a 15).
 4. "Sobre os dados" explica a regra e por que a soma da curva pode ser diferente do total de casos.
 
 ## Decisões
 
-- **Onde:** função nova `servicos.curva_semanal`, usada por `api_visao`. Consulta `ano_fim + 1` e fica só com
-  `ano_epi <= ano_fim`, como `atencao_item` já faz. `cq.por_semana` não muda: a faixa, a tela "Exige atenção" e a exportação
-  a usam com os anos que elas mesmas escolhem.
-- **Nenhum ano novo na curva:** o ano seguinte nunca vira linha. E, se o próprio último ano não está baixado para a área,
-  nada é somado: as poucas fichas dele que estão no arquivo seguinte não podem parecer o ano inteiro.
+- **Onde:** `servicos.curva_semanal`, usada por `api_visao` e por `atencao_item`, e `canal_endemico`. O limite do ano seguinte
+  é uma opção do filtro (`Filtro.ate_ano_seguinte`), desligada por padrão: `cq.por_semana` não muda para a exportação e os outros.
+- **Por que só até o ano seguinte:** é a janela que `anos_epi_cobertos` já usa para dizer que um ano está completo. Um ano antigo
+  já recebeu fichas de vários anos depois; o último, não. Contá-las só nos antigos criava uma queda que não existiu.
+- **Anos epidêmicos seguem a mesma regra:** o total do ano é a soma das semanas que a faixa usa. Com a regra antiga, um ano podia
+  sair da faixa só por ter tido mais tempo para receber fichas (dermatoses ocupacionais: 2019 deixa de ser excluído).
+- **"Exige atenção esta semana"** passa a contar os casos da semana com `curva_semanal`, a mesma regra da faixa com que compara.
+- **Nenhum ano novo na curva:** o ano seguinte nunca vira linha. E, se o próprio primeiro ou último ano não
+  está baixado para a área, não se busca o arquivo vizinho: as poucas fichas que estão nele não podem parecer o ano inteiro.
 - **Ano seguinte baixado só em parte das UFs:** as fichas que existem são somadas. É o que a curva já faz nos anos do meio do
   período, e assim um ano tem a mesma linha sozinho ou num período maior. `semanas_encerradas` já não dá esse ano como completo.
   Exceção: se falta o arquivo do próprio último ano em alguma UF, vale a decisão anterior e nada é somado ao ano sozinho; a
   tela avisa que os dados dele não foram baixados para a área.
-- **Com intervalo de semanas nada muda** (assunto da #103): só contam fichas da semana e do ano da notificação.
+- **Com intervalo de semanas nada muda** (assunto da #103), nem a escolha dos anos epidêmicos: esse caminho faz a consulta de antes.
 - **Exportação para Excel** (folha `por_semana`): fica como está. Ela resume as fichas da folha `registros` do mesmo arquivo,
   e as duas têm de bater. `scripts/comparar_canal.py` também não muda: já escolhe os seus anos.
 - **Site publicado:** com município ou regional continua sem curva. Sem eles, a curva já era mostrada com números exatos.
@@ -40,9 +48,10 @@ As duas funções são da #103 e da #49 e não mudam aqui.
 
 ## Tarefas (teste primeiro)
 
-1. Testes em `tests/test_canal_integracao.py`, com DuckDB de verdade: caso da issue; ano igual sozinho ou num período; sem o
+1. Testes em `tests/test_canal_integracao.py`, com DuckDB de verdade: caso da issue; semana 1 em dezembro, também no ano mais
+   antigo da faixa; fichas de dois anos depois; anos epidêmicos; "Exige atenção"; ano igual sozinho ou num período; sem o
    arquivo seguinte; arquivo só em parte das UFs; último ano não baixado; intervalo de semanas igual; site publicado.
-2. `servicos.curva_semanal` e `api_visao`.
+2. `servicos.curva_semanal`, `canal_endemico`, `atencao_item` e `api_visao`.
 3. "Sobre os dados" e teste do texto.
 4. Conferência na tela, claro e escuro, com dados inventados.
 
@@ -50,15 +59,39 @@ As duas funções são da #103 e da #49 e não mudam aqui.
 
 - A soma da curva pode deixar de ser igual ao total de casos do período (que é pelo ano de notificação). Já era assim: as
   fichas de semanas do ano anterior nunca entraram na curva. Agora está explicado na tela.
-- Em agravos de evolução lenta (hanseníase, LER/DORT, pneumoconioses), as fichas do ano seguinte caem no ano todo, não só no
-  fim: a curva sobe em várias semanas. É o mesmo que a faixa já fazia.
+- **Números da faixa já mostrados mudam** (aceito pelo grupo). A tabela seguinte mede quanto.
+- Em doenças de evolução lenta, a curva e a faixa deixam de fora as fichas muito tardias: mostram menos casos do que houve, mas
+  comparam anos com o mesmo tempo de espera.
+
+## Quanto a faixa muda
+
+Brasil, período 2024, todas as notificações, arquivos de 2016 a 2025. "Mediana" é a soma da mediana das semanas 1 a 52.
+
+| Agravo | Mediana antes | Mediana depois | Mudança |
+|---|--:|--:|--:|
+| Câncer relacionado ao trabalho | 637 | 306 | −52,0% |
+| Pneumoconioses | 199 | 157 | −21,1% |
+| LER/DORT (LERD) | 7.213 | 6.430 | −10,9% |
+| Transtornos mentais relacionados ao trabalho | 1.925,5 | 1.753,5 | −8,9% |
+| Doença de Creutzfeldt-Jakob | 141 | 137 | −2,8% |
+| Perda auditiva induzida por ruído | 489 | 480,5 | −1,7% |
+| Esquistossomose | 3.124 | 3.099 | −0,8% |
+| Leishmaniose visceral | 8.238 | 8.207 | −0,4% |
+| Hanseníase | 30.122 | 30.023 | −0,3% |
+| Toxoplasmose gestacional | 11.035 | 11.015 | −0,2% |
+| Doença de Chagas aguda | 4.220 | 4.220 | 0 |
+| Hantavirose | 971 | 971 | 0 |
+| Dermatoses ocupacionais | 338 | 352 | +4,1% (2019 volta a contar) |
+
+Os outros agravos não foram medidos. Na curva de 2024 a mudança desta etapa foi de até 3 fichas, na semana 1. Animais
+peçonhentos e antirrábico, com mais fichas de dezembro na tabela do fim, devem mudar mais nessa semana, mas não foram medidos.
+**Roraima:** dengue, chikungunya e zika não mudam em nenhum período (curva e faixa, sem intervalo e com as semanas 1 a 20 e 40 a 53).
 
 ## Fora do escopo
 
-- **Fichas notificadas dois ou mais anos depois:** entram nos anos antigos da faixa e não na curva do último ano. Pesa em
-  poucos agravos (coluna "2 ou mais anos antes"); mudar isso mudaria os números da faixa.
-- **Começo do ano:** fichas da semana 1 notificadas em dezembro do ano anterior ficam fora do primeiro ano da curva e do
-  primeiro ano da faixa. São poucas (coluna "Do ano seguinte").
+- **Alerta por município** (`alerta_municipios`, #107): tem histórico próprio e continua com a regra antiga. Vale para o mapa e
+  para a lista de municípios em "Exige atenção".
+- **Semanas 1 sem o arquivo do ano anterior:** podem parecer mais baixas; está em "Sobre os dados".
 - Indicadores, casos por mês e por ano, mapa.
 
 ## Verificação: ano epidemiológico x ano do arquivo
