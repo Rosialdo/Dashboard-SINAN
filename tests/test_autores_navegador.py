@@ -80,3 +80,42 @@ def test_abre_sem_dados_e_no_site_publicado(abrir_autores, meta):
     assert pg.locator(".autores h2").all_inner_texts() == TITULOS
     assert pg.locator("#nav .nav-item", has_text="Sobre os autores").count() == 1
     assert pg.erros == []
+
+
+# ---------------------------------------------------------------- botões de copiar
+
+def _rotulo(pg, alvo):
+    return pg.inner_text(f'[data-copiar="{alvo}"] span')
+
+
+def test_copia_link_e_email(abrir_autores):
+    pg = abrir_autores()
+    pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    for alvo, rotulo, texto in (("link", "Copiar link", pg.url), ("email", "Copiar e-mail", "prismufrr@gmail.com")):
+        pg.click(f'[data-copiar="{alvo}"]')
+        pg.wait_for_function("(a) => document.querySelector(`[data-copiar=\"${a}\"] span`).textContent === 'Copiado!'", arg=alvo)
+        assert pg.evaluate("navigator.clipboard.readText()") == texto
+        pg.wait_for_timeout(2300)
+        assert _rotulo(pg, alvo) == rotulo
+
+
+def test_dois_cliques_voltam_ao_rotulo(abrir_autores):
+    pg = abrir_autores()
+    pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    pg.click('[data-copiar="email"]')
+    pg.wait_for_timeout(1500)
+    pg.click('[data-copiar="email"]')
+    pg.wait_for_timeout(1000)
+    assert _rotulo(pg, "email") == "Copiado!"  # o primeiro clique não apaga o aviso do segundo
+    pg.wait_for_timeout(1500)
+    assert _rotulo(pg, "email") == "Copiar e-mail"
+
+
+def test_falha_ao_copiar(abrir_autores):
+    pg = abrir_autores(sem_copia=True)
+    for alvo, rotulo in (("link", "Copiar link"), ("email", "Copiar e-mail")):
+        pg.click(f'[data-copiar="{alvo}"]')
+        assert _rotulo(pg, alvo) == "Não foi possível copiar"
+        pg.wait_for_timeout(2300)
+        assert _rotulo(pg, alvo) == rotulo
+    assert pg.erros == []

@@ -4,7 +4,7 @@ import { AVISO, CODIGO_ABERTO, EMAIL, ETIQUETAS, INICIATIVA, INSTITUICOES, REPOS
 import { estado, PAGINAS } from "../nucleo/estado.js";
 import { ico } from "../nucleo/icones.js";
 import { montarLink } from "../nucleo/link.js";
-import { esc } from "../nucleo/util.js";
+import { $, $$, esc } from "../nucleo/util.js";
 
 const icone = (nome) => ico(nome, 'aria-hidden="true"');
 const EXTERNO = 'target="_blank" rel="noopener noreferrer"';
@@ -21,6 +21,20 @@ const cartaoInstituicao = (i, n) => `
       <p>${esc(i.instituicao)} • <a href="${i.link}" ${EXTERNO}>${i.link.replace("https://", "")}</a></p>
     </div>
   </section>`;
+
+/** Copia ``texto`` e mostra o resultado no próprio botão por 2 segundos. */
+function ligarCopiar(btn, texto) {
+  const rotulo = $("span", btn), original = rotulo.textContent;
+  let volta;
+  btn.addEventListener("click", async () => {
+    let aviso = "Copiado!";
+    // sem HTTPS o navegador nem oferece navigator.clipboard: o erro cai no mesmo catch da permissão negada
+    try { await navigator.clipboard.writeText(texto()); } catch (e) { aviso = "Não foi possível copiar"; }
+    rotulo.textContent = aviso;
+    clearTimeout(volta);
+    volta = setTimeout(() => { rotulo.textContent = original; }, 2000);
+  });
+}
 
 export function montar(raiz) {
   const p = PAGINAS["sobre-os-autores"];
@@ -78,4 +92,6 @@ export function montar(raiz) {
       </div>
     </div>
   </div>`;
+  const textos = { link: () => location.href, email: () => EMAIL };
+  $$("[data-copiar]", raiz).forEach((b) => ligarCopiar(b, textos[b.dataset.copiar]));
 }
