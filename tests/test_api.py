@@ -658,6 +658,10 @@ def test_exportar_municipios_diz_a_unidade_da_incidencia(cliente, dados_teste, i
     cab = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep=";", nrows=0).columns
     assert f"Incidência {unidade}" in cab
     assert f"Incidência suavizada {unidade}" in cab
+    r = cliente.get("/api/exportar", params={**params, "formato": "xlsx"})
+    cab = pd.read_excel(io.BytesIO(r.content), sheet_name="por_municipio", nrows=0).columns
+    assert {f"Incidência {unidade}", f"Incidência suavizada {unidade}", "municipio", "casos"} <= set(cab)
+    assert not {"incidencia", "incidencia_suavizada"} & set(cab)
 
 
 @pytest.mark.parametrize(("formato", "semanas", "nome"), [
