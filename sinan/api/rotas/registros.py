@@ -101,7 +101,10 @@ def api_exportar(request: Request, ctx: Filtros,
         buf = io.BytesIO()
         with pd.ExcelWriter(buf, engine="openpyxl") as w:
             df.to_excel(w, index=False, sheet_name="registros")
-            servicos.tabela_municipios(f, area).to_excel(w, index=False, sheet_name="por_municipio")
+            unid = _unidade_incidencia(f)
+            servicos.tabela_municipios(f, area).rename(columns={
+                "incidencia": f"Incidência {unid}", "incidencia_suavizada": f"Incidência suavizada {unid}",
+            }).to_excel(w, index=False, sheet_name="por_municipio")
             cq.por_semana(f).to_excel(w, index=False, sheet_name="por_semana")
             cq.por_ano(f).to_excel(w, index=False, sheet_name="por_ano")
         return anexo(buf.getvalue(), f"{nome}.xlsx", XLSX)

@@ -456,7 +456,7 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
     from sinan.api import cache, servicos
     monkeypatch.setattr(servicos, "alerta_municipios", lambda f, area: (None, servicos.pd.DataFrame(
         columns=["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"])))
-    for data, motivo, ano in [(None, "sem_data", None), (datetime.date(2006, 11, 12), "sem_historico", None),
+    for data, motivo, ano in [(None, "sem_data", None), (datetime.date(2006, 11, 12), "sem_cobertura", None),
                               (datetime.date(2010, 11, 12), "fora_do_periodo", 2010),
                               (datetime.date(2006, 1, 7), "fora_do_periodo", 2005)]:  # virada: semana 52 de 2005
         cache.limpar()
@@ -464,6 +464,26 @@ def test_mapa_motivo_geral_do_alerta_indisponivel(cliente, dados_teste, cache_li
         d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
         assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == motivo
         assert d["alerta_ano_referencia"] == ano
+
+
+@pytest.mark.parametrize(("motivos", "geral"), [
+    (["sem_cobertura"] * 2, "sem_cobertura"),
+    (["poucos_anos_validos"] * 2, "poucos_anos_validos"),
+    (["poucos_anos_validos", "sem_cobertura"], "motivos_diferentes"),
+])
+def test_mapa_diz_o_motivo_quando_nenhum_municipio_tem_nivel(cliente, dados_teste, cache_limpo, monkeypatch, motivos,
+                                                             geral):
+    import datetime
+
+    from sinan.api import servicos
+    cods = cq.municipios_da_uf(["RR"])["cod6"].iloc[:2].tolist()
+    monkeypatch.setattr(servicos, "data_referencia", lambda ag: datetime.date(2006, 11, 12))
+    monkeypatch.setattr(servicos, "alerta_municipios", lambda f, area: (None, pd.DataFrame(
+        {"cod6": cods, "alerta_motivo": motivos}).reindex(
+        columns=["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"])))
+    d = cliente.get("/api/mapa", params={"agravo": "ACBI", "ini": 2006, "fim": 2006}).json()
+    assert d["semana_alerta"] is None and d["alerta_motivo_geral"] == geral
+    assert all(m["alerta"] is None for m in d["municipios"])
 
 
 def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
@@ -480,6 +500,9 @@ def test_periodo_padrao_mostra_os_ultimos_6_anos(monkeypatch, dados_teste):
     assert ctx(list(range(2024, 2027))).ano_ini == 2024  # menos de 6 anos: todos
     assert ctx(list(range(2018, 2027)), fim=2022).ano_ini == 2018  # o fim escolhido manda
     assert ctx(list(range(2018, 2027)), ini=2019).ano_ini == 2019  # ano escolhido não muda
+    sem_2021 = [a for a in range(2018, 2027) if a != 2021]
+    assert ctx(sem_2021).ano_ini == 2022  # ano faltando no meio: abre no mesmo ano que a tela
+    assert ctx([2018, 2019], fim=2030).ano_ini == 2018  # fim além dos anos baixados: não quebra
 
 
 # ---------------------------------------------------------------- regionais de saúde (N18)
@@ -609,8 +632,9 @@ def test_canal_com_semanas_usa_o_ano_inteiro(cliente, dados_teste, cache_limpo, 
     d = cliente.get("/api/visao", params={"agravo": "ACBI", "ini": 2006, "fim": 2006, "semini": 5,
                                           "semfim": 20}).json()
     assert {s["sem_epi"] for s in d["canal"]["semanas"]} == set(range(5, 21))
-    canal = [f for f in pedidos if f.ano_ini == 1999]  # a faixa histórica: anos epidêmicos pelo total do ano
-    assert canal and all(f.sem_ini is None for f in canal)
+    # a faixa histórica: anos epidêmicos pelo total do ano; quartis de todas as semanas (a 53 usa a 52), como a curva
+    canal = [(f.sem_ini, f.sem_fim) for f in pedidos if f.ano_ini == 1999]
+    assert canal == [(None, None), (1, 53)]
 
 
 def test_mapa_semana_de_referencia_fora_das_semanas(cliente, dados_teste, cache_limpo, monkeypatch):
@@ -657,6 +681,10 @@ def test_exportar_municipios_diz_a_unidade_da_incidencia(cliente, dados_teste, i
     cab = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep=";", nrows=0).columns
     assert f"Incidência {unidade}" in cab
     assert f"Incidência suavizada {unidade}" in cab
+    r = cliente.get("/api/exportar", params={**params, "formato": "xlsx"})
+    cab = pd.read_excel(io.BytesIO(r.content), sheet_name="por_municipio", nrows=0).columns
+    assert {f"Incidência {unidade}", f"Incidência suavizada {unidade}", "municipio", "casos"} <= set(cab)
+    assert not {"incidencia", "incidencia_suavizada"} & set(cab)
 
 
 @pytest.mark.parametrize(("formato", "semanas", "nome"), [

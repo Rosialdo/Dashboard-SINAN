@@ -429,8 +429,10 @@ def totais_por_municipio(f: Filtro) -> pd.DataFrame:
                   WHERE {w} AND {f.col_mun} IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2""", p)
 
 
-def ultima_notificacao(agravo: str) -> date | None:
-    return conexao().execute(f"SELECT max(data_notificacao) FROM {_fonte(agravo)}").fetchone()[0]
+def ultima_notificacao(agravo: str, ano: int | None = None) -> date | None:
+    """Data da última notificação do agravo; com ``ano``, só do arquivo daquele ano de notificação."""
+    w, p = ("", []) if ano is None else (" WHERE ano = ?", [ano])
+    return conexao().execute(f"SELECT max(data_notificacao) FROM {_fonte(agravo)}{w}", p).fetchone()[0]
 
 
 def por_mes(f: Filtro) -> pd.DataFrame:

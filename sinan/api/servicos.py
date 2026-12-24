@@ -359,7 +359,9 @@ def canal_endemico(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, st
     if faixa.empty:
         return None, "poucos_anos_validos"
     if f.sem_ini is not None:
-        faixa = faixa[faixa["sem_epi"].between(f.sem_ini, f.sem_fim)]
+        # como a curva filtrada, só fichas com a semana no ano da notificação; 1 a 53 porque a 53 usa a faixa da 52
+        sem = cq.por_semana(replace(filtro_da_serie(f, area), ano_ini=min(candidatos), ano_fim=ano, sem_ini=1, sem_fim=53))
+        faixa = faixa_esperada(sem, anos, tuple(range(f.sem_ini, f.sem_fim + 1)))
     return {"ano": ano, "ano_coberto": ano in baixados,
             "anos": [int(a) for a in anos.loc[~anos["excluido"], "ano_epi"]],
             "excluidos": [int(a) for a in anos.loc[anos["excluido"], "ano_epi"]],
@@ -394,17 +396,28 @@ def semanas_encerradas(f: cq.Filtro, area: tuple[str, ...]) -> dict[str, int]:
     """{ano epidemiológico: última semana com contagem completa} na série semanal do recorte.
 
     Até essa semana, semana sem linha teve zero casos (a consulta só devolve semanas com casos); depois dela, ainda
-    não chegou. Fica de fora o ano sem os arquivos de notificação necessários: ali a falta de linha não é zero."""
+    não chegou. Fica de fora o ano sem os arquivos de notificação necessários: ali a falta de linha não é zero.
+    Com intervalo de semanas só contam fichas com a semana no ano da notificação: basta o arquivo do próprio ano;
+    se ele foi gerado antes de o ano acabar, vale até a última semana encerrada nele."""
     d = data_referencia(f.agravo)
     if d is None:
         return {}
     ref = semana_referencia(d)
     baixados = cq.anos_notificacao_cobertos(f.agravo, ufs_da_serie(f, area))
-    cobertos = set(anos_epi_cobertos(baixados))
-    r = {str(a): semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
-    if f.ano_ini <= ref["ano"] <= f.ano_fim and semana_coberta(ref, d, baixados):
-        r[str(ref["ano"])] = ref["semana"]
-    return {a: min(s, f.sem_fim or 53) for a, s in r.items()}
+    cobertos, limite = set(anos_epi_cobertos(baixados)), {}
+    if f.sem_ini is not None:
+        cobertos, inv = set(baixados), processar.ler_inventario()
+        for a in baixados:
+            gerado = processar.data_do_arquivo(inv.get(f"{f.agravo}_{a}", {}))  # sem data, não há como saber
+            if gerado and gerado.year <= a:  # as últimas semanas não chegaram: mesma regra de ``data_referencia``
+                fim = semana_referencia(min(gerado, cq.ultima_notificacao(f.agravo, a) or gerado))
+                limite[a] = fim["semana"] if fim["ano"] == a else 0
+    r = {a: semanas_do_ano(a) for a in range(f.ano_ini, min(f.ano_fim, ref["ano"] - 1) + 1) if a in cobertos}
+    ref_coberta = semana_coberta(ref, d, baixados) if f.sem_ini is None else ref["ano"] in cobertos
+    if f.ano_ini <= ref["ano"] <= f.ano_fim and ref_coberta:
+        r[ref["ano"]] = ref["semana"]
+    r = {a: min(s, limite.get(a, 53), f.sem_fim or 53) for a, s in r.items()}
+    return {str(a): s for a, s in r.items() if s}
 
 
 SEMANAS_INCOMPLETAS = 4  # regra fixa: a maior parte das fichas é digitada até 4 semanas depois dos sintomas
@@ -455,7 +468,8 @@ def nivel_alerta(casos: pd.Series, q1: pd.Series, q3: pd.Series) -> pd.Series:
 
 
 def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None, pd.DataFrame]:
-    """(semana de referência, nível de cada município da área); ``alerta`` None quando falta histórico."""
+    """(semana de referência, nível de cada município da área). Sem nível, ``alerta`` é None e ``alerta_motivo`` diz por
+    quê, como em ``canal_endemico``; se nenhum município tem histórico, a semana é None."""
     colunas = ["cod6", "casos_semana", "q1", "esperado_ate", "alerta", "alerta_motivo", "faixa_zero"]
     vazio = (None, pd.DataFrame(columns=colunas))
     data = data_referencia(f.agravo)
@@ -474,8 +488,11 @@ def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None,
                           columns=["uf", "ano_epi"])
     cobertos = base[["cod6", "uf"]].merge(por_uf, on="uf")[["cod6", "ano_epi"]]
     cand = cobertos[cobertos["ano_epi"] < ano]
+    anos_na_uf = base["cod6"].map(cand.groupby("cod6").size()).fillna(0)
+    base = base.assign(falta=np.where(anos_na_uf < CANAL_MINIMO, "sem_cobertura", "poucos_anos_validos"))
+    sem_nivel = None, base.rename(columns={"falta": "alerta_motivo"}).reindex(columns=colunas)
     if cand.empty:
-        return vazio
+        return sem_nivel
     # a consulta começa no menor candidato de todas as UFs: ano não consultado não pode virar zero
     menor = int(cand.sort_values(["cod6", "ano_epi"]).groupby("cod6").tail(CANAL_ANOS)["ano_epi"].min())
     fh = replace(f, ano_ini=menor, ano_fim=ano, contagem="provaveis")
@@ -484,15 +501,15 @@ def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None,
     anos = anos_do_canal(cq.totais_por_municipio(fh), ano, cobertos)
     faixa = faixa_esperada(hist, anos, semanas=(sem,))
     if faixa.empty:
-        return vazio
+        return sem_nivel
     atual = cq.semana_por_municipio(replace(f, ano_ini=s["inicio"].year, ano_fim=ano + 1, contagem="provaveis"), (sem,))
     atual = atual[(atual["ano_epi"] == ano) & (atual["sem_epi"] == sem)][["cod6", "casos"]]
-    r = base[["cod6", "uf"]].merge(faixa[["cod6", "q1", "q3"]], on="cod6", how="left").merge(atual, on="cod6", how="left")
+    r = base[["cod6", "uf", "falta"]].merge(faixa[["cod6", "q1", "q3"]], on="cod6", how="left").merge(atual, on="cod6", how="left")
     semana_ok = r["uf"].map({uf: semana_coberta(s, data, b) for uf, b in baixados.items()}).astype(bool)
     # 0 só vale com a semana baixada; sem o arquivo, falta de dado não pode virar zero
     r["casos"] = r["casos"].fillna(0).astype(int).astype(object).where(semana_ok, None)
     ok = r["q3"].notna() & semana_ok
-    r["alerta_motivo"] = pd.Series(np.select([r["q3"].isna(), ~semana_ok], ["sem_historico", "semana_nao_baixada"], ""),
+    r["alerta_motivo"] = pd.Series(np.select([r["q3"].isna(), ~semana_ok], [r["falta"], "semana_nao_baixada"], ""),
                                    index=r.index).astype(object).where(lambda m: m != "", None)
     r["alerta"] = pd.Series(np.where(ok, nivel_alerta(r["casos"].fillna(0), r["q1"], r["q3"]), None), index=r.index, dtype=object)
     r["faixa_zero"] = ok & (r["q3"] == 0)

@@ -85,7 +85,7 @@ export async function render() {
     return;
   }
   const foco = seletorDoFoco(raiz);
-  raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas() : "");
+  raiz.innerHTML = htmlCabecalho(id, p.filtros) + (p.filtros ? htmlFiltros() + htmlAlertas(id) : "");
   if (p.filtros) { ligarFiltros(raiz); ligarAlertas(raiz); }
   if (foco) $(foco, raiz)?.focus(); // quem usa teclado continua no mesmo controle depois de trocar um filtro
   ligarExportar(raiz);
