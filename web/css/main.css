@@ -23,4 +23,5 @@ base -> componentes -> páginas.
 @import url("paginas/tabulacao.css");
 @import url("paginas/atualizar.css");
 @import url("paginas/sobre.css");
+@import url("paginas/autores.css");
 @import url("impressao.css");

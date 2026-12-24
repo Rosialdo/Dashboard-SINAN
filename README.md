@@ -283,7 +283,7 @@ pedidos em pouco tempo" e pode tentar de novo depois de alguns segundos.
 | O que conta | Limite por IP |
 |---|---|
 | consultas (`/api/...`) | 100 a cada 10 s |
-| o resto do site (página, estilos, scripts, gráficos) | 300 a cada 10 s; uma carga da página faz 47 pedidos |
+| o resto do site (página, estilos, scripts, gráficos) | 300 a cada 10 s; uma carga da página faz 66 pedidos |
 | conexão lenta | cortada se o pedido não chegar inteiro em 10 s, ou parada por mais de 2 min |
 | tamanho | cabeçalhos até 16 KB e corpo até 1 MB |
 

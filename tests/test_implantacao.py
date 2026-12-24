@@ -121,7 +121,7 @@ def test_limite_api_continua():
 def test_limite_geral_cobre_o_resto_do_site():
     zona = _bloco_caddy(_caddyfile(), "zone geral")
     assert "not path /api/*" in zona and "key {remote_host}" in zona
-    assert int(zona.split("events")[1].split()[0]) >= 200  # ~6 recargas da página (47 pedidos cada)
+    assert int(zona.split("events")[1].split()[0]) >= 200  # ao menos 3 recargas da página (66 pedidos cada)
     assert "window 10s" in zona
 
 

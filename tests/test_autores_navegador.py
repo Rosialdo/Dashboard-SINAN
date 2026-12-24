@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.test_primeira_tela import endereco, navegador  # noqa: F401
+from tests.test_primeira_tela import endereco, navegador, sem_rolagem_lateral  # noqa: F401
 
 TITULOS = ["Iniciativa e Cooperação", "Importante", "Grupo de Pesquisa PRISM (UFRR)",
            "Núcleo de Telessaúde da UFRR", "Contato", "Código Aberto & Comunidade"]
@@ -119,3 +119,56 @@ def test_falha_ao_copiar(abrir_autores):
         pg.wait_for_timeout(2300)
         assert _rotulo(pg, alvo) == rotulo
     assert pg.erros == []
+
+
+# ---------------------------------------------------------------- visual
+
+def _caixas(pg, seletor):
+    return [e.bounding_box() for e in pg.locator(seletor).all()]
+
+
+@pytest.mark.parametrize("largura", [320, 768, 1024, 1440])
+@pytest.mark.parametrize("tema", ["light", "dark"])
+def test_sem_rolagem_lateral(abrir_autores, largura, tema):
+    pg = abrir_autores(largura, tema, sem_copia=True)
+    assert sem_rolagem_lateral(pg)
+    pg.click('[data-copiar="email"]')  # a mensagem de falha é mais longa que o rótulo
+    assert _rotulo(pg, "email") == "Não foi possível copiar"
+    assert sem_rolagem_lateral(pg)
+    # nada passa da borda do cartão, o que a rolagem da página nem sempre denuncia
+    assert pg.evaluate("""() => [...document.querySelectorAll('.autores .card *')].every((e) =>
+      e.getBoundingClientRect().right <= e.closest('.card').getBoundingClientRect().right + 0.5)""")
+
+
+@pytest.mark.parametrize("largura", [320, 768, 1024, 1440])
+def test_colunas(abrir_autores, largura):
+    a, b = _caixas(abrir_autores(largura), ".autores-inst")
+    if largura >= 1024:
+        assert a["y"] == b["y"] and a["height"] == b["height"] and a["width"] == b["width"]
+    else:
+        assert b["y"] >= a["y"] + a["height"]
+
+
+def test_botoes_do_topo_lado_a_lado(abrir_autores):
+    a, b = _caixas(abrir_autores(), ".cabecalho-acoes .btn")
+    assert a["y"] == b["y"]
+
+
+@pytest.mark.parametrize("largura", [320, 1440])
+def test_logo_acima_do_texto_no_celular(abrir_autores, largura):
+    pg = abrir_autores(largura)
+    for logo, titulo in zip(_caixas(pg, ".autores-logo"), _caixas(pg, ".autores-inst h2"), strict=True):
+        if largura == 320:
+            assert logo["y"] + logo["height"] <= titulo["y"]
+        else:
+            assert logo["x"] + logo["width"] <= titulo["x"]
+
+
+def test_logo_com_base_clara_no_escuro(abrir_autores):
+    pg = abrir_autores(tema="dark")
+    fundos = pg.evaluate("[...document.querySelectorAll('.autores-logo')].map((i) => getComputedStyle(i).backgroundColor)")
+    assert fundos == ["rgb(255, 255, 255)"] * 2
+
+
+def test_email_em_uma_linha_no_celular(abrir_autores):
+    assert _caixas(abrir_autores(320), ".autores-email")[0]["height"] < 30
