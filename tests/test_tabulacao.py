@@ -9,7 +9,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from sinan import agravos as cat
-from sinan import config, processar
+from sinan import config, processar, tabnet
 from sinan import consultas as cq
 from sinan.api import app, cache, criar_app
 from sinan.api.rotas import tabulacao
@@ -166,6 +166,21 @@ def test_exporta_a_tabela_mostrada(cli):
     assert t.iloc[:, 0].tolist() == [*(x["rotulo"] for x in d["linhas"]), "Total"]
     assert t.iloc[:-1, 1:].values.tolist() == [[*x["casos"], x["total"]] for x in d["linhas"]]
     assert t.iloc[-1, 1:].tolist() == [*d["totais"], d["total"]]
+
+
+@pytest.mark.parametrize("cnv, codigos, na_tela, no_csv", [
+    ("fxdose.cnv", ["3", "3"], ["= 15"], ["'= 15"]),  # dose da leishmaniose
+    ("cruzes.cnv", ["3", "4"], ["+", "++"], ["'+", "'++"]),  # parasitemia da malária
+])
+def test_csv_nao_deixa_o_excel_ler_rotulo_como_formula(cli, monkeypatch, cnv, codigos, na_tela, no_csv):
+    conv = tabnet.ler_cnv(cnv)
+    monkeypatch.setattr(tabulacao, "_eixo", lambda f, id_: (id_, id_, conv.mapear, conv.rotulos))
+    monkeypatch.setattr(cq, "cruzamento", lambda *_: pd.DataFrame({"linha": codigos, "coluna": codigos, "casos": [2, 3]}))
+    d = pedir(cli, "a", "b").json()
+    assert d["colunas"] == [x["rotulo"] for x in d["linhas"]] == na_tela
+    t = pd.read_csv(io.BytesIO(pedir(cli, "a", "b", rota="tabulacao/exportar").content), sep=";", encoding="utf-8-sig")
+    assert list(t.columns) == ["a / b", *no_csv, "Total"]
+    assert t.iloc[:, 0].tolist() == [*no_csv, "Total"] and t.iloc[-1, -1] == 5
 
 
 def test_agravo_sem_tabela_de_rotulos(cliente_local_com_srag):

@@ -82,9 +82,15 @@ def api_tabulacao(ctx: Filtros, linha: str, coluna: str):
                       "totais": totais.tolist(), "total": int(totais.sum())})
 
 
+def _texto_no_excel(rotulo: str) -> str:
+    return f"'{rotulo}" if rotulo.startswith(("=", "+", "-", "@")) else rotulo
+
+
 @router.get("/tabulacao/exportar", summary="Baixa a tabela cruzada em CSV")
 def api_exportar_tabulacao(ctx: Filtros, linha: str, coluna: str):
     nome_l, nome_c, t = _tabela(ctx.filtro, linha, coluna)
+    # "= 15" e "++" são rótulos oficiais, e o Excel os leria como fórmula ou número
+    t = t.rename(index=_texto_no_excel, columns=_texto_no_excel)
     t["Total"] = t.sum(axis=1)
     t.loc["Total"] = t.sum()
     return anexo(_csv(t.rename_axis(f"{nome_l} / {nome_c}").reset_index()),
