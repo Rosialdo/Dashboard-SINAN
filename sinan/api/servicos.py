@@ -38,7 +38,8 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
                     "CONS_GRAV", "CONS_ABORT", "PROC_ABORT", "CIRCUNSTAN", "TP_CAUSA",  # ...gestação e aborto
                     "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
                     "LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST",  # ...e a amostra colhida depois da morte (paralisia flácida)
-                    "REL_TRAB", "REL_CAT"}  # ...e relação com o trabalho (violência)
+                    "REL_TRAB", "REL_CAT",  # ...e relação com o trabalho (violência)
+                    "POP_IMIG"}  # pessoa imigrante, na tuberculose (decisão de 25/12/2026, ISSUE #116)
 # na intoxicação, comunicação de acidente de trabalho e exposição no trabalho; nas outras fichas com CAT todo caso é do trabalho
 SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
                        ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),  # ventilação mecânica: só com a pessoa internada

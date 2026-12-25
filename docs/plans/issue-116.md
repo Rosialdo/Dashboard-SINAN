@@ -12,7 +12,8 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
 2. Agravo sem o campo diz que a informação não existe na ficha, não zero.
 3. Só no modo local: o servidor publicado não manda os números e a tela não mostra o bloco.
 4. A explicação sobre migrantes, na tela e em "Sobre os dados", passa a citar a tuberculose.
-5. Testes da consulta, do bloqueio e da interface.
+5. No site publicado, a pergunta em "Outras variáveis" segue a regra das variáveis sensíveis (§7.5 do roadmap).
+6. Testes da consulta, do bloqueio e da interface.
 
 ## Decisões
 
@@ -25,6 +26,9 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
   outros recortes.
 - **Percentual que engana:** quando há mais fichas sem resposta do que com resposta, a tela mostra os casos e a base, sem
   percentual. Sem isso, 2012 daria "0,0%" com 2 respostas. Com período anterior a 2015, a tela avisa.
+- **Variável sensível no site publicado (25/12/2026):** depois da revisão da PR, o responsável pelo projeto decidiu incluir
+  `POP_IMIG` em `servicos.CAMPOS_SENSIVEIS`. "Outras variáveis" entregava o número exato até por município. Agora a
+  pergunta some com município ou regional e, sem eles, segue o corte "menos de 5". O modo local não muda.
 - **API:** chave `imigrantes` dentro de `recortes`, em `/api/perfil`; `null` quando a ficha não tem o campo.
 
 ## Tarefas (teste primeiro, `uv run pytest` + `uv run ruff check .`, commit)
@@ -33,6 +37,8 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
 2. Bloco na tela, com testes no navegador: `tests/test_recortes_navegador.py`.
 3. "Sobre os dados", README e item 27 do roadmap.
 4. Conferência na tela com a tuberculose e com um agravo sem o campo, 1366 px e 390 px.
+5. Ajuste da revisão: `POP_IMIG` como variável sensível, em `tests/test_publicacao.py`, e "Outras variáveis" conferida no
+   modo publicado, com e sem município.
 
 ## Riscos
 
@@ -43,4 +49,3 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
 ## Fora do escopo
 
 - Tabela por município, outros agravos, filtro novo na barra, taxa entre imigrantes (falta a população) e versão publicada.
-- "Outras variáveis" já mostra a pergunta, também no site publicado: não muda aqui.

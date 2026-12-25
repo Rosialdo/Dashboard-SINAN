@@ -1092,6 +1092,10 @@ semanal por município: ali os números pequenos não são só das variáveis se
 critério de confirmação de difteria, paralisia flácida e raiva humana, a origem do caso no tétano ("Declaração de Óbito")
 e o tipo de entrada da tuberculose ("Pós óbito"). Nos outros agravos esses campos não citam morte e continuam exatos.
 
+**Pessoa imigrante (25/12/2026, ISSUE #116).** A pergunta "Imigrante" da ficha da tuberculose (`POP_IMIG`) passa a ser
+variável sensível: num município pequeno, ela pode identificar a pessoa. Em "Outras variáveis" do site publicado, some com
+município ou regional e segue o corte "menos de 5" no recorte estadual. O quadro do perfil continua só no modo local.
+
 **Ventilação mecânica, patrão e trabalho infantil (23/12/2026).** A mesma regra vale para a ventilação mecânica no
 botulismo e na hantavirose (indica internação) e, na violência, para o agressor "Patrão/Chefe" e o trabalho infantil
 (relação com o trabalho).
