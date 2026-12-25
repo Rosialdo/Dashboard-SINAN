@@ -54,7 +54,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 - **🗺️ Mapa e municípios:** mapa de incidência, de incidência suavizada (que aproxima da média os municípios pequenos) ou de número de casos e ranking dos municípios.
 - **👥 Perfil dos casos:** pirâmide etária, raça/cor, classificação final, evolução e critério de
   confirmação. No modo local, também a proporção de pessoas indígenas (total e por município,
-  com as cidades na fronteira indicadas) e os casos com provável infecção fora do Brasil, por país.
+  com as cidades na fronteira indicadas), os casos em imigrantes (só na tuberculose, a única ficha com essa
+  pergunta) e os casos com provável infecção fora do Brasil, por país.
 - **⚠️ Exige atenção esta semana:** para cada agravo baixado, se a última semana epidemiológica está acima
   da faixa histórica, com os municípios acima e as fichas em aberto há mais de 60 dias.
 - **✅ Qualidade dos dados:** percentual de casos notificados, digitados, investigados e
