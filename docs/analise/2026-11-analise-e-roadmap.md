@@ -809,7 +809,7 @@ e **Correção** (defeito, não funcionalidade nova).
 - **Arquivos afetados:** `sinan/api/rotas/meta.py`, `web/js/componentes/cabecalho.js`, `web/js/componentes/filtros.js`
 - **Modo de uso:** Os dois
 - **Muda regra epidemiológica?** Não
-- **Entregue (ISSUE #44, PR #104):** data do arquivo do DATASUS de cada ano do período no rodapé das telas de análise e botão "Limpar todos os filtros". Em "Exige atenção" as datas não aparecem, porque a tela não segue o agravo e o período dos filtros (#108).
+- **Entregue (ISSUE #44, PR #104):** data do arquivo do DATASUS de cada ano do período no rodapé das telas de análise e botão "Limpar todos os filtros". Em "Exige atenção", que não segue o agravo e o período dos filtros, cada agravo mostra a data do arquivo mais recente usado (ISSUE #108).
 - **Branch:** `feature/data-ano-limpar`, criada a partir da `develop`
 
 ### 4.8 Descartadas e fora do escopo
