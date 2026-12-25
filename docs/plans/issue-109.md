@@ -18,7 +18,7 @@ município: os dois recortes têm as mesmas fichas.
 
 - **Sem fixar "DF":** a regra vale quando as UFs do recorte somam um só município em `referencia/municipios.csv`
   (`consultas.municipios_da_uf`). A tela faz a mesma conta com os municípios de `/api/meta`.
-- **UFs do recorte:** as pedidas que estão na base do site; se nenhuma, as da base. O filtro das fichas usa só o que veio no
+- **UFs do recorte:** as pedidas que estão na base do site; se nenhuma está, as pedidas; sem pedido, as da base. O filtro das fichas usa só o que veio no
   pedido, então, com a base só do DF:
 
 | Pedido | Fichas que o servidor conta | Regra |
@@ -26,6 +26,7 @@ município: os dois recortes têm as mesmas fichas.
 | `ufs=DF` | DF | município |
 | sem `ufs` | todas, ou seja, as do DF | município |
 | `ufs=DF,ZZ` ou `ufs=DF,RR` (RR fora da base) | DF e, no máximo, poucas fichas de fora | município |
+| `ufs=DF`, com a base só de RR | moradores do DF notificados em RR, como em `mun=530010` | município |
 
   Com a base "Brasil inteiro", nenhuma UF escolhida é o país: não há restrição.
 - **Tela:** `recorteMunicipal()` também decide a geometria e os textos do mapa, nos dois modos, e não muda. A privacidade
