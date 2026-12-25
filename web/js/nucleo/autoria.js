@@ -13,5 +13,5 @@ export const INSTITUICOES = [
     instituicao: "Universidade Federal de Roraima", link: "https://prismrr.com.br" },
   { logo: "about_telessaude_ufrr.svg", alt: "Logo do Telessaúde UFRR", titulo: "Núcleo de Telessaúde da UFRR",
     descricao: "PET-Saúde: Inovação e Saúde Digital",
-    instituicao: "Universidade Federal de Roraima", link: "https://telessaude.ufrr.br" },
+    instituicao: "Universidade Federal de Roraima", link: "https://ufrr.br/telessaude" },
 ];
