@@ -18,6 +18,7 @@ from .registros import CSV, _csv, nome_arquivo
 
 router = APIRouter(tags=["Tabulação cruzada"])
 
+SOMA_ANOS = " (cada semana soma os anos do período)"
 LIMITE_COLUNAS = 100
 LIMITE_CELULAS = 50_000  # cabe município x semana de qualquer UF
 
@@ -91,6 +92,10 @@ def api_exportar_tabulacao(ctx: Filtros, linha: str, coluna: str):
     nome_l, nome_c, t = _tabela(ctx.filtro, linha, coluna)
     # "= 15" e "++" são rótulos oficiais, e o Excel os leria como fórmula ou número
     t = t.rename(index=_texto_no_excel, columns=_texto_no_excel)
+    if linha == "semana":
+        nome_l += SOMA_ANOS
+    if coluna == "semana":
+        nome_c += SOMA_ANOS
     t["Total"] = t.sum(axis=1)
     t.loc["Total"] = t.sum()
     return anexo(_csv(t.rename_axis(f"{nome_l} / {nome_c}").reset_index()),

@@ -162,10 +162,18 @@ def test_exporta_a_tabela_mostrada(cli):
     assert 'filename="sinan_DENG_2024-2024_tabulacao.csv"' in r.headers["content-disposition"]
     assert r.content.startswith(b"\xef\xbb\xbf")
     t = pd.read_csv(io.BytesIO(r.content), sep=";", encoding="utf-8-sig")
-    assert list(t.columns) == ["Município de residência / Semana epidemiológica", *d["colunas"], "Total"]
+    assert list(t.columns) == ["Município de residência / Semana epidemiológica (cada semana soma os anos do período)",
+                               *d["colunas"], "Total"]
     assert t.iloc[:, 0].tolist() == [*(x["rotulo"] for x in d["linhas"]), "Total"]
     assert t.iloc[:-1, 1:].values.tolist() == [[*x["casos"], x["total"]] for x in d["linhas"]]
     assert t.iloc[-1, 1:].tolist() == [*d["totais"], d["total"]]
+
+
+def test_csv_so_avisa_da_semana_quando_ela_esta_na_tabela(cli):
+    def titulo(linha, coluna):
+        return pedir(cli, linha, coluna, rota="tabulacao/exportar").content.decode("utf-8-sig").split(";")[0]
+    assert titulo("semana", "faixa") == "Semana epidemiológica (cada semana soma os anos do período) / Faixa etária"
+    assert titulo("mun", "faixa") == "Município de residência / Faixa etária"
 
 
 @pytest.mark.parametrize("cnv, codigos, na_tela, no_csv", [
