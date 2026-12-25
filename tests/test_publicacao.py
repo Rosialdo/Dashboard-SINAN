@@ -826,6 +826,20 @@ def test_publico_df_responde_o_mesmo_que_brasilia(publico_dengue, dados_dengue):
         assert df == brasilia, rota
 
 
+def test_publico_atencao_do_df_sem_numeros(publico_dengue, dados_dengue, monkeypatch):
+    from tests.test_atencao import simular
+
+    gravar_df(dados_dengue, ["DF", "RR"])
+    simular(monkeypatch, {"DENG": {"casos": 9}})  # as fichas fictícias não têm histórico: os números já sairiam vazios
+
+    def numeros(ufs):
+        (i,) = publico_dengue.get(f"/api/atencao?{DENGUE}&ufs={ufs}").json()["itens"]
+        assert i["estado"] == "acima"  # o nível continua à mostra
+        return i["casos"], i["esperado_ate"], i["em_aberto_60"]
+    assert numeros("DF") == (None, None, None)
+    assert numeros("DF,RR") == (9, 5.0, 2)
+
+
 @pytest.mark.parametrize("ufs, extra", [
     (["DF", "RR"], ""), (["DF", "RR"], "&ufs=DF,RR"), (["DF", "RR"], "&ufs=RR"), (["BR"], "")])
 def test_publico_outros_recortes_continuam_estaduais(publico_dengue, dados_dengue, ufs, extra):
