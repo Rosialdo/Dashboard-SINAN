@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from sinan import consultas as cq
+from sinan import processar
 from sinan.api import servicos
 from tests.test_api import cache_limpo  # noqa: F401
 
@@ -278,3 +279,46 @@ def test_atencao_ignora_as_semanas_do_filtro(cliente, monkeypatch):
     i = _item(_pedir(cliente, semini=1, semfim=2), "DENG")
     assert i["estado"] == "dentro" and i["casos"] == 3
     assert all(f.sem_ini is None and f.sem_fim is None for k in ("canal", "por_semana", "em_aberto") for f in reg[k])
+
+
+# ------------------------------------------------------------- data do arquivo usado
+def _inventario(mp, **datas):
+    """Inventário só com as datas: ``DENG_2026="05-12-26 03:32PM"``."""
+    inv = {k: {"agravo": k[:4], "ano": int(k[5:]), "data_ftp": d} for k, d in datas.items()}
+    mp.setattr(processar, "ler_inventario", lambda: inv)
+
+
+def test_atencao_data_e_a_do_arquivo_usado(cliente, monkeypatch):
+    simular(monkeypatch, {
+        "DENG": {},
+        "HANS": {"data": date(2025, 12, 20)},  # já há arquivo de 2026, mas a semana avaliada é de 2025
+        "ZIKA": {"data": date(2026, 1, 10)}})  # semana 53 de 2025, avaliada com o arquivo de 2026
+    _inventario(monkeypatch, DENG_2025="03-17-26 01:00PM", DENG_2026="05-12-26 03:32PM",
+                HANS_2025="02-27-26 01:00PM", HANS_2026="05-13-26 01:00PM",
+                ZIKA_2025="02-28-26 01:00PM", ZIKA_2026="23-11-2026")
+    d = _pedir(cliente)
+    assert _item(d, "DENG")["arquivo"] == {"ano": 2026, "data": "2026-05-12"}
+    assert _item(d, "HANS")["arquivo"] == {"ano": 2025, "data": "2026-02-27"}
+    assert _item(d, "ZIKA")["semana"]["ano"] == 2025
+    assert _item(d, "ZIKA")["arquivo"] == {"ano": 2026, "data": "2026-11-23"}
+
+
+@pytest.mark.parametrize("data_ftp", ["", None, "ilegível"])
+def test_atencao_arquivo_sem_data(cliente, monkeypatch, data_ftp):
+    simular(monkeypatch, {"DENG": {}})
+    _inventario(monkeypatch, DENG_2025="03-17-26 01:00PM", DENG_2026=data_ftp)
+    assert _item(_pedir(cliente), "DENG")["arquivo"] == {"ano": 2026, "data": None}  # nunca a data de outro ano
+
+
+@pytest.mark.parametrize(("caso", "estado", "usado"), [
+    ({"canal": "sem_cobertura"}, "sem_historico", True),
+    ({"disp": None}, "sem_dados_periodo", True),  # arquivo baixado e vazio: foi lido
+    ({"cobertos": list(range(2015, 2026))}, "sem_dados_periodo", False),
+    ({"data": None}, "sem_dados_periodo", False),
+    ({"canal": RuntimeError("falhou")}, "erro", False)])
+def test_atencao_data_so_do_arquivo_que_foi_usado(cliente, monkeypatch, caso, estado, usado):
+    simular(monkeypatch, {"DENG": caso})
+    _inventario(monkeypatch, DENG_2026="05-12-26 03:32PM")
+    i = _item(_pedir(cliente), "DENG")
+    assert i["estado"] == estado
+    assert i["arquivo"] == ({"ano": 2026, "data": "2026-05-12"} if usado else None)

@@ -24,12 +24,16 @@ function pendencias(i, ocultas) {
   return "";
 }
 
+function dataArquivo({ arquivo: a }) {
+  return a ? `<span class="atencao-pend">Arquivo do DATASUS de ${a.ano}, ${a.data ? `gerado em ${dataBR(a.data)}` : "data não informada"}</span>` : "";
+}
+
 function linha(i, d, texto, detalhe = "") {
   const outra = i.semana && d.semana && (i.semana.ano !== d.semana.ano || i.semana.semana !== d.semana.semana);
   return `<li><button type="button" class="atencao-linha" data-agravo="${esc(i.agravo)}">
     <strong>${esc(i.nome)}</strong>: ${texto}
     ${outra ? `<span class="atencao-outra">semana ${i.semana.semana}${i.semana.ano !== d.semana.ano ? ` de ${i.semana.ano}` : ""}</span>` : ""}
-    ${detalhe}${pendencias(i, d.contagens_ocultas)}</button></li>`;
+    ${detalhe}${pendencias(i, d.contagens_ocultas)}${dataArquivo(i)}</button></li>`;
 }
 
 function acima(i, d) {

@@ -430,6 +430,28 @@ def test_rodape_mostra_a_data_de_cada_ano_do_periodo(navegador, endereco, tamanh
     pg.context.close()
 
 
+@pytest.mark.parametrize("tamanho", [COMPUTADOR, CELULAR], ids=["computador", "celular"])
+def test_exige_atencao_mostra_a_data_do_arquivo_de_cada_agravo(navegador, endereco, tamanho):
+    def atencao(rota):
+        r = rota.fetch()
+        d = r.json()
+        d["itens"] = [{**d["itens"][0], "agravo": cod, "nome": cod, "arquivo": arquivo} for cod, arquivo in (
+            ("DENG", {"ano": 2026, "data": "2026-05-12"}), ("HANS", {"ano": 2025, "data": None}), ("ZIKA", None))]
+        rota.fulfill(response=r, body=json.dumps(d))
+
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    pg.route("**/api/atencao*", atencao)
+    pg.goto(f"{endereco}/#/atencao")
+    pg.wait_for_selector(".atencao-linha", timeout=20000)
+    textos = {cod: pg.inner_text(f'.atencao-linha[data-agravo="{cod}"]') for cod in ("DENG", "HANS", "ZIKA")}
+    assert "Arquivo do DATASUS de 2026, gerado em 12/05/2026" in textos["DENG"]
+    assert "Arquivo do DATASUS de 2025, data não informada" in textos["HANS"]
+    assert "Arquivo do DATASUS" not in textos["ZIKA"]
+    assert sem_rolagem_lateral(pg)
+    ctx.close()
+
+
 ESTADO = """() => import('/static/js/nucleo/estado.js').then((m) => (
   { f: structuredClone(m.estado.f), clique: m.estado.cliqueFiltro, guardado: JSON.parse(localStorage.getItem('filtros')) }))"""
 

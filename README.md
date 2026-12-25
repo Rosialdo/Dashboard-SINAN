@@ -70,7 +70,8 @@ Também dá para atualizar sem abrir o painel, com dois cliques em `ATUALIZAR_DA
 **Filtros:** doença, anos, UF, municípios, residência ou local de notificação, confirmados,
 prováveis ou todas as notificações, sexo e faixa etária. **Limpar todos os filtros** volta ao recorte de quem
 abre o painel pela primeira vez. O rodapé mostra a data do arquivo do DATASUS de cada ano do período
-(menos em "Exige atenção esta semana", que não usa o agravo nem o período escolhidos).
+(em "Exige atenção esta semana", que não usa o agravo nem o período escolhidos, a data do arquivo mais recente
+usado aparece em cada agravo).
 
 Em **Favoritos**, dá para salvar os filtros escolhidos com um nome e abrir de novo com um clique. Eles ficam
 guardados só no navegador.
