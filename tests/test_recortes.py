@@ -1,4 +1,4 @@
-"""Pessoas indígenas e infecção fora do Brasil (ISSUE #51), só no modo local. Fichas inventadas."""
+"""Pessoas indígenas, imigrantes e infecção fora do Brasil (ISSUES #51 e #116), só no modo local. Fichas inventadas."""
 
 import json
 
@@ -27,7 +27,11 @@ FICHAS = [
 ]
 
 
-def _gravar(raiz, fichas, ano=2024, sem=(), agravo="DENG", uf="14"):
+# respostas da pergunta "Imigrante" da ficha da tuberculose: 2 "Sim", 3 "Não" e 4 sem resposta
+IMIGRANTE = ["1", "1", "2", "2", "2", "9", "0", None, " "]
+
+
+def _gravar(raiz, fichas, ano=2024, sem=(), agravo="DENG", uf="14", imigrante=None):
     n = len(fichas)
     df = pd.DataFrame({
         "DT_NOTIFIC": [f"{ano}0110"] * n, "DT_SIN_PRI": [f"{ano}0108"] * n, "SG_UF": [uf] * n, "SG_UF_NOT": [uf] * n,
@@ -35,6 +39,8 @@ def _gravar(raiz, fichas, ano=2024, sem=(), agravo="DENG", uf="14"):
         "CS_RACA": [f[2] for f in fichas], "COPAISINF": [f[3] for f in fichas],
         "CLASSI_FIN": [f[4] for f in fichas], "CS_SEXO": [f[5] for f in fichas],
     }).drop(columns=list(sem))
+    if imigrante:
+        df["POP_IMIG"] = imigrante
     pasta = raiz / "parquet" / agravo
     pasta.mkdir(parents=True, exist_ok=True)
     # as colunas do arquivo e as calculadas, como no processamento de verdade
@@ -127,7 +133,7 @@ def test_municipio_escolhido_mostra_so_ele(raiz):
 
 def test_ficha_sem_o_campo_nao_vira_zero(raiz):
     _gravar(raiz, FICHAS, sem=("CS_RACA", "COPAISINF"))
-    assert _perfil()["recortes"] == {"indigenas": None, "pais_infeccao": None}
+    assert _perfil()["recortes"] == {"indigenas": None, "imigrantes": None, "pais_infeccao": None}
     _gravar(raiz, FICHAS, sem=("COPAISINF",))
     r = _perfil()["recortes"]
     assert r["pais_infeccao"] is None and r["indigenas"]["total"]["indigenas"] == 3
@@ -140,7 +146,7 @@ def test_periodo_sem_nenhum_ano_baixado(raiz, campo, chave):
     assert (r["total"] if chave == "indigenas" else r)["casos"] == 0
     _gravar(raiz, FICHAS, sem=(campo,))
     r = _perfil("&ini=2023&fim=2023")["recortes"]
-    assert r[chave] is None and sum(v is None for v in r.values()) == 1
+    assert r[chave] is None and [c for c, v in r.items() if v is None and c != "imigrantes"] == [chave]
 
 
 def test_ano_sem_o_campo_fica_fora_da_conta(raiz):
@@ -158,6 +164,39 @@ def test_publicado_nao_entrega(raiz, monkeypatch, consulta):
     publico = _perfil(consulta, publico=True, monkeypatch=monkeypatch)
     assert "recortes" in local and "recortes" not in publico
     assert publico["raca"] == local["raca"]  # o quadro que já existia não muda
+
+
+def test_imigrantes_na_tuberculose(raiz):
+    _gravar(raiz, FICHAS, agravo="TUBE", imigrante=IMIGRANTE)
+    d = _perfil(agravo="TUBE")
+    # 9, 0, vazio e em branco: não informado, fora da base
+    assert d["recortes"]["imigrantes"] == {"casos": 9, "imigrantes": 2, "base": 5, "pct": 40.0, "nao_informado": 4,
+                                           "anos_sem_campo": []}
+    assert d["indicadores"]["casos"] == 9
+    assert _perfil(f"&mun={PACARAIMA}", agravo="TUBE")["recortes"]["imigrantes"]["base"] == 4
+
+
+def test_imigrantes_sem_nenhuma_resposta_nao_vira_zero_por_cento(raiz):
+    _gravar(raiz, FICHAS, agravo="TUBE", imigrante=["0"] * 9)
+    i = _perfil(agravo="TUBE")["recortes"]["imigrantes"]
+    assert (i["base"], i["pct"], i["nao_informado"]) == (0, None, 9)
+
+
+def test_imigrantes_so_onde_a_ficha_pergunta(raiz):
+    _gravar(raiz, FICHAS)
+    assert _perfil()["recortes"]["imigrantes"] is None
+    _gravar(raiz, FICHAS, agravo="TUBE", imigrante=IMIGRANTE)
+    _gravar(raiz, FICHAS, ano=2023, agravo="TUBE")
+    i = _perfil("&ini=2023&fim=2024", agravo="TUBE")["recortes"]["imigrantes"]
+    assert (i["casos"], i["anos_sem_campo"]) == (9, [2023])
+
+
+@pytest.mark.parametrize("consulta", ["", f"&mun={PACARAIMA}"])
+def test_publicado_nao_entrega_imigrantes(raiz, monkeypatch, consulta):
+    _gravar(raiz, FICHAS, agravo="TUBE", imigrante=IMIGRANTE)
+    assert "imigrantes" in json.dumps(_perfil(consulta, agravo="TUBE"))
+    publico = json.dumps(_perfil(consulta, agravo="TUBE", publico=True, monkeypatch=monkeypatch))
+    assert "imigra" not in publico.lower() and "recortes" not in publico
 
 
 def test_pais_nao_informado_da_tabela_oficial_e_nomes_repetidos(raiz):

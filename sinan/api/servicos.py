@@ -38,7 +38,8 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
                     "CONS_GRAV", "CONS_ABORT", "PROC_ABORT", "CIRCUNSTAN", "TP_CAUSA",  # ...gestação e aborto
                     "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
                     "LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST",  # ...e a amostra colhida depois da morte (paralisia flácida)
-                    "REL_TRAB", "REL_CAT"}  # ...e relação com o trabalho (violência)
+                    "REL_TRAB", "REL_CAT",  # ...e relação com o trabalho (violência)
+                    "POP_IMIG"}  # pessoa imigrante, na tuberculose (decisão de 25/12/2026, ISSUE #116)
 # na intoxicação, comunicação de acidente de trabalho e exposição no trabalho; nas outras fichas com CAT todo caso é do trabalho
 SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
                        ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),  # ventilação mecânica: só com a pessoa internada
@@ -661,7 +662,7 @@ def textos_simples(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil
+# ------------------------------------------------------------- pessoas indígenas, imigrantes e infecção fora do Brasil
 CIDADES_FRONTEIRA = {"140045", "140015"}  # Pacaraima e Bonfim (código do IBGE, 6 dígitos)
 
 
@@ -697,10 +698,24 @@ def indigenas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
                             **linha(m.casos, m.indigenas, m.nao_informado)} for m in t.itertuples()]}
 
 
+def imigrantes(f: cq.Filtro) -> dict | None:
+    """Casos em imigrantes, pela pergunta que só a ficha da tuberculose tem (1 Sim, 2 Não).
+    Vazio, 0 e 9 (ignorado) são "não informado" e ficam fora da base."""
+    r = cq.por_codigo(f, "POP_IMIG")
+    if r is None:
+        return None
+    d, fora = r
+    casos = d.set_index("codigo")["casos"]
+    total, sim = int(casos.sum()), int(casos.get("1", 0))
+    base = sim + int(casos.get("2", 0))
+    return {"casos": total, "imigrantes": sim, "base": base, "pct": _pct(sim, base), "nao_informado": total - base,
+            "anos_sem_campo": fora}
+
+
 def pais_infeccao(f: cq.Filtro) -> dict | None:
     """Casos com provável infecção fora do Brasil, por país. Código vazio, 0 ou fora da tabela
     oficial é "não informado": nunca conta como infecção no Brasil."""
-    r = cq.por_pais_infeccao(f)
+    r = cq.por_codigo(f, "COPAISINF")
     if r is None:
         return None
     d, fora = r

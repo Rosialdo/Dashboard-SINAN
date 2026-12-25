@@ -697,16 +697,17 @@ def test_publico_quadro_que_cita_morte_segue_a_regra(publico_dengue, dados_dengu
 
 
 @pytest.mark.parametrize("agravo, campo", [("IEXO", "CAT"), ("IEXO", "LOC_EXPO"), ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),
-                                           ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")])
-def test_publico_campo_sensivel_so_no_agravo_segue_a_regra(publico_dengue, dados_dengue, agravo, campo):
+                                           ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN"), ("TUBE", "POP_IMIG")])
+def test_publico_campo_sensivel_de_uma_ficha_segue_a_regra(publico_dengue, dados_dengue, agravo, campo):
     from sinan.api import app
     _gravar(dados_dengue, agravo, campo, {"2": 40, "9": 12, "1": 2})
     vid = next(v["id"] for v in publico_dengue.get(f"/api/variaveis?agravo={agravo}").json() if v["campo"] == campo)
     url = f"/api/variavel?agravo={agravo}&ini=2024&fim=2024&contagem=todas&id={vid}"
     v = publico_dengue.get(url).json()
     assert sorted(str(x) for x in _quadro(v["valores"]).values()) == ["40", "menos de 5", "não mostrado"]
-    com_mun = publico_dengue.get(f"{url}&mun=140010").json()
-    assert com_mun["valores"] == [] and "privacidade" in com_mun["aviso"]
+    for mun in ("140010", "140010,140045"):  # um município e uma regional, que chega como lista
+        com_mun = publico_dengue.get(f"{url}&mun={mun}").json()
+        assert com_mun["valores"] == [] and "privacidade" in com_mun["aviso"] and "total" not in com_mun
     with TestClient(app, base_url="http://localhost:8501") as local:
         for extra in ("", "&mun=140010"):
             assert sorted(r["casos"] for r in local.get(url + extra).json()["valores"]) == [2, 12, 40]

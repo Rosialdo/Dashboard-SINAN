@@ -496,13 +496,13 @@ def raca_por_municipio(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
                   WHERE {w} GROUP BY 1, 2 ORDER BY 1, 2""", p), fora
 
 
-def por_pais_infeccao(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
-    """(casos por código do país provável de infecção, anos sem o campo); código vazio vira texto vazio."""
-    r = _where_com_coluna(f, "COPAISINF")
+def por_codigo(f: Filtro, coluna: str) -> tuple[pd.DataFrame, list[int]] | None:
+    """(casos por código da ``coluna`` da ficha, anos sem o campo); código vazio vira texto vazio."""
+    r = _where_com_coluna(f, coluna)
     if r is None:
         return None
     w, p, fora = r
-    return _q(f"""SELECT coalesce(trim(CAST(COPAISINF AS VARCHAR)), '') codigo, count(*) casos
+    return _q(f"""SELECT coalesce(trim(CAST("{coluna}" AS VARCHAR)), '') codigo, count(*) casos
                   FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 1""", p), fora
 
 
