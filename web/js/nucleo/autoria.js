@@ -10,7 +10,7 @@ export const ETIQUETAS = ["Código Aberto", "UFRR", "PRISM", "Telessaúde", "PET
 export const INSTITUICOES = [
   { logo: "about_logo_prism.svg", alt: "Logo do PRISM Sistemas Embarcados", titulo: "Grupo de Pesquisa PRISM (UFRR)",
     descricao: "Sistemas Embarcados, Internet das Coisas e Computação Aplicada",
-    instituicao: "Universidade Federal de Roraima", link: "https://prism.ufrr.br" },
+    instituicao: "Universidade Federal de Roraima", link: "https://prismrr.com.br" },
   { logo: "about_telessaude_ufrr.svg", alt: "Logo do Telessaúde UFRR", titulo: "Núcleo de Telessaúde da UFRR",
     descricao: "PET-Saúde: Inovação e Saúde Digital",
     instituicao: "Universidade Federal de Roraima", link: "https://telessaude.ufrr.br" },

@@ -53,7 +53,7 @@ def test_links(abrir_autores):
     pg = abrir_autores()
     externos = pg.locator('.autores a[target="_blank"]')
     assert [a.get_attribute("href") for a in externos.all()] == [
-        "https://github.com/Rosialdo/Dashboard-SINAN", "https://prism.ufrr.br", "https://telessaude.ufrr.br"]
+        "https://github.com/Rosialdo/Dashboard-SINAN", "https://prismrr.com.br", "https://telessaude.ufrr.br"]
     assert {a.get_attribute("rel") for a in externos.all()} == {"noopener noreferrer"}
     assert pg.get_by_role("link", name="Enviar mensagem").get_attribute("href") == "mailto:prismufrr@gmail.com"
     assert pg.locator(".migalha a").get_attribute("href").startswith("#/visao-geral")
