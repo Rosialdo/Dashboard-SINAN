@@ -138,6 +138,20 @@ def test_celular_rola_so_a_tabela(abrir):  # noqa: F811
     assert abs(th["x"] - caixa["x"]) <= 2  # o nome da linha fica à vista
 
 
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
+def test_nome_das_colunas_fica_a_vista_ao_rolar(abrir, tamanho):  # noqa: F811
+    pg = abrir(tamanho)
+    escolher(pg, "#tab-linha", "mun")
+    escolher(pg, "#tab-coluna", "semana")
+    pg.evaluate("document.querySelector('#tab-cruzada .tabela-wrap').scrollLeft = 600")
+    pg.wait_for_timeout(100)
+    caixa, nome, primeira = (pg.locator(s).first.bounding_box() for s in (
+        "#tab-cruzada .tabela-wrap", "#tab-cruzada .nome-colunas", "#tab-cruzada thead th"))
+    assert pg.evaluate("document.querySelector('#tab-cruzada .tabela-wrap').scrollLeft") > 300
+    assert nome["x"] >= primeira["x"] + primeira["width"]  # ao lado da primeira coluna, não atrás dela
+    assert nome["x"] + nome["width"] <= caixa["x"] + caixa["width"]
+
+
 def test_publicado_sem_menu_e_sem_link(navegador, endereco):  # noqa: F811
     from sinan.api import app
 
