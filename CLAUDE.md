@@ -59,8 +59,8 @@ Decisões e roadmap: `docs/analise/2026-11-analise-e-roadmap.md`, seção 7.
 - No modo publicado, as **variáveis sensíveis** têm regra própria: gestação, evolução do caso (óbito),
   hospitalização, doença relacionada ao trabalho e os campos de cada ficha que tratam desses assuntos
   (`servicos.CAMPOS_SENSIVEIS` e `SENSIVEIS_NO_AGRAVO`; pergunte sempre a `servicos.sensivel(agravo, campo)`).
-  - **Com um município ou uma regional escolhida** (`Contexto.restrito`), elas não aparecem. A tabela e a
-    exportação por município não têm óbitos.
+  - **Com um município ou uma regional escolhida, ou com o DF, que tem um só município** (`Contexto.restrito`), elas
+    não aparecem. A tabela e a exportação por município não têm óbitos.
   - **Sem município nem regional**, os números de 1 a 4 viram "menos de 5", e outros viram "não mostrado"
     quando dariam para descobrir o número escondido pela conta de menos (`sinan/api/privacidade.py`). Os
     indicadores do topo (óbitos, letalidade, hospitalizados) seguem os quadros.

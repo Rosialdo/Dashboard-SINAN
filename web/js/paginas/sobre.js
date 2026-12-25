@@ -10,8 +10,10 @@ const PRIVACIDADE = `
       públicos do SINAN disponibilizados pelo Ministério da Saúde (DATASUS). Os dados do ano corrente são preliminares, e
       este painel não substitui as fontes oficiais.</p>
     <p>Nenhuma ficha individual é publicada. Para evitar a identificação de pessoas, gestação, evolução do caso (óbito),
-      hospitalização e doença relacionada ao trabalho não aparecem quando um ou mais municípios ou uma regional de saúde estão selecionados.</p>
-    <p>Sem município nem regional escolhidos, nessas mesmas informações os números de 1 a 4 aparecem como “menos de 5”.
+      hospitalização e doença relacionada ao trabalho não aparecem quando um ou mais municípios ou uma regional de saúde estão
+      selecionados. A curva por semana e os casos por mês também não aparecem. O Distrito Federal segue a mesma regra, porque tem um só município:
+      escolher o Distrito Federal é o mesmo que escolher Brasília.</p>
+    <p>Nos outros recortes, nessas mesmas informações os números de 1 a 4 aparecem como “menos de 5”.
       Para esse número não ser descoberto por uma conta de menos com o total, às vezes outro número do mesmo quadro também
       é escondido e aparece como “não mostrado”. Quando há muito poucos casos, o quadro inteiro não aparece. Por isso os
       quadros de gestação, evolução, hospitalização e relação com o trabalho, e os de óbitos e letalidade, podem não bater

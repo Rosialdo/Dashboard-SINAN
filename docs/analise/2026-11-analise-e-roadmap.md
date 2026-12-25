@@ -1096,6 +1096,12 @@ e o tipo de entrada da tuberculose ("Pós óbito"). Nos outros agravos esses cam
 botulismo e na hantavirose (indica internação) e, na violência, para o agressor "Patrão/Chefe" e o trabalho infantil
 (relação com o trabalho).
 
+**Distrito Federal (25/12/2026, ISSUE #109).** A UF de um só município segue a regra do município, porque escolher o DF
+dá o mesmo recorte que escolher Brasília. No site publicado, ficam escondidos as variáveis sensíveis, a curva por semana, a
+faixa histórica, os casos por mês e os números de "Exige atenção". Vale também sem UF escolhida, se o site só tiver dados
+do DF. O DF junto com outra UF do site continua recorte estadual. O modo local não muda. Detalhes em
+`docs/plans/issue-109.md`.
+
 **Risco que sobra.** Quem comparar pedidos com filtros diferentes (períodos, sexos, faixas etárias, contagens ou UFs)
 ainda pode chegar a um número pequeno pela diferença. O corte tira a facilidade, não o acesso: o DATASUS publica as
 fichas e o TabNet mostra os números exatos. É um risco aceito para o estudo.
