@@ -33,7 +33,7 @@ export async function montar(raiz, pedido) {
       ${quadro("hospitalizado", "Hospitalização", t, 160)}
     </div>
     ${estado.meta.publico ? "" : `<section class="card card-corpo" style="margin-bottom:14px" id="recortes" aria-labelledby="tit-recortes">
-      <h2 id="tit-recortes">Pessoas indígenas e infecção fora do Brasil</h2><div id="recortes-corpo">${esqueleto(240)}</div></section>`}
+      <h2 id="tit-recortes">Pessoas indígenas, imigrantes e infecção fora do Brasil</h2><div id="recortes-corpo">${esqueleto(240)}</div></section>`}
     <p class="card-sub">Procura outro campo da ficha de notificação? Veja em <a href="#/variaveis">Outras variáveis</a>.</p>`);
   let d;
   try { d = await api(`/api/perfil?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
@@ -72,7 +72,7 @@ function piramide(linhas) {
     { categoria: "Faixa etária (anos)", filtrar: (c, focar) => filtrarPeloGrafico({ faixa: [c] }, `faixa etária de ${c} anos`, focar) });
 }
 
-// ---------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil (só modo local)
+// ---------------------------------------------------------------- pessoas indígenas, imigrantes e infecção fora do Brasil (só modo local)
 const SEM_CAMPO = "Esta informação não existe na ficha desta doença, no período escolhido.";
 
 /** "33,3% (1 de 3)", sem quebrar a linha dentro dos parênteses. */
@@ -99,6 +99,17 @@ function indigenasHtml(i) {
         m.base ? parte(m.indigenas, m.base, m.pct) : m.casos ? "sem raça/cor informada" : "sem casos", fmt(m.nao_informado)]))}`;
 }
 
+function imigrantesHtml(m) {
+  if (!m) return `<p>${SEM_CAMPO}</p>`;
+  // com a maioria das fichas sem resposta, um percentual (ou um "0%") enganaria
+  const poucas = m.nao_informado > m.base;
+  return `<p>${!m.base ? `Não há ${termo()} com a pergunta respondida nestes filtros.`
+    : poucas ? `<b>${fmt(m.imigrantes)} de ${fmt(m.base)}</b> ${termo()} com a pergunta respondida são de pessoas imigrantes. A maioria das fichas está sem resposta, por isso o percentual não é mostrado.`
+    : `<b>${parte(m.imigrantes, m.base, m.pct)}</b> ${dosCasos()} com a pergunta respondida são de pessoas imigrantes.`}</p>
+    <p class="card-sub">Sem resposta: ${fmt(m.nao_informado)} de ${fmt(m.casos)} ${termo()}. Essas fichas ficam fora da conta. A resposta vem da pergunta “Imigrante” da ficha, que não diz de que país a pessoa veio.${estado.f.ini < 2015 ? " Nas fichas de Roraima, essa pergunta quase não foi respondida antes de 2015." : ""}</p>
+    ${anosFora(m.anos_sem_campo)}`;
+}
+
 function paisHtml(p) {
   if (!p) return `<p>${SEM_CAMPO}</p>`;
   return `<p>${p.base ? `<b>${parte(p.exterior, p.base, p.pct)}</b> ${dosCasos()} com país informado têm provável infecção fora do Brasil.` : `Não há ${termo()} com o país da provável infecção informado nestes filtros.`}</p>
@@ -113,6 +124,7 @@ const recortesHtml = (r) => `
     <div style="min-width:0"><h3>Pessoas indígenas</h3>${indigenasHtml(r.indigenas)}</div>
     <div style="min-width:0"><h3>Provável infecção fora do Brasil</h3>${paisHtml(r.pais_infeccao)}</div>
   </div>
+  <div id="recorte-imigrantes"><h3>Pessoas imigrantes</h3>${imigrantesHtml(r.imigrantes)}</div>
   <h3>O que não dá para mostrar</h3>
-  <p class="card-sub"><b>Casos em migrantes:</b> os arquivos do DATASUS não permitem separar pelo país de residência. Esse campo diz onde a pessoa mora, não de onde ela veio: quem migrou e mora no Brasil aparece como residente no Brasil. Se a ficha da doença tiver uma pergunta própria sobre imigrantes, como a de tuberculose, procure em <a href="#/variaveis">Outras variáveis</a>.</p>
+  <p class="card-sub"><b>Casos em migrantes nas outras doenças:</b> só a ficha da tuberculose pergunta se a pessoa é imigrante. Nas outras, o país de residência diz onde a pessoa mora, não de onde ela veio: quem migrou e mora no Brasil aparece como residente no Brasil.</p>
   <p class="card-sub"><b>Taxa de casos entre indígenas:</b> falta no painel a população indígena de cada município. O percentual acima é a parte dos casos que é de pessoas indígenas; não mede o risco de adoecer.</p>`;

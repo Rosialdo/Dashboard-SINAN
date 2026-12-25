@@ -1,18 +1,18 @@
-"""Bloco "Pessoas indígenas e infecção fora do Brasil" da tela de perfil, no navegador (ISSUE #51)."""
+"""Bloco "Pessoas indígenas, imigrantes e infecção fora do Brasil" da tela de perfil, no navegador (ISSUES #51 e #116)."""
 
 import pytest
 
 from tests.test_favoritos_navegador import publicado  # noqa: F401
 from tests.test_primeira_tela import CELULAR, NOTEBOOK, abrir, endereco, navegador, sem_rolagem_lateral  # noqa: F401
-from tests.test_recortes import FICHAS, PACARAIMA, _gravar, raiz  # noqa: F401
+from tests.test_recortes import FICHAS, IMIGRANTE, PACARAIMA, _gravar, raiz  # noqa: F401
 
 
 @pytest.fixture
 def perfil(raiz, abrir):  # noqa: F811
-    """Abre o perfil da dengue com as fichas inventadas (ou sem alguns campos)."""
-    def _abrir(tamanho=NOTEBOOK, sem=(), filtros=""):
-        _gravar(raiz, FICHAS, sem=sem)
-        pg = abrir("perfil?agravo=DENG&ini=2024&fim=2024&contagem=confirmados" + filtros, tamanho)
+    """Abre o perfil com as fichas inventadas (ou sem alguns campos)."""
+    def _abrir(tamanho=NOTEBOOK, sem=(), filtros="", agravo="DENG", ano=2024, imigrante=None):
+        _gravar(raiz, FICHAS, sem=sem, agravo=agravo, ano=ano, imigrante=imigrante)
+        pg = abrir(f"perfil?agravo={agravo}&ini={ano}&fim={ano}&contagem=confirmados" + filtros, tamanho)
         pg.wait_for_selector("#b-raca .barras")
         return pg
     return _abrir
@@ -43,8 +43,34 @@ def test_acompanha_o_filtro_de_municipio_e_de_notificacao(perfil):
 
 def test_doenca_sem_o_campo_nao_mostra_zero(perfil):
     pg = perfil(sem=("CS_RACA", "COPAISINF"))
-    assert pg.locator("#recortes p", has_text="Esta informação não existe na ficha desta doença").count() == 2
+    assert pg.locator("#recortes p", has_text="Esta informação não existe na ficha desta doença").count() == 3
     assert pg.locator("#recortes table").count() == 0
+
+
+def test_imigrantes_na_tuberculose(perfil):
+    pg = perfil(agravo="TUBE", imigrante=IMIGRANTE)
+    texto = pg.inner_text("#recorte-imigrantes")
+    assert "40,0% (2 de 5) dos casos com a pergunta respondida são de pessoas imigrantes" in texto
+    assert "Sem resposta: 4 de 9 casos" in texto and "antes de 2015" not in texto
+
+
+def test_imigrantes_com_poucas_respostas_nao_mostra_percentual(perfil):
+    pg = perfil(agravo="TUBE", ano=2012, imigrante=["2", "2"] + ["0"] * 7)
+    texto = pg.inner_text("#recorte-imigrantes")
+    assert "%" not in texto and "0 de 2 casos com a pergunta respondida" in texto
+    assert "Sem resposta: 7 de 9 casos" in texto and "antes de 2015" in texto
+
+
+def test_imigrantes_sem_nenhuma_resposta(perfil):
+    texto = perfil(agravo="TUBE", imigrante=["0"] * 9).inner_text("#recorte-imigrantes")
+    assert "Não há casos com a pergunta respondida nestes filtros" in texto and "%" not in texto
+
+
+def test_imigrantes_em_doenca_sem_a_pergunta(perfil):
+    pg = perfil(CELULAR)
+    assert "Esta informação não existe na ficha desta doença" in pg.inner_text("#recorte-imigrantes")
+    assert "só a ficha da tuberculose" in pg.inner_text("#recortes")
+    assert sem_rolagem_lateral(pg)
 
 
 def test_cabe_no_celular_e_rola_pelo_teclado(perfil):
