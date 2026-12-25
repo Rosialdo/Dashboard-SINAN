@@ -660,7 +660,7 @@ def textos_simples(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ------------------------------------------------------------- pessoas indígenas e infecção fora do Brasil
+# ------------------------------------------------------------- pessoas indígenas, imigrantes e infecção fora do Brasil
 CIDADES_FRONTEIRA = {"140045", "140015"}  # Pacaraima e Bonfim (código do IBGE, 6 dígitos)
 
 
@@ -696,10 +696,24 @@ def indigenas(f: cq.Filtro, area: tuple[str, ...]) -> dict | None:
                             **linha(m.casos, m.indigenas, m.nao_informado)} for m in t.itertuples()]}
 
 
+def imigrantes(f: cq.Filtro) -> dict | None:
+    """Casos em imigrantes, pela pergunta que só a ficha da tuberculose tem (1 Sim, 2 Não).
+    Vazio, 0 e 9 (ignorado) são "não informado" e ficam fora da base."""
+    r = cq.por_codigo(f, "POP_IMIG")
+    if r is None:
+        return None
+    d, fora = r
+    casos = d.set_index("codigo")["casos"]
+    total, sim = int(casos.sum()), int(casos.get("1", 0))
+    base = sim + int(casos.get("2", 0))
+    return {"casos": total, "imigrantes": sim, "base": base, "pct": _pct(sim, base), "nao_informado": total - base,
+            "anos_sem_campo": fora}
+
+
 def pais_infeccao(f: cq.Filtro) -> dict | None:
     """Casos com provável infecção fora do Brasil, por país. Código vazio, 0 ou fora da tabela
     oficial é "não informado": nunca conta como infecção no Brasil."""
-    r = cq.por_pais_infeccao(f)
+    r = cq.por_codigo(f, "COPAISINF")
     if r is None:
         return None
     d, fora = r
