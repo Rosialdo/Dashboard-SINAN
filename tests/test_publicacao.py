@@ -291,7 +291,7 @@ def test_mapa_publico_nao_mostra_contagem_semanal(cliente_publico, monkeypatch):
 
 # ---------------------------------------------------------------- exige atenção
 CHAVES_ITEM = {"agravo", "nome", "semana", "estado", "motivo_historico", "casos", "esperado_ate", "faixa_zero",
-               "municipios_acima", "em_aberto_60"}
+               "municipios_acima", "em_aberto_60", "arquivo"}
 
 
 @pytest.mark.usefixtures("cache_limpo")
@@ -340,6 +340,17 @@ def test_atencao_publico_oculta_contagens_municipais(cliente_publico, municipio,
     for i in d["itens"]:
         assert i["casos"] is None and i["esperado_ate"] is None and i["em_aberto_60"] is None
         assert i["estado"] == "acima" and i["faixa_zero"] is False
+
+
+@pytest.mark.usefixtures("cache_limpo")
+def test_atencao_publico_mostra_a_data_do_arquivo(cliente_publico, municipio, monkeypatch):
+    from sinan import processar
+    _dois_acima(monkeypatch)
+    monkeypatch.setattr(processar, "ler_inventario", lambda: {
+        f"{a}_2026": {"agravo": a, "ano": 2026, "data_ftp": "05-12-26 03:32PM"} for a in ("DENG", "HANS")})
+    for recorte in ("", f"&mun={municipio}"):
+        itens = cliente_publico.get(f"/api/atencao?agravo=ACBI{recorte}").json()["itens"]
+        assert [i["arquivo"] for i in itens] == [{"ano": 2026, "data": "2026-05-12"}] * 2
 
 
 @pytest.mark.usefixtures("cache_limpo")

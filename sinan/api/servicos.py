@@ -521,9 +521,11 @@ def alerta_municipios(f: cq.Filtro, area: tuple[str, ...]) -> tuple[dict | None,
 _ORDEM_ESTADO = {"acima": 0, "dentro": 1, "abaixo": 1, "sem_historico": 2, "sem_dados_periodo": 3, "erro": 4}
 
 
-def _item_sem_nivel(a: str, estado: str, semana: dict | None = None, motivo: str | None = None) -> dict:
+def _item_sem_nivel(a: str, estado: str, semana: dict | None = None, motivo: str | None = None,
+                    arquivo: dict | None = None) -> dict:
     return {"agravo": a, "nome": cat.obter(a).nome, "semana": semana, "estado": estado, "motivo_historico": motivo,
-            "casos": None, "esperado_ate": None, "faixa_zero": False, "municipios_acima": [], "em_aberto_60": None}
+            "casos": None, "esperado_ate": None, "faixa_zero": False, "municipios_acima": [], "em_aberto_60": None,
+            "arquivo": arquivo}
 
 
 def atencao_item(a: str, ctx) -> dict:
@@ -536,14 +538,16 @@ def atencao_item(a: str, ctx) -> dict:
                 sem_fim=None)
     if not semana_coberta(s, d, cq.anos_notificacao_cobertos(a, ufs_da_serie(f, ctx.area))):
         return _item_sem_nivel(a, "sem_dados_periodo", s)
+    # o último ano que a semana exige baixado; no inventário pode haver um mais novo, ainda sem fichas
+    arquivo = {"ano": d.year, "data": processar.data_do_arquivo(processar.ler_inventario().get(f"{a}_{d.year}", {}))}
     ini, fim = janela_pendencias(s)
     disp = cache.memo(("classificacao", a, ini, fim), lambda: cq.classificacao_disponivel(a, ini, fim))  # lê o agravo inteiro
     if disp is None:  # inventário coberto, mas nenhuma ficha nos anos: 0 casos seria falso
-        return _item_sem_nivel(a, "sem_dados_periodo", s)
+        return _item_sem_nivel(a, "sem_dados_periodo", s, arquivo=arquivo)
     pend = cq.em_aberto_60(replace(filtro_da_serie(f, ctx.area), ano_ini=ini, ano_fim=fim), d) if disp else None
     canal, motivo = canal_endemico(f, ctx.area)
     if canal is None:
-        return {**_item_sem_nivel(a, "sem_historico", s, motivo), "em_aberto_60": pend}
+        return {**_item_sem_nivel(a, "sem_historico", s, motivo, arquivo), "em_aberto_60": pend}
     sem = curva_semanal(f, ctx.area)  # a mesma contagem da faixa
     casos = int(sem.loc[sem["sem_epi"] == s["semana"], "casos"].sum())
     faixa = next(x for x in canal["semanas"] if x["sem_epi"] == s["semana"])
@@ -551,7 +555,7 @@ def atencao_item(a: str, ctx) -> dict:
     nomes = nomes_municipios()
     al = alerta_municipios(f, ctx.area)[1]
     al = al[al["alerta"] == "acima"].sort_values(["casos_semana", "cod6"], ascending=[False, True])
-    return {**_item_sem_nivel(a, str(nivel_alerta(pd.Series([casos]), pd.Series([q1]), pd.Series([q3])).iloc[0]), s),
+    return {**_item_sem_nivel(a, str(nivel_alerta(pd.Series([casos]), pd.Series([q1]), pd.Series([q3])).iloc[0]), s, arquivo=arquivo),
             "casos": casos, "esperado_ate": float(q3), "faixa_zero": bool(q3 == 0),
             "municipios_acima": [{"cod6": r.cod6, "municipio": nomes.get(r.cod6, r.cod6),
                                   "casos_semana": int(r.casos_semana), "esperado_ate": float(r.esperado_ate),
