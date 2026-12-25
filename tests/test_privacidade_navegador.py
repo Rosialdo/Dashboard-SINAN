@@ -4,7 +4,9 @@ import pytest
 
 from tests.test_favoritos_navegador import publicado  # noqa: F401
 from tests.test_primeira_tela import CELULAR, NOTEBOOK, abrir, endereco, navegador, sem_rolagem_lateral  # noqa: F401
-from tests.test_publicacao import DENGUE, PEQUENOS, _gravar_dengue
+from tests.test_publicacao import DENGUE, PEQUENOS, _gravar_dengue, gravar_df
+
+RESTRITO = 'import("/static/js/nucleo/filtros.js").then((f) => f.recorteRestrito())'
 
 
 @pytest.fixture
@@ -53,3 +55,29 @@ def test_mapa_e_outras_variaveis(tela):
     pg.wait_for_selector("#var-corpo .barras.com-oculto")
     assert "55 " in pg.inner_text("#var-sub")  # o total continua exato
     assert "80,0%" in pg.inner_text("#var-corpo")  # e é a base do percentual: 44 de 55
+
+
+# ---------------------------------------------------------------- o DF segue a regra do município (ISSUE #109)
+@pytest.mark.parametrize("ufs, extra", [(["DF", "RR"], "&ufs=DF"), (["DF"], "")])
+def test_df_no_site_publicado_mostra_o_motivo(publicado, dados_dengue, abrir, ufs, extra):  # noqa: F811
+    gravar_df(dados_dengue, ufs)
+    pg = abrir(f"perfil?{DENGUE}{extra}", NOTEBOOK)
+    pg.wait_for_selector("#b-raca .barras")
+    assert "recorte por município" in pg.inner_text("#b-evolucao")
+    assert "Distrito Federal" in pg.inner_text("#b-evolucao")
+    assert "não mostrado por município" in pg.inner_text("#kpis")
+    pg.evaluate("location.hash = location.hash.replace('perfil', 'visao-geral')")
+    pg.wait_for_selector("#g-mes .card-sub")
+    assert "Distrito Federal" in pg.inner_text("#g-semana") and "Distrito Federal" in pg.inner_text("#g-mes")
+    assert pg.evaluate(RESTRITO) is True
+    pg.evaluate("location.hash = location.hash.replace('visao-geral', 'mapa')")
+    pg.wait_for_selector("#lateral .mini-kpis")
+    assert "Todos os municípios" in pg.inner_text("#lateral") and "Óbitos" not in pg.inner_text("#lateral")
+
+
+def test_df_no_painel_instalado_nao_muda(dados_dengue, abrir):  # noqa: F811
+    gravar_df(dados_dengue, ["DF"])
+    pg = abrir(f"visao-geral?{DENGUE}&ufs=DF", NOTEBOOK)  # espera a curva por semana
+    pg.wait_for_selector("#g-mes .main-svg")
+    assert "não mostrado" not in pg.inner_text("#kpis")
+    assert pg.evaluate(RESTRITO) is False

@@ -1,13 +1,13 @@
 /* Quadros de indicadores do topo (notificações, confirmados, incidência...). */
 
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, anosPopulacaoGrupo, recorteMunicipal, termo, textoGrupo } from "../nucleo/filtros.js";
+import { agravoAtual, anosPopulacaoGrupo, recorteRestrito, termo, textoGrupo } from "../nucleo/filtros.js";
 import { ico } from "../nucleo/icones.js";
 import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { cap, dataBR, esc, fmt } from "../nucleo/util.js";
 import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 
-export const PRIVADO = "Não mostrado no recorte por município ou regional de saúde, para proteger a privacidade das pessoas.";
+export const PRIVADO = "Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), para proteger a privacidade das pessoas.";
 /** Site publicado, sem município: o servidor corta contagens de 1 a 4 (sinan/api/privacidade.py). */
 export const CORTADO = "Para proteger a privacidade das pessoas, números de 1 a 4 aparecem como “menos de 5”. “Não mostrado” pode ser qualquer número: fica escondido para não dar para calcular outro pela diferença.";
 export const POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas.";
@@ -19,7 +19,7 @@ export const POUCOS = "Não mostrado: há poucos casos com estes filtros, e os n
  */
 export function esqueletoKpis() {
   const ag = agravoAtual(), f = estado.f;
-  const privado = estado.meta.publico && recorteMunicipal(); // o servidor não manda óbitos nem variação
+  const privado = recorteRestrito(); // o servidor não manda óbitos nem variação
   // o servidor só calcula a variação com o ano anterior baixado (servicos.variacao_ano_anterior)
   const variacao = !privado && ag.anos.includes(f.fim - 1)
     ? { ano: f.fim, ano_anterior: f.fim - 1, semana: 1, notificacoes: 88, confirmados: 88, obitos: estado.meta.publico ? null : 88 } : null;
@@ -46,7 +46,7 @@ export function htmlKpis(ind) {
   const ag = agravoAtual();
   const t = termo();
   const ocultos = ind.ocultos || {}; // site publicado: textos no lugar dos números cortados
-  const privado = ind.obitos === null && !ocultos.obitos; // site publicado com município escolhido
+  const privado = ind.obitos === null && !ocultos.obitos; // site publicado com recorte por município
   const texto = (chave) => `<span class="kpi-oculto">${esc(ocultos[chave])}</span>`;
   const valor = (chave) => ocultos[chave] ? texto(chave) : fmt(ind[chave]);
   const motivo = (...chaves) => chaves.some((c) => ocultos[c]) ? ` ${CORTADO}` : "";
