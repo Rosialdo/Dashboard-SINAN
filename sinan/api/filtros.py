@@ -34,11 +34,12 @@ class Contexto:
     filtro: cq.Filtro
     area: tuple[str, ...]
     publico: bool = False
+    um_municipio: bool = False  # as UFs do recorte têm, juntas, um só município (o DF)
 
     @property
     def restrito(self) -> bool:
-        """Site publicado com município escolhido: variáveis sensíveis não aparecem (privacidade)."""
-        return self.publico and bool(self.filtro.municipios)
+        """Site publicado com recorte municipal: variáveis sensíveis não aparecem (privacidade)."""
+        return self.publico and (bool(self.filtro.municipios) or self.um_municipio)
 
 
 # o canal endêmico não depende do ano inicial: o servidor guarda mais anos sem a tela crescer
@@ -52,6 +53,14 @@ def lista(valor: str | None) -> tuple[str, ...]:
 def area_base() -> list[str]:
     """UFs escolhidas na tela "Baixar dados" (sem o "BR")."""
     return [u for u in config.carregar_config()["ufs"] if u in config.UFS.values()]
+
+
+def um_municipio(ufs: tuple[str, ...]) -> bool:
+    """As UFs do recorte têm um só município? Escolher o DF é o mesmo que escolher Brasília (ISSUE #109)."""
+    base = [] if "BR" in config.carregar_config()["ufs"] else area_base()
+    # uma UF de fora da base (ou que não existe) ao lado do DF quase não soma fichas: não tira a restrição
+    recorte = [u for u in ufs if u in base] or list(ufs) or base
+    return len(cq.municipios_da_uf(recorte)) == 1
 
 
 def anos(agravo: str) -> list[int]:
@@ -108,7 +117,8 @@ def contexto(
                   lista(ufs), lista(mun), contagem, lista(sexo), lista(faixa),
                   *semanas(semini, semfim, request.app.state.publico))
     area = list(f.ufs) or area_base() or ufs_presentes(agravo)[:1]
-    return Contexto(f, tuple(area), request.app.state.publico)
+    publico = request.app.state.publico
+    return Contexto(f, tuple(area), publico, publico and um_municipio(f.ufs))
 
 
 # atalho para as rotas: ``def api_visao(ctx: Filtros)``

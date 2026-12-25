@@ -45,7 +45,8 @@ SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
                        ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")}  # agressor patrão ou chefe e trabalho infantil
 # em alguns agravos, outros campos têm resposta que cita morte ("Declaração de Óbito", "Pós óbito")
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
-AVISO_PRIVACIDADE = "Não mostrado no recorte por município, para proteger a privacidade das pessoas."
+AVISO_PRIVACIDADE = ("Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), "
+                     "para proteger a privacidade das pessoas.")
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 

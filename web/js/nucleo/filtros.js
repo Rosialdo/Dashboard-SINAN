@@ -48,8 +48,14 @@ export function municipiosDaArea() {
   return m.municipios.filter((x) => !ufs.length || ufs.includes(x.uf));
 }
 
-/** Há recorte por município (um, vários ou uma regional)? No site publicado, esconde o que é sensível. */
+/** Há recorte por município (um, vários ou uma regional)? */
 export function recorteMunicipal() { return estado.f.mun.length > 0 || !!estado.f.reg; }
+
+/** O site publicado esconde o que é sensível neste recorte? Vale também para a UF de um só município, o DF
+    (como Contexto.restrito, em sinan/api/filtros.py). */
+export function recorteRestrito() {
+  return estado.meta.publico && (recorteMunicipal() || municipiosDaArea().length === 1);
+}
 
 /** O único município escolhido, ou null. */
 export function municipioUnico() { return estado.f.mun.length === 1 ? estado.f.mun[0] : null; }

@@ -786,3 +786,71 @@ def test_publico_quadro_e_indicador_juntos_nunca_tem_uma_so_solucao(monkeypatch)
             assert len({o for o, _ in sol}) > 1, (totais, q, sol)
         if q and dict(q).get(obito) == "menos de 5":
             assert len({todos for _, todos in sol}) > 1, (totais, q, sol)
+
+
+# ---------------------------------------------------------------- UF de um só município: o DF é Brasília (ISSUE #109)
+BRASILIA = {"SG_UF": "53", "SG_UF_NOT": "53", "ID_MN_RESI": "530010", "ID_MUNICIP": "530010"}
+ROTAS_109 = ("visao", "mapa", "perfil", "atencao", "variavel")
+
+
+def gravar_df(raiz, ufs: list[str]):
+    """Dengue 2024 fictícia de Brasília (e de Boa Vista, se RR estiver em ``ufs``), com ``ufs`` como base do painel."""
+    _gravar_dengue(raiz, [(n, {**c, **BRASILIA}) for n, c in PEQUENOS] + (PEQUENOS if "RR" in ufs else []))
+    config.salvar_config({**config.carregar_config(), "ufs": ufs})
+
+
+def _restrito(c, extra: str) -> bool:
+    d = c.get(f"/api/visao?{DENGUE}{extra}").json()
+    assert d["contagens_ocultas"] == (d["semana"] is None) == (d["mes"] is None)
+    return d["contagens_ocultas"]
+
+
+@pytest.mark.parametrize("ufs, extra", [
+    (["DF", "RR"], "&ufs=DF"), (["BR"], "&ufs=DF"), (["DF", "RR"], "&ufs=DF,DF"), (["DF", "RR"], "&ufs=DF,ZZ"),
+    (["DF"], "&ufs=DF"), (["DF"], ""), (["DF"], "&ufs=DF,RR"), (["RR"], "&ufs=DF"),
+    (["DF", "RR"], "&ufs=DF&local=not")])
+def test_publico_df_segue_a_regra_do_municipio(publico_dengue, dados_dengue, ufs, extra):
+    gravar_df(dados_dengue, ufs)
+    assert _restrito(publico_dengue, extra)
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}{extra}").json()
+    assert d["evolucao"] is None and d["hospitalizado"] is None and d["indicadores"]["obitos"] is None
+    assert _variavel(publico_dengue, "CS_GESTANT", DENGUE + extra)["valores"] == []
+
+
+def test_publico_df_responde_o_mesmo_que_brasilia(publico_dengue, dados_dengue):
+    gravar_df(dados_dengue, ["DF", "RR"])
+    for rota in ROTAS_109:
+        df, brasilia = (publico_dengue.get(f"/api/{rota}?{DENGUE}&{r}").json() for r in ("ufs=DF", "mun=530010"))
+        if rota == "mapa":  # a tabela difere só na regional e na incidência suavizada, que não são sensíveis
+            df, brasilia = df["indicadores"], brasilia["indicadores"]
+        assert df == brasilia, rota
+
+
+def test_publico_atencao_do_df_sem_numeros(publico_dengue, dados_dengue, monkeypatch):
+    from tests.test_atencao import simular
+
+    gravar_df(dados_dengue, ["DF", "RR"])
+    simular(monkeypatch, {"DENG": {"casos": 9}})  # as fichas fictícias não têm histórico: os números já sairiam vazios
+
+    def numeros(ufs):
+        (i,) = publico_dengue.get(f"/api/atencao?{DENGUE}&ufs={ufs}").json()["itens"]
+        assert i["estado"] == "acima"  # o nível continua à mostra
+        return i["casos"], i["esperado_ate"], i["em_aberto_60"]
+    assert numeros("DF") == (None, None, None)
+    assert numeros("DF,RR") == (9, 5.0, 2)
+
+
+@pytest.mark.parametrize("ufs, extra", [
+    (["DF", "RR"], ""), (["DF", "RR"], "&ufs=DF,RR"), (["DF", "RR"], "&ufs=RR"), (["BR"], "")])
+def test_publico_outros_recortes_continuam_estaduais(publico_dengue, dados_dengue, ufs, extra):
+    gravar_df(dados_dengue, ufs)
+    assert not _restrito(publico_dengue, extra)
+
+
+def test_local_df_continua_com_tudo(dados_dengue):
+    from sinan.api import app
+
+    gravar_df(dados_dengue, ["DF"])
+    with TestClient(app, base_url="http://localhost:8501") as c:
+        assert not _restrito(c, "&ufs=DF")
+        assert c.get(f"/api/visao?{DENGUE}&ufs=DF").json()["indicadores"]["obitos"] == 3

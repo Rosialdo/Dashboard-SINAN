@@ -6,7 +6,7 @@ import { botaoImagem, definirRedesenho, dicaFiltro, layoutBase, plot } from "../
 import { esqueletoKpis, mostrarKpis, POUCOS, PRIVADO } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
-import { agravoAtual, filtrarPeloGrafico, query, recorteMunicipal, termo } from "../nucleo/filtros.js";
+import { agravoAtual, filtrarPeloGrafico, query, recorteRestrito, termo } from "../nucleo/filtros.js";
 import { $, cap, css, esc, fmt } from "../nucleo/util.js";
 
 const QUADROS = ["raca", "situacao", "classificacao", "evolucao", "criterio", "hospitalizado"];
@@ -42,7 +42,7 @@ export async function montar(raiz, pedido) {
   for (const k of QUADROS) {
     const el = $(`#b-${k}`);
     if (!el) continue;
-    if (d[k] === null) el.innerHTML = `<p class="card-sub">${recorteMunicipal() ? PRIVADO : POUCOS}</p>`; // site publicado
+    if (d[k] === null) el.innerHTML = `<p class="card-sub">${recorteRestrito() ? PRIVADO : POUCOS}</p>`; // site publicado
     else el.innerHTML = d[k].length ? barrasHtml(d[k], TOTAL_CASOS.has(k) ? d.indicadores.casos : undefined) : `<p class="card-sub">Sem informação.</p>`;
   }
   if (d.recortes) $("#recortes-corpo").innerHTML = recortesHtml(d.recortes); // o site publicado não recebe
