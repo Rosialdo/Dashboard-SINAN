@@ -47,7 +47,7 @@ http://{$SINAN_HOSTS} {
 	}
 
 	# api: consultas ao DuckDB, as mais caras. geral: o resto do site também passa pelo único processo do painel;
-	# a página faz 47 pedidos a cada carga (estáticos com no-cache), então 300 dão ~6 recargas seguidas
+	# a página faz 66 pedidos a cada carga (estáticos com no-cache), então 300 dão ~4 recargas seguidas
 	rate_limit {
 		zone api {
 			match {

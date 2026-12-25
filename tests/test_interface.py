@@ -120,6 +120,11 @@ def test_menu_poe_variaveis_no_fim_como_avancado():
     assert analise[1:4] == ["visao-geral", "mapa", "perfil"]
 
 
+def test_autores_no_menu_depois_de_sobre_os_dados():
+    paginas = _paginas()
+    assert paginas[paginas.index(("sobre", "GESTÃO")) + 1] == ("sobre-os-autores", "GESTÃO")
+
+
 def test_variaveis_continua_com_montador():
     roteador = (WEB / "js" / "roteador.js").read_text(encoding="utf-8")
     assert '"variaveis": variaveis.montar' in roteador

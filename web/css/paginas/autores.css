@@ -1,0 +1,49 @@
+/* Tela Sobre os autores: iniciativa, aviso, instituições e contato. */
+
+.autores p { margin: 6px 0 0; color: var(--text-2); }
+.autores .migalha { margin: 0 0 2px; color: var(--muted); }
+.autores a:not(.btn):hover { color: var(--accent-hover); }
+.autores .btn { text-decoration: none; white-space: normal; }
+
+.autores-iniciativa { padding: 40px 20px; margin-bottom: 14px; border-color: var(--info-border); text-align: center; }
+.autores-iniciativa h2 { font-size: 26px; }
+.autores-iniciativa p { max-width: 1100px; margin: 12px auto 0; font-size: 16px; color: var(--text); }
+
+.autores-aviso { align-items: flex-start; padding: 14px 18px; margin-bottom: 14px; }
+.autores-aviso p { color: inherit; margin-top: 4px; }
+
+.autores-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.autores-inst { display: flex; align-items: center; gap: 20px; padding: 20px; }
+.autores-inst > div { min-width: 0; }
+.autores-logo { width: 150px; height: auto; flex: none; }
+.autores-logo[src*="telessaude"] { width: 135px; }
+[data-theme="dark"] .autores-logo { background: #fff; border-radius: 10px; padding: 8px; } /* o cinza do PRISM some no fundo escuro */
+
+.autores-contato { margin-bottom: 14px; }
+.autores-contato > .grade { margin-bottom: 0; }
+.autores-item { display: flex; gap: 14px; margin-top: 14px; }
+.autores-item > div:last-child { min-width: 0; }
+.autores-item p { margin-top: 0; }
+.autores-icone { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.autores .autores-email { font-size: 18px; font-weight: 700; color: var(--accent-text); overflow-wrap: anywhere; }
+.autores-botoes, .autores-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.autores-tags { padding: 0; list-style: none; }
+.autores-tags .pilula { margin-top: 0; }
+
+/* sem isto o subtítulo longo espreme os botões e um fica sobre o outro */
+@media (min-width: 901px) {
+  .autores .cabecalho-acoes { flex: none; }
+}
+/* telas menores */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .autores-logo, .autores-logo[src*="telessaude"] { width: 110px; }
+}
+@media (max-width: 1023px) {
+  .autores-2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .autores-inst { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 360px) {
+  .autores .autores-email { font-size: 16px; } /* o endereço inteiro numa linha */
+}
