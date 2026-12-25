@@ -24,6 +24,7 @@ def test_bloco_com_total_municipios_e_paises(perfil):
     assert "50,0% (3 de 6) dos casos confirmados com raça/cor informada são de pessoas indígenas" in texto
     assert "Raça/cor não informada: 2 de 8" in texto and "País não informado: 4 de 8" in texto
     assert "GUIANA" in texto and "VENEZUELA" in texto and "não são contadas como infecção no Brasil" in texto
+    assert "nomes dos países são os da tabela do TabNet" in texto
     assert "Casos em migrantes" in texto and "Taxa de casos entre indígenas" in texto
     assert "sem casos" in pg.locator("#recortes tbody tr", has_text="Bonfim").inner_text()
 
