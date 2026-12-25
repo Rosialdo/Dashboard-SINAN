@@ -16,8 +16,9 @@ class ProtecaoLocal:
       pedir permissão (CORS) antes de enviar isso de outro site, e o servidor
       nunca dá essa permissão.
 
-    No modo publicado (``hosts_extras`` não vazio) aceita também esses domínios,
-    com origem ``https://``, e só pedidos de leitura (GET, HEAD, OPTIONS).
+    No modo publicado (``hosts_extras`` não vazio) aceita também esses domínios
+    como ``Host``, só aceita ``Origin`` ``https://`` de um deles e só pedidos de
+    leitura (GET, HEAD, OPTIONS).
     """
 
     HOSTS = {"localhost", "127.0.0.1", "[::1]"}
@@ -32,13 +33,19 @@ class ProtecaoLocal:
             return host.split("]", 1)[0] + "]"
         return host.rsplit(":", 1)[0]
 
+    def _origens_aceitas(self, host: str) -> set[str]:
+        if self.hosts_extras:
+            # publicado: a página só existe em https:// (o proxy redireciona o http://); atrás do proxy
+            # o Host pode ser o endereço interno, mas a origem continua sendo o domínio
+            return {f"https://{h}" for h in self.hosts_extras}
+        return {f"http://{host}"}  # computador: a página e a API estão no mesmo endereço
+
     def motivo_bloqueio(self, metodo: str, cab: dict[str, str]) -> str | None:
         host = cab.get("host", "")
         if self._nome_host(host).lower() not in self.HOSTS | self.hosts_extras:
             return "Host não permitido."
         origem = cab.get("origin")
-        # atrás do proxy com HTTPS o navegador manda https://, e o Host pode ser o local
-        if origem is not None and origem != f"http://{host}" and origem not in {f"https://{h}" for h in self.hosts_extras}:
+        if origem is not None and origem not in self._origens_aceitas(host):
             return "Origem não permitida."
         if self.hosts_extras and metodo not in ("GET", "HEAD", "OPTIONS"):
             return "Ação não permitida."

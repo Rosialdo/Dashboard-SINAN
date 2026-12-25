@@ -16,7 +16,14 @@ import pandas as pd
 
 from . import agravos as cat
 from . import processar
-from .config import ARQ_MUNICIPIOS, ARQ_POPULACAO, PASTA_PARQUET
+from .config import (
+    ARQ_MUNICIPIOS,
+    ARQ_POPULACAO,
+    ARQ_POPULACAO_SEXO_IDADE,
+    ARQ_REGIONAIS,
+    ARQ_UNIDADES,
+    PASTA_PARQUET,
+)
 
 _local = threading.local()
 _base: duckdb.DuckDBPyConnection | None = None
@@ -41,10 +48,16 @@ def _conexao_base() -> duckdb.DuckDBPyConnection:
     with _base_lock:
         if _base is None:
             con = duckdb.connect()
-            con.execute(f"CREATE TABLE mun AS SELECT * FROM read_csv({_sql_texto(ARQ_MUNICIPIOS.as_posix())}, all_varchar=true)")
+            con.execute(f"""CREATE TABLE mun AS SELECT m.*, r.regional_cod, r.regional
+                            FROM read_csv({_sql_texto(ARQ_MUNICIPIOS.as_posix())}, all_varchar=true) m
+                            LEFT JOIN read_csv({_sql_texto(ARQ_REGIONAIS.as_posix())}, all_varchar=true) r USING (cod6)""")
             con.execute(f"""CREATE TABLE pop AS SELECT cod6, CAST(ano AS INTEGER) AS ano,
                             CAST(populacao AS BIGINT) AS populacao
                             FROM read_csv({_sql_texto(ARQ_POPULACAO.as_posix())}, types={{'cod6': 'VARCHAR'}})""")
+            # uma coluna por faixa no arquivo; aqui, uma linha por município, ano, sexo e faixa
+            con.execute(f"""CREATE TABLE pop_si AS UNPIVOT (SELECT * FROM read_csv(
+                            {_sql_texto(ARQ_POPULACAO_SEXO_IDADE.as_posix())}, types={{'cod6': 'VARCHAR'}}))
+                            ON COLUMNS(* EXCLUDE (cod6, ano, sexo)) INTO NAME faixa VALUE populacao""")
             _base = con
         return _base
 
@@ -106,6 +119,9 @@ class Filtro:
     contagem: str = "confirmados"  # "confirmados", "provaveis" (exceto descartados) ou "todas"
     sexo: tuple[str, ...] = ()
     faixas: tuple[str, ...] = ()
+    sem_ini: int | None = None  # semanas epidemiológicas (os dois juntos ou nenhum)
+    sem_fim: int | None = None
+    ate_ano_seguinte: bool = False  # só fichas notificadas até o ano seguinte ao da semana (curva e faixa histórica)
 
     @property
     def col_uf(self) -> str:
@@ -117,6 +133,13 @@ class Filtro:
 
     def where(self) -> tuple[str, list]:
         cond, params = ["ano BETWEEN ? AND ?"], [self.ano_ini, self.ano_fim]
+        if self.sem_ini is not None:
+            # a semana precisa ser do ano da ficha: assim a semana 1 do ano seguinte (notificada em dezembro) e a
+            # semana 52 do anterior (notificada em janeiro) ficam fora, e cada ano conta igual sozinho ou num período
+            cond.append("sem_epi BETWEEN ? AND ? AND ano_epi = ano")
+            params += [self.sem_ini, self.sem_fim]
+        if self.ate_ano_seguinte:
+            cond.append("ano <= ano_epi + 1")
         if self.ufs:
             cond.append(f"{self.col_uf} IN ({','.join('?' * len(self.ufs))})")
             params += list(self.ufs)
@@ -164,22 +187,49 @@ def ufs_presentes(agravo: str) -> list[str]:
 
 
 def municipios_da_uf(ufs: list[str]) -> pd.DataFrame:
+    cols = "cod6, cod7, municipio, uf, regional_cod, regional"
     if not ufs:
-        return _q("SELECT cod6, municipio, uf FROM mun ORDER BY municipio")
-    return _q(f"SELECT cod6, municipio, uf FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
+        return _q(f"SELECT {cols} FROM mun ORDER BY municipio")
+    return _q(f"SELECT {cols} FROM mun WHERE uf IN ({','.join('?' * len(ufs))}) ORDER BY municipio", ufs)
+
+
+def _populacao_do_filtro(f: Filtro) -> tuple[str, list]:
+    """Tabela de população que corresponde aos casos (com sexo ou faixa, a do grupo) e os anos do filtro."""
+    tabela, cond, params = "pop", ["ano BETWEEN ? AND ?"], [f.ano_ini, f.ano_fim]
+    for coluna, valores in (("sexo", f.sexo), ("faixa", f.faixas)):
+        if valores:
+            tabela = "pop_si"
+            cond.append(f"{coluna} IN ({','.join('?' * len(valores))})")
+            params += list(valores)
+    return f"{tabela} WHERE {' AND '.join(cond)}", params
+
+
+def anos_populacao_sexo_idade() -> tuple[int, int]:
+    """Primeiro e último ano do arquivo de população por sexo e idade."""
+    ini, fim = conexao().execute("SELECT min(ano), max(ano) FROM pop_si").fetchone()
+    return int(ini), int(fim)
 
 
 def populacao(f: Filtro, ufs_base: list[str]) -> float:
-    """Soma da população dos anos selecionados (pessoas-ano) da área filtrada."""
+    """Soma da população dos anos selecionados (pessoas-ano) da área filtrada; 0 se faltar algum ano."""
     if f.municipios:
         cond, params = f"cod6 IN ({','.join('?' * len(f.municipios))})", list(f.municipios)
     else:
         ufs = list(f.ufs) or ufs_base
         cond = f"cod6 IN (SELECT cod6 FROM mun WHERE uf IN ({','.join('?' * len(ufs))}))"
         params = ufs
-    df = _q(f"SELECT sum(populacao) p FROM pop WHERE ano BETWEEN ? AND ? AND {cond}",
-            [f.ano_ini, f.ano_fim] + params)
+    fonte, pp = _populacao_do_filtro(f)
+    df = _q(f"SELECT CASE WHEN count(DISTINCT ano) = ? THEN sum(populacao) ELSE 0 END p FROM {fonte} AND {cond}",
+            [f.ano_fim - f.ano_ini + 1] + pp + params)
     return float(df["p"].iloc[0] or 0)
+
+
+def populacao_municipios(f: Filtro) -> pd.DataFrame:
+    """População média anual e pessoas-ano (``pa``) de cada município com todos os anos do filtro."""
+    fonte, pp = _populacao_do_filtro(f)
+    n = f.ano_fim - f.ano_ini + 1
+    return _q(f"SELECT cod6, sum(populacao) / ? populacao, sum(populacao) pa FROM {fonte} "
+              "GROUP BY 1 HAVING count(DISTINCT ano) = ?", [n] + pp + [n])
 
 
 def indicadores(f: Filtro) -> dict:
@@ -192,11 +242,27 @@ def indicadores(f: Filtro) -> dict:
                        count(*) FILTER (WHERE situacao = 'Descartado') descartados,
                        count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Inconclusivo')) em_aberto,
                        count(*) FILTER (WHERE obito AND confirmado) obitos,
+                       count(*) FILTER (WHERE {processar.SQL_OBITO_INVESTIGACAO}) obitos_investigacao,
                        count(*) FILTER (WHERE hospitalizado = 'Sim' AND confirmado) hospitalizados,
                        count(*) FILTER (WHERE hospitalizado IN ('Sim','Não') AND confirmado) hosp_informado,
                        max(data_notificacao) ultima_notificacao
                 FROM {_fonte(f.agravo)} WHERE {w2}""", p2)
     return df.iloc[0].to_dict()
+
+
+def totais_por_ano(f: Filtro, cortes: list[tuple[int, date | None]]) -> pd.DataFrame:
+    """Notificações, confirmados e óbitos por ano de notificação, cada ano até a data do corte
+    (None: o ano inteiro); ano sem ficha não aparece."""
+    w, p = Filtro(**{**f.__dict__, "contagem": "todas"}).where()  # como indicadores: ignora a contagem
+    partes, pp = [], []
+    for ano, ate in cortes:
+        partes.append("(ano = ?" + (" AND data_notificacao <= ?)" if ate else ")"))
+        pp += [ano, ate] if ate else [ano]
+    return _q(f"""SELECT ano, count(*) notificacoes,
+                         count(*) FILTER (WHERE confirmado) confirmados,
+                         count(*) FILTER (WHERE obito AND confirmado) obitos
+                  FROM {_fonte(f.agravo)} WHERE {w} AND ({' OR '.join(partes)})
+                  GROUP BY 1 ORDER BY 1""", p + pp)
 
 
 # (id, campos originais obrigatórios, coluna inicial, coluna final, limite em dias)
@@ -224,14 +290,10 @@ def anos_sem_coluna(agravo: str, coluna: str) -> list[int]:
     return sorted(int(n) for a, n in anos.items() if n.isdigit() and coluna not in pq.read_schema(a).names)
 
 
-def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
-    """Notificações dentro do prazo, entre as fichas com as duas datas válidas (ver docs: Sobre os dados)."""
-    f_todos = Filtro(**{**f.__dict__, "contagem": "todas"})
-    w, p = f_todos.where()
-    fonte = _fonte(f.agravo)
-    existentes = set(colunas(f.agravo))
-    referencia = data_arquivos or conexao().execute(f"SELECT max(data_notificacao) FROM {fonte}").fetchone()[0]
-    cols, params, disponiveis = ["count(*)"], [], []
+def _prazos_sql(agravo: str, referencia: date | None) -> tuple[list[str], list, list[str]]:
+    """Colunas de contagem dos ``PRAZOS`` (base e no prazo), os parâmetros delas e os prazos que o agravo tem."""
+    existentes = set(colunas(agravo))
+    cols, params, disponiveis = [], [], []
     for id_, campos, ini, fim, limite in PRAZOS:
         if not set(campos) <= existentes:
             continue
@@ -243,26 +305,69 @@ def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
             sem = ("NULLIF(trim(CAST(DT_ENCERRA AS VARCHAR)), '') IS NULL "
                    "AND date_diff('day', data_notificacao, ?) > 60")
             params.append(referencia)
-            sem_anos = anos_sem_coluna(f.agravo, "DT_ENCERRA")
+            sem_anos = anos_sem_coluna(agravo, "DT_ENCERRA")
             if sem_anos:
                 sem += f" AND ano NOT IN ({','.join('?' * len(sem_anos))})"
                 params += sem_anos
             cols.append(f"count(*) FILTER (WHERE {sem})")
-    linha = conexao().execute(f"SELECT {', '.join(cols)} FROM {fonte} WHERE {w}", params + p).fetchone()
-    prazos, k = [], 1
+    return cols, params, disponiveis
+
+
+def _ler_prazos(valores: tuple, disponiveis: list[str]) -> list[dict]:
+    """Uma linha das colunas de ``_prazos_sql`` -> base, no prazo e percentual de cada prazo."""
+    prazos, k = [], 0
     for id_, _, _, _, limite in PRAZOS:
         if id_ not in disponiveis:
             prazos.append({"id": id_, "limite": limite, "disponivel": False})
             continue
-        base, no_prazo = linha[k], linha[k + 1]
+        base, no_prazo = valores[k], valores[k + 1]
         k += 2
         sem_enc = 0
         if id_ == "encerramento":
-            sem_enc, k = linha[k], k + 1
+            sem_enc, k = valores[k], k + 1
             base += sem_enc  # sem data de encerramento há mais de 60 dias: fora do prazo
         prazos.append({"id": id_, "limite": limite, "disponivel": True, "base": base, "no_prazo": no_prazo,
                        "pct": round(100 * no_prazo / base, 1) if base else None, "sem_encerramento": sem_enc})
-    return {"notificacoes": linha[0], "referencia": referencia, "prazos": prazos}
+    return prazos
+
+
+def qualidade(f: Filtro, data_arquivos: date | None = None) -> dict:
+    """Notificações dentro do prazo, entre as fichas com as duas datas válidas (ver docs: Sobre os dados)."""
+    w, p = replace(f, contagem="todas").where()
+    fonte = _fonte(f.agravo)
+    referencia = data_arquivos or conexao().execute(f"SELECT max(data_notificacao) FROM {fonte}").fetchone()[0]
+    cols, params, disponiveis = _prazos_sql(f.agravo, referencia)
+    linha = conexao().execute(f"SELECT {', '.join(['count(*)', *cols])} FROM {fonte} WHERE {w}", params + p).fetchone()
+    return {"notificacoes": linha[0], "referencia": referencia, "prazos": _ler_prazos(linha[1:], disponiveis)}
+
+
+def qualidade_por_unidade(f: Filtro, referencia: date | None) -> list[dict] | None:
+    """Os prazos de ``qualidade`` e a conta de ``em_aberto_60`` por unidade notificadora e município dela, com mais
+    fichas em aberto primeiro. ``None`` se os arquivos não têm ID_UNIDADE; ``em_aberto_60`` ``None`` se não se aplica."""
+    if "ID_UNIDADE" not in colunas(f.agravo):
+        return None
+    w, p = replace(f, contagem="todas").where()
+    cols, params, disponiveis = _prazos_sql(f.agravo, referencia)
+    aberto, pa = _em_aberto_sql(f.agravo, referencia)
+    aplica = classificacao_disponivel(f.agravo, f.ano_ini, f.ano_fim)
+    unidade = "NULLIF(trim(CAST(ID_UNIDADE AS VARCHAR)), '')"
+    # sem unidade informada é uma linha só, por isso sem município
+    linhas = conexao().execute(
+        f"""SELECT {unidade} un, CASE WHEN {unidade} IS NOT NULL THEN mun_not END mun, count(*) n,
+                   count(*) FILTER (WHERE {aberto}) aberto, {', '.join(cols) or 'NULL'}
+            FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1, 2
+            ORDER BY {'aberto DESC, ' if aplica else ''}n DESC, un NULLS LAST, mun NULLS LAST""",
+        pa + params + p).fetchall()
+    return [{"unidade": un, "mun_not": mun, "notificacoes": n, "em_aberto_60": ab if aplica else None,
+             **{f"{z['id']}_{c}": z.get(c) for z in _ler_prazos(prazos, disponiveis) for c in ("base", "no_prazo", "pct")}}
+            for un, mun, n, ab, *prazos in linhas]
+
+
+def nomes_unidades(codigos: list[str]) -> dict[str, str]:
+    """Código CNES -> nome atual da unidade, só dos ``codigos`` que estão na tabela de referência."""
+    return dict(conexao().execute(
+        f"""SELECT cnes, nome FROM read_csv({_sql_texto(ARQ_UNIDADES.as_posix())}, all_varchar=true)
+            WHERE cnes IN (SELECT unnest(?::VARCHAR[]))""", [codigos]).fetchall())
 
 
 def _fora_sem_classificacao(agravo: str) -> tuple[str, list]:
@@ -286,15 +391,20 @@ def classificacao_disponivel(agravo: str, ano_ini: int, ano_fim: int) -> bool | 
     return bool(com_coluna) and bool(classificadas) and not cat.obter(agravo).todos_casos
 
 
-def em_aberto_60(f: Filtro, referencia: date) -> int:
-    """Fichas sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
+def _em_aberto_sql(agravo: str, referencia: date | None) -> tuple[str, list]:
+    """Condição de ficha sem classificação final há mais de 60 dias na ``referencia`` (não lê DT_ENCERRA).
     Nos anos com CLASSI_FIN, "Notificado" é um lote ainda sem nenhuma classificação, isto é, em aberto."""
+    fora, p = _fora_sem_classificacao(agravo)
+    return (f"situacao IN ('Em aberto/Ign.', 'Notificado') AND date_diff('day', data_notificacao, ?) > 60 AND {fora}",
+            [referencia, *p])
+
+
+def em_aberto_60(f: Filtro, referencia: date) -> int:
+    """Fichas em aberto há mais de 60 dias na ``referencia`` (ver ``_em_aberto_sql``)."""
     w, p = replace(f, contagem="todas").where()
-    fora, pf = _fora_sem_classificacao(f.agravo)
+    aberto, pa = _em_aberto_sql(f.agravo, referencia)
     return conexao().execute(
-        f"SELECT count(*) FILTER (WHERE situacao IN ('Em aberto/Ign.', 'Notificado') "
-        f"AND date_diff('day', data_notificacao, ?) > 60) "
-        f"FROM {_fonte(f.agravo)} WHERE {w} AND {fora}", [referencia] + p + pf).fetchone()[0]
+        f"SELECT count(*) FILTER (WHERE {aberto}) FROM {_fonte(f.agravo)} WHERE {w}", pa + p).fetchone()[0]
 
 
 def por_semana(f: Filtro) -> pd.DataFrame:
@@ -319,8 +429,10 @@ def totais_por_municipio(f: Filtro) -> pd.DataFrame:
                   WHERE {w} AND {f.col_mun} IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2""", p)
 
 
-def ultima_notificacao(agravo: str) -> date | None:
-    return conexao().execute(f"SELECT max(data_notificacao) FROM {_fonte(agravo)}").fetchone()[0]
+def ultima_notificacao(agravo: str, ano: int | None = None) -> date | None:
+    """Data da última notificação do agravo; com ``ano``, só do arquivo daquele ano de notificação."""
+    w, p = ("", []) if ano is None else (" WHERE ano = ?", [ano])
+    return conexao().execute(f"SELECT max(data_notificacao) FROM {_fonte(agravo)}{w}", p).fetchone()[0]
 
 
 def por_mes(f: Filtro) -> pd.DataFrame:
@@ -358,6 +470,51 @@ def contagem(f: Filtro, coluna: str, ignorar_confirmado: bool = False) -> pd.Dat
     w, p = filtro.where()
     return _q(f"""SELECT coalesce(CAST("{coluna}" AS VARCHAR), '') valor, count(*) casos
                   FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 2 DESC, 1""", p)
+
+
+def _where_com_coluna(f: Filtro, coluna: str) -> tuple[str, list, list[int]] | None:
+    """``where`` do filtro só com os anos cujo arquivo tem a coluna, e os anos do período que ficaram
+    fora; ``None`` se nenhum ano do período tem a coluna (a pergunta não existe na ficha)."""
+    periodo = [a for a in anos(f.agravo) if f.ano_ini <= a <= f.ano_fim]
+    fora = [a for a in anos_sem_coluna(f.agravo, coluna) if a in periodo]
+    # sem nenhum ano baixado no período, só o conjunto de colunas do agravo diz se o campo existe
+    if coluna not in colunas(f.agravo) or (fora and len(fora) == len(periodo)):
+        return None
+    w, p = f.where()
+    if fora:
+        w, p = f"{w} AND ano NOT IN ({','.join('?' * len(fora))})", p + fora
+    return w, p, fora
+
+
+def raca_por_municipio(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
+    """(casos por município e raça/cor, anos sem o campo); município vazio vira texto vazio."""
+    r = _where_com_coluna(f, "CS_RACA")
+    if r is None:
+        return None
+    w, p, fora = r
+    return _q(f"""SELECT coalesce({f.col_mun}, '') cod6, raca valor, count(*) casos FROM {_fonte(f.agravo)}
+                  WHERE {w} GROUP BY 1, 2 ORDER BY 1, 2""", p), fora
+
+
+def por_pais_infeccao(f: Filtro) -> tuple[pd.DataFrame, list[int]] | None:
+    """(casos por código do país provável de infecção, anos sem o campo); código vazio vira texto vazio."""
+    r = _where_com_coluna(f, "COPAISINF")
+    if r is None:
+        return None
+    w, p, fora = r
+    return _q(f"""SELECT coalesce(trim(CAST(COPAISINF AS VARCHAR)), '') codigo, count(*) casos
+                  FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1 ORDER BY 1""", p), fora
+
+
+def cruzamento(f: Filtro, linha: str, coluna: str) -> pd.DataFrame:
+    """Casos por par de valores das duas colunas; campo vazio vira ''."""
+    for c in (linha, coluna):
+        if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", c):
+            raise ValueError(f"Nome de coluna inválido: {c!r}")
+    w, p = f.where()
+    return _q(f"""SELECT coalesce(CAST("{linha}" AS VARCHAR), '') linha, coalesce(CAST("{coluna}" AS VARCHAR), '') coluna,
+                         count(*) casos
+                  FROM {_fonte(f.agravo)} WHERE {w} GROUP BY 1, 2 ORDER BY 1, 2""", p)
 
 
 def piramide(f: Filtro) -> pd.DataFrame:

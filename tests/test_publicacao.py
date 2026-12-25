@@ -34,6 +34,33 @@ def test_publico_aceita_host_local_do_proxy(cliente_publico):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.parametrize("host, origem", [
+    (DOMINIO, f"http://{DOMINIO}"),                  # o próprio domínio, mas sem HTTPS
+    ("127.0.0.1:8501", "http://127.0.0.1:8501"),     # endereço interno do painel, atrás do proxy
+    ("localhost", "http://localhost"),
+    (DOMINIO, f"https://{DOMINIO}.atacante.br"),     # parecido com o domínio, mas é outro
+    (DOMINIO, "null"),                               # página aberta de arquivo ou de um iframe isolado
+])
+def test_publico_so_aceita_origem_https_do_dominio(cliente_publico, host, origem):
+    # o site publicado só existe em https://: qualquer outra origem é outra página tentando usar a API
+    r = cliente_publico.get("/api/meta", headers={"Host": host, "Origin": origem})
+    assert r.status_code == 403, origem
+    assert r.json()["erro"] == "Origem não permitida."
+
+
+def test_publico_aceita_pedido_sem_origem(cliente_publico):
+    # o navegador não manda Origin em GET da própria página; o healthcheck do Docker também não
+    assert cliente_publico.get("/api/meta").status_code == 200
+    assert cliente_publico.get("/api/meta", headers={"Host": "127.0.0.1:8501"}).status_code == 200
+
+
+def test_local_continua_aceitando_a_propria_pagina(dados_teste, monkeypatch):
+    monkeypatch.delenv("SINAN_MODO", raising=False)
+    with TestClient(criar_app(), base_url="http://localhost:8501") as c:
+        assert c.get("/api/meta", headers={"Origin": "http://localhost:8501"}).status_code == 200
+        assert c.get("/api/meta", headers={"Origin": "https://localhost:8501"}).status_code == 403
+
+
 def test_publico_recusa_post(cliente_publico):
     assert cliente_publico.post("/api/meta", json={}).status_code == 403
 
@@ -65,9 +92,13 @@ def test_pasta_de_dados_pelo_ambiente():
 
 
 # ---------------------------------------------------------------- só leitura, sem fichas
-def test_publico_sem_rotas_de_administracao(cliente_publico):
-    assert cliente_publico.get("/api/dados").status_code == 404
-    assert cliente_publico.get("/api/dados/status").status_code == 404
+@pytest.mark.parametrize("url", ["/api/docs", "/api/openapi.json", "/api/dados", "/api/dados/status",
+                                 "/api/tabulacao", "/api/tabulacao/exportar"])
+def test_publico_rota_desligada_igual_a_endereco_inexistente(cliente_publico, url):
+    r, inexistente = cliente_publico.get(url), cliente_publico.get("/api/nao-existe")
+    assert r.status_code == inexistente.status_code == 404
+    assert r.json() == inexistente.json() == {"erro": "Endereço não encontrado."}
+    assert r.headers == inexistente.headers
 
 
 @pytest.mark.parametrize("url", ["/api/registros?agravo=ACBI", "/api/exportar?agravo=ACBI&formato=xlsx",
@@ -84,6 +115,14 @@ def test_publico_exporta_resumo_por_municipio(cliente_publico):
     assert "attachment" in r.headers["content-disposition"]
 
 
+def test_publico_soma_por_regional_sem_obitos(cliente_publico):
+    # como na tabela por município: os óbitos de uma regional pequena também são detalhe local
+    regs = cliente_publico.get("/api/mapa?agravo=ACBI").json()["regionais"]
+    assert len(regs) > 1 and all("obitos" not in r for r in regs)
+    r = cliente_publico.get("/api/exportar?agravo=ACBI&formato=regionais")
+    assert r.status_code == 200 and "Óbitos" not in r.content.decode("utf-8-sig").splitlines()[0]
+
+
 def test_publico_mapa_e_exportacao_com_suavizada(cliente_publico, municipio):
     muns = cliente_publico.get("/api/mapa?agravo=ACBI").json()["municipios"]
     assert any(m["incidencia_suavizada"] is not None for m in muns)
@@ -92,11 +131,6 @@ def test_publico_mapa_e_exportacao_com_suavizada(cliente_publico, municipio):
     assert "Incidência suavizada por 100 mil hab./ano" in cab and "Óbitos" not in cab
     um = cliente_publico.get(f"/api/mapa?agravo=ACBI&mun={municipio}").json()["municipios"]
     assert [m["incidencia_suavizada"] for m in um] == [None]
-
-
-def test_publico_sem_documentacao(cliente_publico):
-    assert cliente_publico.get("/api/docs").status_code == 404
-    assert cliente_publico.get("/api/openapi.json").status_code == 404
 
 
 @pytest.mark.parametrize("rota", ["visao", "mapa", "perfil", "variavel", "qualidade"])
@@ -126,7 +160,8 @@ def test_publico_erro_interno_sem_detalhes(dados_teste, monkeypatch):
 
 def test_meta_informa_modo_publico(cliente_publico):
     d = cliente_publico.get("/api/meta").json()
-    assert d["publico"] is True and d["telas_ocultas"] == ["dados", "atualizar"]
+    assert d["publico"] is True and d["telas_ocultas"] == ["dados", "atualizar", "tabulacao"]
+    assert d["agravos"][0]["datas"] == {"2006": "2007-01-01"}  # a data do arquivo de cada ano vale também no site
 
 
 def test_meta_informa_modo_local(cliente):
@@ -315,3 +350,439 @@ def test_atencao_publico_municipio_oculta_pendencias_sem_historico(cliente_publi
     assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] is None
     d = cliente_publico.get("/api/atencao?agravo=ACBI").json()
     assert next(i for i in d["itens"] if i["agravo"] == "DENG")["em_aberto_60"] == 7
+
+
+def test_publico_com_municipio_sem_variacao(cliente_publico, municipio, monkeypatch):
+    from sinan.api import cache, servicos
+    v = {"ano": 2006, "ano_anterior": 2005, "semana": 53, "notificacoes": 10.0, "confirmados": 5.0, "obitos": 1.0}
+    monkeypatch.setattr(servicos, "variacao_ano_anterior", lambda f, area: v)
+    cache.limpar()
+    try:
+        for rota in ("visao", "mapa", "perfil"):
+            sem = cliente_publico.get(f"/api/{rota}", params={"agravo": "ACBI"}).json()["indicadores"]
+            com = cliente_publico.get(f"/api/{rota}", params={"agravo": "ACBI", "mun": municipio}).json()["indicadores"]
+            assert sem["variacao"] == {**v, "obitos": None}  # a dos óbitos não sai no site publicado
+            assert com["variacao"] is None  # a variação das semanas recalcularia a contagem parcial
+    finally:
+        cache.limpar()
+
+
+# ---------------------------------------------------------------- regional de saúde: a tela manda a lista de municípios
+@pytest.fixture
+def municipios_da_regional(cliente_publico):
+    """Os municípios da regional com mais municípios na amostra (vão juntos em ``mun``)."""
+    muns = cliente_publico.get("/api/meta").json()["municipios"]
+    contagem: dict[str, list[str]] = {}
+    for m in muns:
+        contagem.setdefault(m["regional_cod"], []).append(m["cod6"])
+    return ",".join(max(contagem.values(), key=len))
+
+
+def test_publico_regional_esconde_o_que_e_sensivel(cliente_publico, municipios_da_regional):
+    from sinan.api import servicos
+    q = f"agravo=ACBI&contagem=todas&mun={municipios_da_regional}"
+    visao = cliente_publico.get(f"/api/visao?{q}").json()
+    assert visao["semana"] is None and visao["mes"] is None and visao["canal"] is None
+    assert visao["indicadores"]["obitos"] is None
+    perfil = cliente_publico.get(f"/api/perfil?{q}").json()
+    assert perfil["evolucao"] is None and perfil["hospitalizado"] is None
+    sens = next(v for v in cliente_publico.get("/api/variaveis?agravo=ACBI").json() if v["campo"] in servicos.CAMPOS_SENSIVEIS)
+    assert cliente_publico.get(f"/api/variavel?{q}&id={sens['id']}").json()["valores"] == []
+    linhas = cliente_publico.get(f"/api/mapa?{q}").json()["municipios"]
+    assert len(linhas) > 1 and all("obitos" not in r for r in linhas)
+    csv = cliente_publico.get(f"/api/exportar?{q}&formato=municipios").content.decode("utf-8-sig")
+    assert "Óbitos" not in csv.splitlines()[0]
+
+
+# ---------------------------------------------------------------- óbitos em investigação (N26)
+@pytest.fixture
+def publico_dengue(dados_dengue, monkeypatch):
+    monkeypatch.setenv("SINAN_MODO", "publico")
+    monkeypatch.setenv("SINAN_HOSTS", DOMINIO)
+    with TestClient(criar_app(), base_url=f"https://{DOMINIO}") as c:
+        yield c
+
+
+def test_publico_municipio_sem_obitos_em_investigacao(publico_dengue):
+    for rota in ("visao", "mapa", "perfil"):
+        ind = publico_dengue.get(f"/api/{rota}?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+        assert ind["obitos_investigacao"] is None, rota
+        assert ind["notificacoes"] == 7
+    csv = publico_dengue.get("/api/exportar?agravo=DENG&ini=2024&fim=2024&formato=municipios&mun=140010").content
+    assert "investiga" not in csv.decode("utf-8-sig").lower()
+
+
+def test_publico_estado_mostra_obitos_em_investigacao(publico_dengue):
+    ind = publico_dengue.get("/api/visao?agravo=DENG&ini=2024&fim=2024").json()["indicadores"]
+    assert ind["obitos_investigacao"] is None  # 3 fichas: abaixo de 5 o número não sai, só o aviso
+    assert ind["ocultos"]["obitos_investigacao"] in ("menos de 5", "não mostrado")
+
+
+def test_local_municipio_mostra_obitos_em_investigacao(dados_dengue):
+    from starlette.testclient import TestClient as Cliente
+
+    from sinan.api import app
+    with Cliente(app, base_url="http://localhost:8501") as c:
+        ind = c.get("/api/visao?agravo=DENG&ini=2024&fim=2024&mun=140010").json()["indicadores"]
+    assert ind["obitos_investigacao"] == 3
+
+
+def test_agravo_sem_a_categoria_nao_mostra_zero(cliente):
+    assert cliente.get("/api/visao?agravo=ACBI&contagem=todas").json()["indicadores"]["obitos_investigacao"] is None
+
+
+# ---------------------------------------------------------------- contagens de 1 a 4 no recorte estadual (ISSUE #53)
+def _gravar_dengue(raiz, fichas: list[tuple[int, dict]]):
+    """DENG_2024 de RR com fichas inventadas: (quantas, campos diferentes do padrão)."""
+    import pandas as pd
+
+    from sinan import agravos as cat
+    from sinan import processar
+    from sinan.api import cache
+    padrao = {"DT_NOTIFIC": "20240110", "DT_SIN_PRI": "20240108", "SG_UF": "14", "SG_UF_NOT": "14", "ID_MN_RESI": "140010",
+              "ID_MUNICIP": "140010", "NU_IDADE_N": "4030", "CLASSI_FIN": "10", "EVOLUCAO": "1", "CS_SEXO": "F",
+              "HOSPITALIZ": "2", "CS_GESTANT": "5"}
+    df = pd.DataFrame([{**padrao, **campos} for n, campos in fichas for _ in range(n)])
+    pq = pd.concat([df, processar.derivar(df, cat.obter("DENG"), 2024)], axis=1)
+    pq.to_parquet(raiz / "parquet" / "DENG" / "DENG_2024.parquet")
+    cache.limpar()
+
+
+# cura 40, não informado 12, óbito 3; hospitalizado Sim 2, Não 45, sem resposta 8; gestante 1º tri 1, 2º tri 4, 3º tri 6
+PEQUENOS = [(24, {}), (6, {"HOSPITALIZ": "9"}), (6, {"CS_GESTANT": "3"}), (4, {"CS_GESTANT": "2"}),
+            (12, {"EVOLUCAO": "9"}), (2, {"EVOLUCAO": "2", "HOSPITALIZ": "9"}), (1, {"EVOLUCAO": "2", "CS_GESTANT": "1"})]
+DENGUE = "agravo=DENG&ini=2024&fim=2024"
+
+
+def _quadro(linhas):
+    return {r["valor"]: r.get("oculto", r["casos"]) for r in linhas}
+
+
+def _variavel(c, campo, q=DENGUE):
+    vid = next(v["id"] for v in c.get("/api/variaveis?agravo=DENG").json() if v["campo"] == campo)
+    return c.get(f"/api/variavel?{q}&id={vid}").json()
+
+
+def test_publico_estado_corta_obitos_e_esconde_o_complemento(publico_dengue, dados_dengue):
+    _gravar_dengue(dados_dengue, PEQUENOS)
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()
+    assert _quadro(d["evolucao"]) == {"Cura": 40, "Não informado": "não mostrado", "Óbito pelo agravo notificado": "menos de 5"}
+    for rota in ("visao", "mapa", "perfil"):
+        ind = publico_dengue.get(f"/api/{rota}?{DENGUE}").json()["indicadores"]
+        assert ind["obitos"] is None and ind["letalidade"] is None, rota
+        assert ind["ocultos"] == {"obitos": "menos de 5", "letalidade": "não mostrado"}, rota
+        assert ind["obitos_investigacao"] == 0 and ind["confirmados"] == 55, rota
+    assert all("obitos" not in a for a in publico_dengue.get(f"/api/visao?{DENGUE}").json()["ano"])
+    v = _variavel(publico_dengue, "EVOLUCAO")
+    assert _quadro(v["valores"]) == _quadro(d["evolucao"]) and v["total"] == 55  # o mesmo número, a mesma resposta
+
+
+def test_publico_estado_hospitalizacao_sem_a_base(publico_dengue, dados_dengue):
+    fichas = [(40, {}), (8, {"HOSPITALIZ": "9"}), (2, {"HOSPITALIZ": "1"})]
+    _gravar_dengue(dados_dengue, fichas)
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()
+    assert _quadro(d["hospitalizado"]) == {"Não": 40, "Não informado": "não mostrado", "Sim": "menos de 5"}
+    ind = d["indicadores"]
+    assert ind["hospitalizados"] is None and ind["hosp_informado"] is None
+    assert ind["ocultos"] == {"hospitalizados": "menos de 5"}
+    # "Não" pequeno: Sim + Não menos Sim o entregaria
+    _gravar_dengue(dados_dengue, [(40, {"HOSPITALIZ": "1"}), (8, {"HOSPITALIZ": "9"}), (2, {})])
+    ind = publico_dengue.get(f"/api/perfil?{DENGUE}").json()["indicadores"]
+    assert ind["hospitalizados"] == 40 and ind["hosp_informado"] is None
+
+
+def test_publico_obito_escondido_como_complemento_nao_sai_no_indicador(publico_dengue, dados_dengue):
+    _gravar_dengue(dados_dengue, [(60, {}), (30, {"EVOLUCAO": "9"}), (10, {"EVOLUCAO": "2"}), (2, {"EVOLUCAO": "3"})])
+    for contagem in ("confirmados", "provaveis", "todas"):
+        d = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem={contagem}").json()
+        assert _quadro(d["evolucao"])["Óbito pelo agravo notificado"] == "não mostrado"
+        assert d["indicadores"]["ocultos"]["obitos"] == "não mostrado" and d["indicadores"]["obitos"] is None
+
+
+def test_publico_indicador_segue_o_quadro_da_contagem_escolhida(publico_dengue, dados_dengue):
+    # entre os confirmados nada é pequeno; em "todas" (com 1 óbito por outra causa em aberto) os óbitos são complemento
+    _gravar_dengue(dados_dengue, [(60, {}), (30, {"EVOLUCAO": "9"}), (10, {"EVOLUCAO": "2"}),
+                                  (1, {"EVOLUCAO": "3", "CLASSI_FIN": "8"})])
+    todas = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()["evolucao"]
+    assert _quadro(todas)["Óbito pelo agravo notificado"] == "não mostrado"
+    assert publico_dengue.get(f"/api/visao?{DENGUE}&contagem=todas").json()["indicadores"]["obitos"] is None
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()  # indicador e quadro da mesma tela não se contradizem
+    assert _quadro(d["evolucao"])["Óbito pelo agravo notificado"] == d["indicadores"]["obitos"] == 10
+
+
+def test_publico_indicador_e_quadro_nao_se_subtraem(publico_dengue, dados_dengue):
+    # em "todas", o quadro conta os inconclusivos e o indicador só os confirmados: 12 - 10 = 2 óbitos entre os primeiros
+    _gravar_dengue(dados_dengue, [(60, {}), (30, {"CLASSI_FIN": "8"}), (10, {"EVOLUCAO": "2", "HOSPITALIZ": "1"}),
+                                  (2, {"EVOLUCAO": "2", "HOSPITALIZ": "1", "CLASSI_FIN": "8"})])
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()
+    assert _quadro(d["evolucao"])["Óbito pelo agravo notificado"] == 12 and _quadro(d["hospitalizado"])["Sim"] == 12
+    ind = d["indicadores"]
+    assert ind["obitos"] is None and ind["letalidade"] is None and ind["hospitalizados"] is None
+    assert ind["ocultos"] == dict.fromkeys(("obitos", "letalidade", "hospitalizados"), "não mostrado")
+    # agora a diferença pequena está no "Não": a base (Sim + Não) a entregaria
+    _gravar_dengue(dados_dengue, [(60, {}), (2, {"CLASSI_FIN": "8"}), (10, {"HOSPITALIZ": "1"}),
+                                  (10, {"HOSPITALIZ": "1", "CLASSI_FIN": "8"})])
+    ind = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()["indicadores"]
+    assert ind["hospitalizados"] == 10 and ind["hosp_informado"] is None
+
+
+def test_publico_numeros_grandes_e_zero_continuam_exatos(publico_dengue, dados_dengue):
+    _gravar_dengue(dados_dengue, [(60, {}), (30, {"EVOLUCAO": "9"}), (10, {"EVOLUCAO": "2", "HOSPITALIZ": "1"})])
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()
+    assert _quadro(d["evolucao"]) == {"Cura": 60, "Não informado": 30, "Óbito pelo agravo notificado": 10}
+    ind = d["indicadores"]
+    assert ind["obitos"] == 10 and ind["letalidade"] == 10 and ind["hospitalizados"] == 10 and ind["ocultos"] == {}
+    _gravar_dengue(dados_dengue, [(60, {})])
+    ind = publico_dengue.get(f"/api/visao?{DENGUE}").json()["indicadores"]
+    assert ind["obitos"] == 0 and ind["letalidade"] == 0 and ind["ocultos"] == {}
+
+
+def test_publico_total_pequeno_nao_mostra_nem_o_zero(publico_dengue, dados_dengue):
+    for fichas in ([(3, {})], [(2, {}), (1, {"EVOLUCAO": "2"})]):
+        _gravar_dengue(dados_dengue, fichas)
+        d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()
+        assert d["evolucao"] is None and d["raca"] is not None
+        assert d["indicadores"]["obitos"] is None and d["indicadores"]["ocultos"]["obitos"] == "não mostrado"
+        v = _variavel(publico_dengue, "EVOLUCAO")
+        assert v["valores"] == [] and "poucos casos" in v["aviso"] and "total" not in v
+
+
+def test_publico_gestante_cortada_na_ordem_da_ficha(publico_dengue, dados_dengue):
+    _gravar_dengue(dados_dengue, PEQUENOS)
+    v = _variavel(publico_dengue, "CS_GESTANT")
+    q = _quadro(v["valores"])
+    assert list(q.values()) == ["menos de 5", "menos de 5", 6, 44] and v["total"] == 55
+
+
+def test_publico_variacao_dos_obitos_nao_sai(publico_dengue, dados_dengue, monkeypatch):
+    from sinan.api import servicos
+    v = {"ano": 2024, "ano_anterior": 2023, "semana": 53, "notificacoes": 10.0, "confirmados": 5.0, "obitos": -50.0}
+    monkeypatch.setattr(servicos, "variacao_ano_anterior", lambda f, area: v)
+    _gravar_dengue(dados_dengue, [(60, {}), (10, {"EVOLUCAO": "2"})])
+    ind = publico_dengue.get(f"/api/visao?{DENGUE}").json()["indicadores"]
+    assert ind["obitos"] == 10 and ind["variacao"] == {**v, "obitos": None}
+
+
+def test_publico_nenhuma_rota_entrega_contagem_pequena_sensivel(publico_dengue, dados_dengue):
+    """Percorre todas as rotas do modo publicado: rota nova sem caso aqui faz o teste falhar."""
+    from sinan.api import servicos
+    _gravar_dengue(dados_dengue, PEQUENOS)
+    pedidos = {"/api/meta": [""], "/api/geo": ["?ufs=RR"], "/api/variaveis": ["?agravo=DENG"], "/api/registros": [f"?{DENGUE}"],
+               "/api/variavel": [], **{f"/api/{r}": [f"?{DENGUE}&contagem={c}" for c in ("confirmados", "provaveis", "todas")]
+                                       for r in ("qualidade", "visao", "mapa", "perfil", "atencao")},
+               "/api/exportar": [f"?{DENGUE}&formato={x}" for x in
+                                 ("xlsx", "csv", "csv_completo", "municipios", "regionais", "unidades")]}
+    lista = publico_dengue.get("/api/variaveis?agravo=DENG").json()
+    pedidos["/api/variavel"] = [f"?{DENGUE}&id={v['id']}" for v in lista if v["campo"] in servicos.CAMPOS_SENSIVEIS]
+    assert len(pedidos["/api/variavel"]) >= 3
+    assert set(publico_dengue.app.openapi()["paths"]) == set(pedidos)
+
+    sensiveis = {"obitos", "obitos_investigacao", "letalidade", "hospitalizados", "hosp_informado", "evolucao", "hospitalizado"}
+
+    def pequenos(o, dentro=False):
+        if isinstance(o, dict):
+            return [x for k, v in o.items() for x in pequenos(v, (dentro and k != "ordem") or k in sensiveis)]
+        if isinstance(o, list):
+            return [x for v in o for x in pequenos(v, dentro)]
+        return [o] if dentro and isinstance(o, (int, float)) and 0 < o < 5 else []
+
+    for rota, consultas in pedidos.items():
+        for q in consultas:
+            r = publico_dengue.get(rota + q)
+            if r.status_code == 403:
+                continue
+            assert r.status_code == 200, (rota, q, r.text)
+            if "csv" in r.headers["content-type"]:
+                cab = r.content.decode("utf-8-sig").splitlines()[0].lower()
+                assert not any(p in cab for p in ("óbito", "letal", "hosp", "gest", "evolu", "trabalho")), q
+                continue
+            assert pequenos(r.json(), rota == "/api/variavel") == [], (rota, q)
+
+
+def test_local_estado_continua_exato(dados_dengue):
+    from starlette.testclient import TestClient as Cliente
+
+    from sinan.api import app
+    _gravar_dengue(dados_dengue, PEQUENOS)
+    with Cliente(app, base_url="http://localhost:8501") as c:
+        d = c.get(f"/api/perfil?{DENGUE}").json()
+        assert _quadro(d["evolucao"]) == {"Cura": 40, "Não informado": 12, "Óbito pelo agravo notificado": 3}
+        assert d["indicadores"]["obitos"] == 3 and "ocultos" not in d["indicadores"]
+        assert c.get(f"/api/visao?{DENGUE}").json()["ano"][0]["obitos"] == 3
+        v = _variavel(c, "CS_GESTANT")
+        assert sorted(r["casos"] for r in v["valores"]) == [1, 4, 6, 44] and "total" not in v
+
+
+def test_campos_sensiveis_com_outro_nome():
+    """Gestação, evolução, hospitalização e trabalho têm outros nomes de campo em algumas fichas: ou são sensíveis, ou
+    são uma exceção explicada em docs/plans/issue-53.md."""
+    import re
+
+    from sinan import agravos as cat
+    from sinan.api import servicos
+    from sinan.tabnet import ler_cnv
+    termos = (r"hospitaliza|hospitalar|interna[çc]|unid hosp|gesta|gravidez|abort|[óo]bito|morte|necr[óo]ps|relac trab|acid trab"
+              r"|\bCAT\b")
+    fora = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
+            if not servicos.sensivel(a, v.campo) and re.search(termos, " ".join([v.rotulo, *ler_cnv(v.cnv).rotulos]), re.I)}
+    do_trabalho = ("ACBI", "ACGR", "CANC", "DERM", "LER", "LERD", "MENT", "PAIR", "PNEU")  # todo caso já é do trabalho
+    assert fora == {("TETN", "NU_GESTA"), *((a, "CAT") for a in do_trabalho)}
+    # material anatomopatológico (cérebro, medula, intestino) na paralisia flácida: colhido depois da morte
+    assert all(servicos.sensivel("PFAN", c) for c in ("LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST"))
+
+
+def test_campos_sensiveis_so_em_alguns_agravos():
+    from sinan import agravos as cat
+    from sinan.api import servicos
+    so_neles = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
+                if servicos.sensivel(a, v.campo) and v.campo not in servicos.CAMPOS_SENSIVEIS}
+    assert so_neles == {("DIFT", "CRITERIO"), ("PFAN", "CRITERIO"), ("RAIV", "CRITERIO"), ("TETA", "TP_ORIGEM"),
+                        ("TETN", "CS_ORIGEM"), ("TUBE", "TRATAMENTO"), ("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
+                        ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"), ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")}
+
+
+def _gravar(raiz, agravo, campo, codigos: dict[str, int]):
+    """Fichas inventadas de um agravo em RR, 2024, com ``campo`` igual a cada código, n vezes."""
+    import pandas as pd
+
+    from sinan import agravos as cat
+    from sinan import processar
+    from sinan.api import cache
+    df = pd.DataFrame([{"DT_NOTIFIC": "20240110", "DT_SIN_PRI": "20240108", "SG_UF": "14", "SG_UF_NOT": "14",
+                        "ID_MN_RESI": "140010", "ID_MUNICIP": "140010", "NU_IDADE_N": "4030", "CLASSI_FIN": "1",
+                        "EVOLUCAO": "1", "CS_SEXO": "F", campo: c} for c, n in codigos.items() for _ in range(n)])
+    pasta = raiz / "parquet" / agravo
+    pasta.mkdir(exist_ok=True)
+    pd.concat([df, processar.derivar(df, cat.obter(agravo), 2024)], axis=1).to_parquet(pasta / f"{agravo}_2024.parquet")
+    cache.limpar()
+
+
+def _codigos(agravo, campo) -> tuple[str, str]:
+    """(código cuja resposta cita morte, código de outra resposta), pelos rótulos oficiais."""
+    import re
+
+    import pandas as pd
+
+    from sinan.api import servicos
+    from sinan.tabnet import ler_cnv
+    v = next(v for v in servicos.variaveis_da_ficha(agravo) if v.campo == campo)
+    rotulos = {str(c): ler_cnv(v.cnv).mapear(pd.Series([str(c)]), v.inicio)[0] for c in range(1, 9)}
+    morte = next(c for c, r in rotulos.items() if re.search("[óo]bito|morte", r, re.I))
+    return morte, next(c for c in rotulos if c != morte)
+
+
+@pytest.mark.parametrize("agravo, campo", [("DIFT", "CRITERIO"), ("PFAN", "CRITERIO"), ("RAIV", "CRITERIO"),
+                                           ("TETA", "TP_ORIGEM"), ("TETN", "CS_ORIGEM"), ("TUBE", "TRATAMENTO")])
+def test_publico_quadro_que_cita_morte_segue_a_regra(publico_dengue, dados_dengue, agravo, campo):
+    from sinan.api import app
+    morte, outro = _codigos(agravo, campo)
+    _gravar(dados_dengue, agravo, campo, {outro: 40, "9": 12, morte: 2})
+    q = f"agravo={agravo}&ini=2024&fim=2024&contagem=todas"
+
+    def variavel(c, extra=""):
+        vid = next(v["id"] for v in c.get(f"/api/variaveis?agravo={agravo}").json() if v["campo"] == campo)
+        return c.get(f"/api/variavel?{q}&id={vid}{extra}").json()
+    v = variavel(publico_dengue)
+    textos = sorted(str(x) for x in _quadro(v["valores"]).values())
+    assert textos == ["40", "menos de 5", "não mostrado"] and v["total"] == 54
+    com_mun = variavel(publico_dengue, "&mun=140010")
+    assert com_mun["valores"] == [] and "privacidade" in com_mun["aviso"]
+    with TestClient(app, base_url="http://localhost:8501") as local:
+        assert sorted(r["casos"] for r in variavel(local)["valores"]) == [2, 12, 40]
+        if campo == "CRITERIO":
+            assert sorted(r["casos"] for r in local.get(f"/api/perfil?{q}").json()["criterio"]) == [2, 12, 40]
+    if campo == "CRITERIO":  # o mesmo quadro também sai no perfil
+        assert _quadro(publico_dengue.get(f"/api/perfil?{q}").json()["criterio"]) == _quadro(v["valores"])
+        assert publico_dengue.get(f"/api/perfil?{q}&mun=140010").json()["criterio"] is None
+
+
+@pytest.mark.parametrize("agravo, campo", [("IEXO", "CAT"), ("IEXO", "LOC_EXPO"), ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),
+                                           ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")])
+def test_publico_campo_sensivel_so_no_agravo_segue_a_regra(publico_dengue, dados_dengue, agravo, campo):
+    from sinan.api import app
+    _gravar(dados_dengue, agravo, campo, {"2": 40, "9": 12, "1": 2})
+    vid = next(v["id"] for v in publico_dengue.get(f"/api/variaveis?agravo={agravo}").json() if v["campo"] == campo)
+    url = f"/api/variavel?agravo={agravo}&ini=2024&fim=2024&contagem=todas&id={vid}"
+    v = publico_dengue.get(url).json()
+    assert sorted(str(x) for x in _quadro(v["valores"]).values()) == ["40", "menos de 5", "não mostrado"]
+    com_mun = publico_dengue.get(f"{url}&mun=140010").json()
+    assert com_mun["valores"] == [] and "privacidade" in com_mun["aviso"]
+    with TestClient(app, base_url="http://localhost:8501") as local:
+        for extra in ("", "&mun=140010"):
+            assert sorted(r["casos"] for r in local.get(url + extra).json()["valores"]) == [2, 12, 40]
+
+
+def test_publico_cat_no_acidente_de_trabalho_continua_exato(publico_dengue, dados_dengue):
+    _gravar(dados_dengue, "ACGR", "CAT", {"1": 40, "2": 2})  # todo caso já é do trabalho
+    vid = next(v["id"] for v in publico_dengue.get("/api/variaveis?agravo=ACGR").json() if v["campo"] == "CAT")
+    v = publico_dengue.get(f"/api/variavel?agravo=ACGR&ini=2024&fim=2024&contagem=todas&id={vid}").json()
+    assert sorted(r["casos"] for r in v["valores"]) == [2, 40]
+
+
+def test_publico_criterio_da_dengue_continua_exato(publico_dengue, dados_dengue):
+    _gravar_dengue(dados_dengue, [(40, {"CRITERIO": "1"}), (2, {"CRITERIO": "2"})])
+    for extra in ("", "&mun=140010"):
+        d = publico_dengue.get(f"/api/perfil?{DENGUE}{extra}").json()
+        assert [r["casos"] for r in d["criterio"]] == [40, 2]
+        v = _variavel(publico_dengue, "CRITERIO", DENGUE + extra)
+        assert sorted(r["casos"] for r in v["valores"]) == [2, 40] and "total" not in v
+
+
+def test_publico_zero_do_indicador_nao_revela_o_quadro(publico_dengue, dados_dengue):
+    # 101 notificações, 100 confirmadas e sem óbito: o "menos de 5" do quadro só poderia ser a única não confirmada
+    _gravar_dengue(dados_dengue, [(60, {}), (40, {"EVOLUCAO": "9"}),
+                                  (1, {"EVOLUCAO": "2", "HOSPITALIZ": "1", "CLASSI_FIN": "8"})])
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()
+    assert _quadro(d["evolucao"])["Óbito pelo agravo notificado"] == "menos de 5"
+    ind = d["indicadores"]
+    assert ind["obitos"] is None and ind["letalidade"] is None and ind["hospitalizados"] is None
+    assert ind["hosp_informado"] is None and set(ind["ocultos"].values()) == {"não mostrado"}
+
+
+def test_publico_hospitalizados_sem_resposta_entre_os_confirmados(publico_dengue, dados_dengue):
+    # nenhum dos 60 confirmados tem resposta: o zero diria que o "menos de 5" do quadro é a única não confirmada
+    _gravar_dengue(dados_dengue, [(60, {"HOSPITALIZ": "9"}), (1, {"HOSPITALIZ": "1", "CLASSI_FIN": "8"})])
+    ind = publico_dengue.get(f"/api/perfil?{DENGUE}&contagem=todas").json()["indicadores"]
+    assert ind["hospitalizados"] is None and ind["hosp_informado"] is None
+    assert ind["ocultos"]["hospitalizados"] == "não mostrado"
+
+
+def test_publico_obitos_em_investigacao_comparados_com_os_provaveis(publico_dengue, dados_dengue):
+    # o quadro (confirmados) mostra 10 e o indicador (prováveis) mostraria 12: sairiam os 2 não confirmados
+    _gravar_dengue(dados_dengue, [(60, {}), (20, {"CLASSI_FIN": "8"}), (10, {"EVOLUCAO": "4"}),
+                                  (2, {"EVOLUCAO": "4", "CLASSI_FIN": "8"})])
+    d = publico_dengue.get(f"/api/perfil?{DENGUE}").json()
+    assert _quadro(d["evolucao"])["Óbito em investigação"] == 10
+    assert d["indicadores"]["obitos_investigacao"] is None
+    assert d["indicadores"]["ocultos"] == {"obitos_investigacao": "não mostrado"}
+
+
+def test_publico_quadro_e_indicador_juntos_nunca_tem_uma_so_solucao(monkeypatch):
+    """Força bruta com a contagem "todas": quem vê os dois totais, o quadro e os óbitos entre os confirmados ainda fica
+    com pelo menos 2 valores para cada "menos de 5"."""
+    from collections import defaultdict
+    from itertools import product
+
+    from sinan import consultas as cq
+    from sinan.api import servicos
+    from sinan.api.filtros import Contexto
+    obito, cura = "Óbito pelo agravo notificado", "Cura"
+    ctx = Contexto(cq.Filtro("DENG", 2024, 2024, contagem="todas"), ("RR",), True)
+    agora = {}
+    monkeypatch.setattr(servicos, "contagem", lambda f, coluna: [
+        {"valor": v, "casos": n} for v, n in agora[f.contagem].items() if n])
+    vistos = defaultdict(list)
+    for conf, resto in product(range(26), range(12)):
+        for o, r in product(range(conf + 1), range(resto + 1)):  # óbitos entre os confirmados e entre os outros
+            agora = {"confirmados": {obito: o, cura: conf - o}, "todas": {obito: o + r, cura: conf + resto - o - r}}
+            agora["provaveis"] = agora["todas"]
+            ind = servicos.proteger_indicadores(ctx, {"obitos": o, "obitos_investigacao": None, "letalidade": 0.0,
+                                                      "hosp_informado": 0, "variacao": None})
+            q = servicos.quadro_sensivel(ctx, servicos.contagem(ctx.filtro, ""))
+            q = None if q is None else tuple(sorted(_quadro(q).items()))
+            vistos[conf, resto, q, ind["obitos"], ind["ocultos"].get("obitos")].append((o, o + r))
+    for (*totais, q, _, texto), sol in vistos.items():
+        if texto == "menos de 5":
+            assert len({o for o, _ in sol}) > 1, (totais, q, sol)
+        if q and dict(q).get(obito) == "menos de 5":
+            assert len({todos for _, todos in sol}) > 1, (totais, q, sol)

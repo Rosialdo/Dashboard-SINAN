@@ -56,10 +56,18 @@ Decisões e roadmap: `docs/analise/2026-11-analise-e-roadmap.md`, seção 7.
 - No modo publicado, **nenhuma ficha individual sai do servidor, nem com login**: nada de
   `/api/registros`, exportação de fichas, rotas de `/api/dados/*` nem `/api/docs`. Quem precisa
   analisar ficha por ficha usa o modo local.
-- No modo publicado, **com um município escolhido, as variáveis sensíveis não aparecem**: gestação,
-  evolução do caso (óbito), hospitalização e doença relacionada ao trabalho (`servicos.CAMPOS_SENSIVEIS`,
-  `Contexto.restrito`). A tabela e a exportação por município não têm óbitos. Toda tela ou rota nova
-  que mostre essas informações precisa respeitar a mesma regra.
+- No modo publicado, as **variáveis sensíveis** têm regra própria: gestação, evolução do caso (óbito),
+  hospitalização, doença relacionada ao trabalho e os campos de cada ficha que tratam desses assuntos
+  (`servicos.CAMPOS_SENSIVEIS` e `SENSIVEIS_NO_AGRAVO`; pergunte sempre a `servicos.sensivel(agravo, campo)`).
+  - **Com um município ou uma regional escolhida** (`Contexto.restrito`), elas não aparecem. A tabela e a
+    exportação por município não têm óbitos.
+  - **Sem município nem regional**, os números de 1 a 4 viram "menos de 5", e outros viram "não mostrado"
+    quando dariam para descobrir o número escondido pela conta de menos (`sinan/api/privacidade.py`). Os
+    indicadores do topo (óbitos, letalidade, hospitalizados) seguem os quadros.
+  - Os outros números continuam exatos, e o modo local não muda. A regra não libera recorte por unidade de
+    saúde nem contagem semanal por município no site publicado.
+  - Toda tela ou rota nova que mostre essas informações usa `servicos.quadro_sensivel` nos quadros e
+    `servicos.proteger_indicadores` nos indicadores, com teste. Decisões: §7.5 do roadmap.
 
 ## 4. Como rodar
 
@@ -94,8 +102,8 @@ Se o usuário relatar que "não mudou nada", confira antes de tudo qual processo
 | `sinan/tabnet.py` | rótulos oficiais (`.def`/`.cnv` em `referencia/tabnet`) |
 | `sinan/rotulos.py` | nomes amigáveis das variáveis, grupos e `valor_simples()` ("Não informado") |
 | `sinan/consultas.py` | consultas DuckDB nos Parquet |
-| `sinan/api/` | servidor FastAPI: `app.py` monta tudo; `rotas/` um arquivo por tela; `filtros.py` (dependência `ctx: Filtros`); `servicos.py`; `tarefa.py`; `cache.py`; `seguranca.py` (`ProtecaoLocal`); `respostas.py` (`ErroUsuario`, `json_resp`) |
-| `web/css/` | estilos em módulos: `main.css` importa `base/` (tema com as variáveis de cor, base, estrutura), `componentes/` e `paginas/`, nessa ordem; regras de `@media` ficam no arquivo do elemento. Cores sempre por variável de `base/tema.css` (claro e escuro) |
+| `sinan/api/` | servidor FastAPI: `app.py` monta tudo; `rotas/` um arquivo por tela; `filtros.py` (dependência `ctx: Filtros`); `servicos.py`; `privacidade.py` (corte "menos de 5"); `tarefa.py`; `cache.py`; `seguranca.py` (`ProtecaoLocal`); `respostas.py` (`ErroUsuario`, `json_resp`) |
+| `web/css/` | estilos em módulos: `main.css` importa `base/` (tema com as variáveis de cor, base, estrutura), `componentes/` e `paginas/`, nessa ordem; regras de `@media` ficam no arquivo do elemento, exceto `impressao.css`, importado por último, que reúne as regras de impressão de todas as telas. Cores sempre por variável de `base/tema.css` (claro e escuro) |
 | `web/js/` | interface em módulos JS nativos (sem build): `main.js`, `roteador.js`, `nucleo/`, `componentes/`, `paginas/` (uma tela por arquivo, exporta `montar(raiz, pedido)`) |
 
 Para criar uma rota: função em `sinan/api/rotas/<assunto>.py` com `@router.get`; filtros do

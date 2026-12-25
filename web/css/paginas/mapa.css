@@ -14,10 +14,9 @@
 .mapa-nota { position: absolute; left: 12px; bottom: 12px; font-size: 13px; color: var(--text-2); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; }
 .escala { position: absolute; right: 16px; top: 14px; bottom: 18px; display: flex; flex-direction: column; font-size: 12.5px; color: var(--text-2); }
 .escala-tit { line-height: 1.25; margin-bottom: 10px; }
-.escala-corpo { display: flex; gap: 10px; flex: 1; padding-left: 10px; }
-.escala-barra { width: 9px; border-radius: 5px; }
-.escala-ticks { display: flex; flex-direction: column; justify-content: space-between; }
 .escala-sem { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.escala-sem .amostra { width: 14px; height: 14px; border: 1px solid var(--border-forte); border-radius: 2px; flex: none; }
+.escala-faixa + .escala-faixa { margin-top: 6px; }
 .escala-sem svg { width: 14px; height: 14px; border: 1px solid var(--border-forte); border-radius: 2px; }
 .lateral { padding: 22px 22px; display: flex; flex-direction: column; }
 .lateral h2 { font-size: 28px; }
@@ -26,22 +25,51 @@
 .mini-kpis { display: grid; grid-template-columns: repeat(3, auto); gap: 0; }
 .mini-kpis > div { padding: 0 14px; border-left: 1px solid var(--border); }
 .mini-kpis > div:first-child { padding-left: 0; border-left: 0; }
+/* quatro indicadores: 2 x 2, para nenhum ficar sozinho na última linha */
+.mini-kpis:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+.mini-kpis:has(> :nth-child(4)) > :nth-child(3) { padding-left: 0; border-left: 0; }
+.mini-kpis:has(> :nth-child(4)) > :nth-child(even) { padding-right: 0; }
+/* nome em uma ou duas linhas: os números da mesma linha ficam na mesma altura */
+.mini-kpis:has(> :nth-child(4)) > div { display: flex; flex-direction: column; }
+.mini-kpis:has(> :nth-child(4)) .r { margin-bottom: auto; }
 .mini-kpis .r { font-size: 14px; color: var(--text-2); }
 .mini-kpis .v { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
 .mini-kpis .s { font-size: 14px; color: var(--text-2); }
+/* três indicadores: unidade em até duas linhas no notebook; nome, número e unidade dividem as mesmas linhas da grade */
+.mini-kpis:has(> :nth-child(3):last-child) > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; padding: 0 8px; }
+.mini-kpis:has(> :nth-child(3):last-child) > :first-child { padding-left: 0; }
+.mini-kpis:has(> :nth-child(3):last-child) .s { font-size: 12.5px; }
 .lateral .acao { margin-top: auto; padding-top: 22px; }
 
 /* telas menores */
 @media (max-width: 900px) {
   .mapa-area { height: 360px; }
-  .mapa-area:has(.escala-alerta) { height: auto; }
-  .mapa-area:has(.escala-alerta) svg.mapa { height: 340px; }
-  .mapa-area .escala-alerta { position: static; max-width: none; padding: 4px 14px 10px; }
-  .mapa-area:has(.escala-alerta) .mapa-nota { position: static; display: inline-block; margin: 0 12px 12px; }
+  .mapa-area:has(.escala) { height: auto; }
+  .mapa-area:has(.escala) svg.mapa { height: 340px; }
+  .mapa-area .escala { position: static; max-width: none; flex-flow: row wrap; gap: 4px 14px; padding: 4px 14px 10px; }
+  .mapa-area .escala-tit { flex-basis: 100%; margin-bottom: 0; }
+  .mapa-area .escala-sem { margin-top: 0; }
+  .mapa-area:has(.escala) .mapa-nota { position: static; display: inline-block; margin: 0 12px 12px; }
 }
 
 .escala-alerta { max-width: 175px; }
-.escala-sem .amostra { width: 14px; height: 14px; border: 1px solid var(--border-forte); border-radius: 2px; flex: none; }
 #nota-alerta { margin-top: 8px; }
 .g-mapa > section { min-width: 0; }
 .g-mapa .segmentado { max-width: 100%; flex-wrap: wrap; }
+
+/* tabela: textos quebram linha para todas as colunas caberem no notebook; só na tela, porque a impressão tem margens próprias */
+@media screen {
+  #tab-mun th, #tab-mun td { white-space: normal; padding: 10px; }
+  #tab-mun .unidade { display: block; font-size: 12.5px; }
+}
+
+/* onde a tabela ainda rola (tablet), o texto do alerta não vira uma coluna de uma palavra por linha */
+@media screen and (min-width: 521px) {
+  #tab-mun th[data-col="alerta"] { min-width: 180px; }
+}
+
+/* celular: a tabela mostra só o município e a medida escolhida */
+@media (max-width: 520px) {
+  .so-largo { display: none; }
+}
+.escolha-mun { margin-top: 12px; max-width: 320px; } /* lista "Ver detalhes do município": escolha sem mouse */

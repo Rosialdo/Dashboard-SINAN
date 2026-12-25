@@ -25,6 +25,8 @@
 
 # porta 80 explícita: o redirecionamento automático do Caddy não recebe os tempos limite de "servers"
 http://{$SINAN_HOSTS} {
+	# sem o nome do proxy na resposta, como no site HTTPS
+	header -Server
 	redir https://{host}{uri} permanent
 }
 
@@ -36,11 +38,16 @@ http://{$SINAN_HOSTS} {
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
 		Strict-Transport-Security "max-age=31536000"
+		# só roda código servido pelo próprio painel: nada embutido, nada de fora, sem eval.
+		# style 'unsafe-inline': o Plotly e a interface usam style="" e <style>; imagens data:/blob: são o
+		# ícone, o fundo dos campos e o PNG dos gráficos (Plotly.toImage)
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
 	}
 
 	# api: consultas ao DuckDB, as mais caras. geral: o resto do site também passa pelo único processo do painel;
-	# a página faz 47 pedidos a cada carga (estáticos com no-cache), então 300 dão ~6 recargas seguidas
+	# a página faz 66 pedidos a cada carga (estáticos com no-cache), então 300 dão ~4 recargas seguidas
 	rate_limit {
 		zone api {
 			match {

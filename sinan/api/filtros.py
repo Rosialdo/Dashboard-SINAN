@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 
 from .. import agravos as cat
 from .. import config
@@ -68,6 +68,15 @@ def so_local(request: Request, agravo: str) -> None:
         raise ErroUsuario(f"{cat.nome(agravo)} só está disponível no painel instalado no computador.")
 
 
+def semanas(ini: int | None, fim: int | None, publico: bool) -> tuple[int | None, int | None]:
+    """Intervalo de semanas epidemiológicas do filtro; (None, None) é o ano inteiro."""
+    # no site publicado, uma semana só daria a contagem semanal por município, que ali fica escondida
+    if publico or (ini is None and fim is None):
+        return None, None
+    ini, fim = sorted((ini or 1, fim or 53))
+    return (None, None) if (ini, fim) == (1, 53) else (ini, fim)
+
+
 def contexto(
     request: Request,
     agravo: str = "DENG",
@@ -79,6 +88,8 @@ def contexto(
     mun: str = "",
     sexo: str = "",
     faixa: str = "",
+    semini: Annotated[int | None, Query(ge=1, le=53)] = None,
+    semfim: Annotated[int | None, Query(ge=1, le=53)] = None,
 ) -> Contexto:
     """Dependência do FastAPI com os filtros comuns a todas as telas do painel."""
     agravo = cq.validar_agravo(agravo)
@@ -87,13 +98,15 @@ def contexto(
     if not disponiveis:
         raise ErroUsuario(f"Não há dados de {cat.nome(agravo)} no computador.")
     fim = disponiveis[-1] if fim is None else fim
-    ini = max(disponiveis[0], fim - ANOS_PADRAO + 1) if ini is None else ini
+    if ini is None:  # a mesma regra da tela (normalizarFiltros, em web/js/nucleo/filtros.js)
+        ini = next((a for a in disponiveis if a > fim - ANOS_PADRAO), disponiveis[0])
     if cat.obter(agravo).todos_casos:
         contagem = "todas"  # agravos sem confirmação: toda notificação é um caso
     elif contagem == "provaveis" and agravo not in ARBOVIROSES:
         contagem = "confirmados"
     f = cq.Filtro(agravo, min(ini, fim), max(ini, fim), local != "not",
-                  lista(ufs), lista(mun), contagem, lista(sexo), lista(faixa))
+                  lista(ufs), lista(mun), contagem, lista(sexo), lista(faixa),
+                  *semanas(semini, semfim, request.app.state.publico))
     area = list(f.ufs) or area_base() or ufs_presentes(agravo)[:1]
     return Contexto(f, tuple(area), request.app.state.publico)
 

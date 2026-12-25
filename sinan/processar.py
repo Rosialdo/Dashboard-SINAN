@@ -7,6 +7,7 @@ colunas derivadas (nomes em minúsculas) usadas pelo dashboard.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
@@ -88,6 +89,30 @@ def _mapear(conv: Conversor | None, serie: pd.Series | None, padrao: dict[str, s
 
 def _conversor(agravo: cat.Agravo, campo: str) -> Conversor | None:
     return conversor_do_campo(agravo.arquivo_def, campo)
+
+
+# evolução "Óbito em investigação" (EVOLUCAO = 4 em dengue e chikungunya): o óbito ainda não foi
+# atribuído ao agravo, por isso não entra nos óbitos; é contado à parte, entre as não descartadas
+_OBITO_INVESTIGACAO = "^[óo]bito.*investiga"
+SQL_OBITO_INVESTIGACAO = f"(regexp_matches(lower(evolucao_caso), '{_OBITO_INVESTIGACAO}') AND situacao <> 'Descartado')"
+
+
+def e_obito(rotulo: str) -> bool:
+    """Rótulo de evolução que conta como óbito pelo agravo (não por outras causas nem em investigação)."""
+    r = rotulo.lower()
+    return r.startswith(("óbito", "obito")) and "outra" not in r and "investiga" not in r
+
+
+def e_obito_em_investigacao(rotulo: str) -> bool:
+    return bool(re.match(_OBITO_INVESTIGACAO, rotulo.lower()))
+
+
+def tem_obito_em_investigacao(codigo: str) -> bool:
+    """A ficha do agravo tem a evolução "Óbito em investigação" (rótulos oficiais do TabNet)."""
+    agravo = cat.obter(codigo)
+    conv = _conversor(agravo, agravo.campo_evolucao)
+    rotulos = conv.rotulos if conv else (agravo.rotulos or {}).get(agravo.campo_evolucao, {}).values()
+    return any(e_obito_em_investigacao(r) for r in rotulos)
 
 
 def _uf_de(cod_uf: pd.Series | None, mun: pd.Series | None, n: int) -> pd.Series:
@@ -173,10 +198,8 @@ def derivar(df: pd.DataFrame, agravo: cat.Agravo, ano: int) -> pd.DataFrame:
     campo_evo = agravo.campo_evolucao if agravo.campo_evolucao in df else "EVOLUCAO"
     if campo_evo in df:
         evo = _mapear(_conversor(agravo, campo_evo), df[campo_evo], rotulos.get(campo_evo, {}), n)
-        rot = evo.str.lower()
         out["evolucao_caso"] = evo
-        out["obito"] = (rot.str.startswith("óbito") | rot.str.startswith("obito")) & \
-            ~rot.str.contains("outra") & ~rot.str.contains("investiga")
+        out["obito"] = evo.isin([r for r in evo.unique() if e_obito(r)])
     else:
         out["evolucao_caso"] = "Sem informação"
         out["obito"] = False
@@ -215,20 +238,21 @@ def ler_inventario() -> dict:
         return {}
 
 
-def data_dos_arquivos(agravo: str) -> date | None:
-    """Maior data de geração dos arquivos do DATASUS (``data_ftp``) do agravo, ou None."""
-    datas = []
-    for item in ler_inventario().values():
-        if item.get("agravo") != agravo:
+def data_do_arquivo(item: dict) -> date | None:
+    """Data de geração do arquivo do DATASUS (``data_ftp``) de um item do inventário, ou None."""
+    partes = str(item.get("data_ftp") or "").split()
+    for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
+        try:
+            return datetime.strptime(partes[0], formato).date()
+        except (ValueError, IndexError):
             continue
-        partes = str(item.get("data_ftp") or "").split()
-        for formato in ("%m-%d-%y", "%d-%m-%Y"):  # listagem do FTP e SRAG
-            try:
-                datas.append(datetime.strptime(partes[0], formato).date())
-                break
-            except (ValueError, IndexError):
-                continue
-    return max(datas, default=None)
+    return None
+
+
+def data_dos_arquivos(agravo: str) -> date | None:
+    """Maior data de geração dos arquivos do DATASUS do agravo, ou None."""
+    datas = [data_do_arquivo(item) for item in ler_inventario().values() if item.get("agravo") == agravo]
+    return max(filter(None, datas), default=None)
 
 
 def _salvar_inventario(inv: dict) -> None:

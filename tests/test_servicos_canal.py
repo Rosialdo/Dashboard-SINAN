@@ -6,7 +6,7 @@ import pytest
 
 from sinan import consultas as cq
 from sinan import processar
-from sinan.api import servicos
+from sinan.api import cache, servicos
 from sinan.api.servicos import (
     alerta_municipios,
     anos_do_canal,
@@ -215,12 +215,15 @@ def test_nivel_alerta():
 
 
 def test_data_referencia_usa_a_ultima_notificacao(monkeypatch):
+    cache.limpar()
     monkeypatch.setattr(cq, "tem_dados", lambda a: True)
     monkeypatch.setattr(servicos, "data_dos_arquivos", lambda a: date(2026, 11, 20))
     monkeypatch.setattr(cq, "ultima_notificacao", lambda a: date(2026, 9, 15))
     assert data_referencia("DENG") == date(2026, 9, 15)
+    cache.limpar()  # data_referencia fica no cache por agravo
     monkeypatch.setattr(cq, "ultima_notificacao", lambda a: None)
     assert data_referencia("DENG") == date(2026, 11, 20)
+    cache.limpar()
 
 
 def test_contagem_do_alerta_exclui_so_descartados():
@@ -319,7 +322,7 @@ def test_municipio_sem_casos_na_semana_com_historico(monkeypatch):
 def test_municipio_sem_historico_suficiente(monkeypatch):
     _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, {("A", 2026, 44): 1}, {"RR": [2022, 2023, 2024, 2025, 2026]})
     s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
-    assert s is None and r.empty
+    assert s is None and _motivos(r) == {"A": "sem_cobertura"} and r["alerta"].isna().all()
     # um município com histórico e outro sem: o sem histórico sai com alerta None
     _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM"}, {},
            {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]})
@@ -357,12 +360,52 @@ def test_semana_nao_baixada_na_uf_nao_vira_sem_alerta(monkeypatch):
     assert x["alerta"] is None and x["casos_semana"] is None and x["alerta_motivo"] == "semana_nao_baixada"
 
 
-def test_motivos_de_municipio_sem_nivel(monkeypatch):
-    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM"}, {},
-           {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]})
+def _motivos(r):
+    return r.set_index("cod6")["alerta_motivo"].to_dict()
+
+
+# 7 anos baixados, 3 com muito mais casos (mediana 2, limite 3): sobram 4
+SURTOS = [2, 2, 2, 2, 20, 20, 20]
+
+
+def test_motivo_faltam_anos_baixados(monkeypatch):
+    # 4 anos anteriores em AM (2022 a 2025), um a menos que o mínimo; nada baixado em AC; RR tem histórico
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "AM", "C": "AC"}, {},
+           {"RR": list(range(2018, 2028)), "AM": list(range(2022, 2027)), "AC": []})
+    _, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR", "AM", "AC"))
+    assert _motivos(r) == {"A": None, "B": "sem_cobertura", "C": "sem_cobertura"}
+
+
+def test_motivo_poucos_anos_depois_de_tirar_os_com_muito_mais_casos(monkeypatch):
+    casos = _hist("A", range(2019, 2026), 44, [2] * 7) | _hist("B", range(2019, 2026), 44, SURTOS)
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR", "B": "RR"}, casos, {"RR": list(range(2018, 2028))})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s["semana"] == 44 and _motivos(r) == {"A": None, "B": "poucos_anos_validos"}
+
+
+def test_motivo_com_5_anos_baixados_e_um_com_muito_mais_casos(monkeypatch):
+    # 5 anos anteriores (2021 a 2025) bastam na cobertura; o que falta é ano sem surto
+    casos = _hist("A", range(2021, 2026), 44, [2, 2, 2, 2, 20])
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, casos, {"RR": list(range(2021, 2027))})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s is None and _motivos(r) == {"A": "poucos_anos_validos"}
+
+
+def test_motivos_diferentes_por_uf_no_mesmo_mapa(monkeypatch):
+    casos = _hist("B", range(2019, 2026), 44, SURTOS)
+    muns, anos = {"A": "RR", "B": "RR", "C": "AM"}, {"RR": list(range(2018, 2028)), "AM": [2024, 2025, 2026]}
+    _Mundo(monkeypatch, date(2026, 11, 12), muns, casos, anos)
     _, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR", "AM"))
-    x = r.set_index("cod6")
-    assert x["alerta_motivo"]["B"] == "sem_historico" and x["alerta_motivo"]["A"] is None
+    assert _motivos(r) == {"A": None, "B": "poucos_anos_validos", "C": "sem_cobertura"}
+    # sem o município com histórico, nenhum tem nível: os motivos continuam separados
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026, municipios=("B", "C")), ("RR", "AM"))
+    assert s is None and _motivos(r) == {"B": "poucos_anos_validos", "C": "sem_cobertura"}
+
+
+def test_motivo_sem_nenhum_ano_anterior_baixado(monkeypatch):
+    _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, {}, {"RR": [2026]})
+    s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))
+    assert s is None and _motivos(r) == {"A": "sem_cobertura"}
 
 
 def test_cada_uf_usa_os_seus_anos_candidatos(monkeypatch):
@@ -383,3 +426,54 @@ def test_cada_uf_usa_os_seus_anos_candidatos(monkeypatch):
 def test_janela_pendencias():
     assert servicos.janela_pendencias({"ano": 2026, "semana": 44}) == (2025, 2026)
     assert servicos.janela_pendencias({"ano": 2020, "semana": 53}) == (2019, 2021)
+
+
+def test_semanas_do_ano_epidemiologico():
+    # 53 semanas quando o ano começa perto de uma quarta-feira (regra do Ministério da Saúde)
+    assert {a: servicos.semanas_do_ano(a) for a in (2014, 2015, 2020, 2024, 2025, 2026)} == \
+        {2014: 53, 2015: 52, 2020: 53, 2024: 52, 2025: 53, 2026: 52}
+
+
+def test_semanas_encerradas_por_ano(monkeypatch):
+    # a tabela da curva semanal mostra 0 até a semana encerrada e "sem dado" depois; ano não coberto fica de fora
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: date(2026, 11, 23))  # semana 46 de 2026
+    monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: [2022, 2024, 2025, 2026])
+    f = cq.Filtro(agravo="DENG", ano_ini=2022, ano_fim=2026)
+    assert servicos.semanas_encerradas(f, ("RR",)) == {"2024": 52, "2025": 53, "2026": 46}  # 2022 e 2023 sem o ano seguinte
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: None)
+    assert servicos.semanas_encerradas(f, ("RR",)) == {}
+
+
+@pytest.mark.parametrize("data, baixados, periodo, semanas, esperado", [  # baixados: anos ou {ano: data do arquivo}
+    # com intervalo, o ano só precisa do próprio arquivo; 2023 não foi baixado e não vira zero
+    (date(2026, 11, 23), [2022, 2024], (2022, 2024), (1, 20), {"2022": 20, "2024": 20}),
+    (date(2026, 11, 23), [2022, 2024], (2022, 2024), None, {}),
+    (date(2026, 11, 23), [2025, 2026], (2025, 2026), (40, 50), {"2025": 50, "2026": 46}),  # ano em curso: até a referência
+    # virada: a semana 53 de 2025 termina em janeiro, e as fichas do arquivo de 2026 não entram no intervalo
+    (date(2026, 1, 10), [2025], (2025, 2025), (1, 52), {"2025": 52}),
+    (date(2026, 1, 10), [2025], (2025, 2025), None, {}),
+    # semana 1 de 2025 começa em dezembro, e as fichas do arquivo de 2024 não entram no intervalo
+    (date(2025, 1, 8), [2025], (2025, 2025), (1, 20), {"2025": 1}),
+    (date(2025, 1, 8), [2025], (2025, 2025), None, {}),
+    (date(2026, 11, 23), [2025], (2025, 2026), (1, 20), {"2025": 20}),  # arquivo do ano em curso não baixado
+    # arquivo gerado no meio do próprio ano: zero só até a semana encerrada nessa data; as seguintes não chegaram
+    (date(2026, 11, 23), {2024: "07-15-24", 2026: "11-23-26"}, (2024, 2026), (1, 40), {"2024": 28, "2026": 40}),
+    (date(2026, 11, 23), {2024: "02-10-25", 2026: "11-23-26"}, (2024, 2026), (1, 40), {"2024": 40, "2026": 40}),
+    (date(2026, 11, 23), {2024: "07-15-24", 2025: "02-10-26", 2026: "11-23-26"}, (2024, 2026), (1, 40),
+     {"2024": 28, "2025": 40, "2026": 40}),  # o arquivo do ano seguinte não traz as fichas que faltam no de 2024
+    (date(2026, 11, 23), {2024: "11-15-24", 2025: "02-10-26", 2026: "11-23-26"}, (2024, 2026), (1, 20),
+     {"2024": 20, "2025": 20, "2026": 20}),
+    # virada: a referência é a semana 53 de 2025, mas o arquivo de 2025 só vai até a 50
+    (date(2026, 1, 10), {2025: "12-20-25", 2026: "01-10-26"}, (2025, 2025), (1, 20), {"2025": 20}),
+    (date(2026, 1, 10), {2025: "12-20-25", 2026: "01-10-26"}, (2025, 2026), (1, 52), {"2025": 50}),
+    # arquivo gerado nos primeiros dias do ano: a semana encerrada ainda é do ano anterior
+    (date(2026, 11, 23), {2025: "01-03-25", 2026: "11-23-26"}, (2025, 2026), (1, 20), {"2026": 20}),
+])
+def test_semanas_encerradas_com_intervalo_usam_o_ano_de_notificacao(monkeypatch, data, baixados, periodo, semanas, esperado):
+    monkeypatch.setattr(servicos, "data_referencia", lambda a: data)
+    monkeypatch.setattr(cq, "anos_notificacao_cobertos", lambda a, ufs: list(baixados))
+    monkeypatch.setattr(processar, "ler_inventario", lambda: {
+        f"DENG_{a}": {"agravo": "DENG", "ano": a, "data_ftp": baixados[a] if isinstance(baixados, dict) else ""} for a in baixados})
+    monkeypatch.setattr(cq, "ultima_notificacao", lambda a, ano=None: None)
+    f = cq.Filtro("DENG", *periodo, sem_ini=semanas and semanas[0], sem_fim=semanas and semanas[1])
+    assert servicos.semanas_encerradas(f, ("RR",)) == esperado

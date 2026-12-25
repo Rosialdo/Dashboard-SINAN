@@ -2,6 +2,8 @@
 
 .rodape { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
 .rodape b { color: var(--text-2); font-weight: 600; }
+.rodape-datas { flex: 1 1 100%; }
+.rodape-datas span { white-space: nowrap; } /* a linha quebra entre um ano e outro, não no meio da data */
 .carregando { position: relative; min-height: 80px; }
 .esqueleto { background: linear-gradient(90deg, var(--card-2), var(--border), var(--card-2)); background-size: 200% 100%; animation: brilho 1.3s infinite; border-radius: 6px; }
 @keyframes brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
@@ -15,6 +17,7 @@
   box-shadow: 0 6px 18px rgba(0,0,0,.2);
 }
 .tooltip b { font-weight: 700; }
+.tooltip.interativa { pointer-events: auto; } /* dicas dos ícones: o mouse pode passar sobre elas (WCAG 1.4.13) */
 .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .passo { display: flex; gap: 12px; }
 .passo .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; display: flex; align-items: center; justify-content: center; }

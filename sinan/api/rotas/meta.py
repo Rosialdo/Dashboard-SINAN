@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from ... import agravos as cat
 from ... import config
 from ... import consultas as cq
-from ...processar import FAIXAS, ler_inventario
+from ...processar import FAIXAS, data_do_arquivo, ler_inventario
 from ..filtros import ARBOVIROSES, UF_NOME, anos, area_base, lista, ufs_presentes
 from ..respostas import ErroUsuario, json_resp, registros
 
@@ -30,26 +30,31 @@ def api_meta(request: Request):
         ag = cat.obter(cod)
         anos_ag = sorted(int(v["ano"]) for v in inv.values() if v["agravo"] == cod) or anos(cod)
         prelim = sorted(int(v["ano"]) for v in inv.values() if v["agravo"] == cod and v.get("situacao") == "preliminar")
+        datas = {int(v["ano"]): d.isoformat() for v in inv.values() if v["agravo"] == cod and (d := data_do_arquivo(v))}
         agravos.append({"codigo": cod, "nome": ag.nome, "todos_casos": ag.todos_casos,
                         "provaveis": cod in ARBOVIROSES, "aviso": ag.aviso, "fonte": ag.fonte,
-                        "aviso_so_amazonia": cod == "MALA", "anos": anos_ag, "preliminares": prelim})
+                        "aviso_so_amazonia": cod == "MALA", "anos": anos_ag, "preliminares": prelim, "datas": datas})
     if "BR" in cfg["ufs"]:
         ufs_disp = sorted({u for a in agravos for u in ufs_presentes(a["codigo"])})
     else:
         ufs_disp = area_base()
     mun = cq.municipios_da_uf(ufs_disp)
+    regionais = (mun.dropna(subset="regional_cod").drop_duplicates("regional_cod").sort_values(["regional", "regional_cod"])
+                 [["regional_cod", "regional", "uf"]].set_axis(["codigo", "nome", "uf"], axis=1))
     atualizado = max((v.get("processado_em", "") for v in inv.values()), default="")
     return json_resp({
         "agravos": agravos,
         "ufs": ufs_disp,
         "ufs_nome": {u: UF_NOME.get(u, u) for u in ufs_disp},
         "brasil": "BR" in cfg["ufs"],
-        "municipios": registros(mun),
+        "municipios": registros(mun.drop(columns="regional")),  # o nome vem uma vez só, em "regionais"
+        "regionais": registros(regionais),
         "faixas": FAIXAS,
+        "anos_populacao_sexo_idade": list(cq.anos_populacao_sexo_idade()),  # fora deles, sem incidência por sexo/faixa
         "amazonia_legal": sorted(config.AMAZONIA_LEGAL),
         "atualizado_em": atualizado,
         "publico": request.app.state.publico,
-        "telas_ocultas": ["dados", "atualizar"] if request.app.state.publico else [],
+        "telas_ocultas": ["dados", "atualizar", "tabulacao"] if request.app.state.publico else [],
     })
 
 
