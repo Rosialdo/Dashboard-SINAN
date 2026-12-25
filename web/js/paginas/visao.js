@@ -116,9 +116,12 @@ function curvaSemanal(semana, titulo, canal, motivo, encerradas, incompletas) {
   $("#leg-semana").innerHTML = fx + legInc + visiveis.map((a) => `<span><i style="border-color:var(${corDe(a)})"></i>${a}</span>`).join("") + semCasos + caixa;
   $("#anos-ant")?.addEventListener("change", (e) => { estado.anosAnteriores = e.target.checked; curvaSemanal(semana, titulo, canal, motivo, encerradas, incompletas); });
   const sub = $("#t-semana").parentElement.querySelector(".card-sub");
+  // na virada do ano, parte das últimas 4 semanas é do ano anterior e fica sem sombra
+  const viradaAno = incIni === 1 && incFim < 4 && fim >= 49 + incFim && visiveis.includes(inc.ano - 1)
+    ? ` O fim da linha de ${inc.ano - 1} também pode estar incompleto.` : "";
   $("#aviso-incompletas").textContent = !inc ? AVISO_GERAL
-    : incIni === incFim ? `Semana sombreada (${incFim} de ${inc.ano}): ainda recebe fichas atrasadas, e uma queda nela pode ser só atraso.`
-    : `Semanas sombreadas (${incIni} a ${incFim} de ${inc.ano}): ainda recebem fichas atrasadas, e uma queda nelas pode ser só atraso.`;
+    : incIni === incFim ? `Semana sombreada (${incFim} de ${inc.ano}): ainda recebe fichas atrasadas, e uma queda nela pode ser só atraso.${viradaAno}`
+    : `Semanas sombreadas (${incIni} a ${incFim} de ${inc.ano}): ainda recebem fichas atrasadas, e uma queda nelas pode ser só atraso.${viradaAno}`;
   sub.querySelector(".aviso-faixa")?.remove();
   const faltaFaixa = motivo === "poucos_anos_validos"
     ? "Faixa histórica indisponível: depois de tirar os anos com muito mais casos que o normal, sobraram menos de 5 anos."
