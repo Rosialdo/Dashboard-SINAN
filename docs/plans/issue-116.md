@@ -17,8 +17,8 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
 
 ## Decisões
 
-- **Só tuberculose (25/12/2026):** decisão do responsável pelo projeto. É a única ficha do painel com a pergunta.
-  **Pendente:** confirmar com a vigilância se o recorte é útil só para a tuberculose.
+- **Só tuberculose por enquanto (25/12/2026):** decisão do responsável pelo projeto. O recorte deve valer também para as
+  outras doenças, mas hoje só a ficha da tuberculose tem a pergunta. **Pendente:** buscar outra fonte (ISSUE #142).
 - **Preenchimento, conferido em 25/12/2026** nos arquivos do DATASUS de Roraima (2012 a 2025): até 2014 quase nenhuma
   ficha tem resposta e não há nenhum "Sim"; a partir de 2015 a maioria tem. "Sim" entre as fichas com resposta de
   residentes em Roraima: 0 de 42 (440 fichas) de 2012 a 2014; 10 de 159 em 2015; 77 de 300 em 2019; 135 de 540 em 2025.
@@ -48,4 +48,4 @@ imigrantes, pela pergunta "Imigrante" da ficha (`POP_IMIG`).
 
 ## Fora do escopo
 
-- Tabela por município, outros agravos, filtro novo na barra, taxa entre imigrantes (falta a população) e versão publicada.
+- Tabela por município, outros agravos (ISSUE #142), filtro novo na barra, taxa entre imigrantes (falta a população) e versão publicada.
