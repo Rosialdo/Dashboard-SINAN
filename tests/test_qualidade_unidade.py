@@ -88,6 +88,13 @@ def test_unidade_em_branco_numa_linha_so(dados_unidade):
     assert len(sem) == 1 and sem[0]["notificacoes"] == 2 and sem[0]["mun_not"] is None
 
 
+@pytest.mark.parametrize("notificada, aberta", [("2024-11-01", 0), ("2024-10-31", 1)], ids=["60 dias", "61 dias"])
+def test_em_aberto_so_depois_de_60_dias(dados_srag, notificada, aberta):
+    _gravar([("0000001", "140010", "140010", "Feminino", "Em aberto/Ign.", notificada, notificada, None)])
+    assert cq.em_aberto_60(F, REF) == aberta
+    assert [u["em_aberto_60"] for u in _linhas()] == [aberta]
+
+
 def test_prazo_sem_ficha_avaliavel_nao_e_zero(dados_unidade):
     un = {u["unidade"]: u for u in _linhas()}
     assert un["0000003"]["notificacao_pct"] == 50.0 and un["0000003"]["notificacao_base"] == 2
