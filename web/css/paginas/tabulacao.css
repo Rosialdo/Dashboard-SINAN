@@ -11,7 +11,10 @@
   #tab-cruzada .tabela-wrap { max-height: 70vh; overflow: auto; }
   #tab-cruzada thead { position: sticky; top: 0; z-index: 2; }
   #tab-cruzada tbody th, #tab-cruzada thead tr:first-child th:first-child { position: sticky; left: 0; z-index: 1; }
+  #tab-cruzada .nome-colunas { display: inline-block; position: sticky; left: calc(var(--primeira-coluna, 0px) + 16px); }
 }
 @media screen and (max-width: 520px) {
   #tab-cruzada tbody th, #tab-cruzada thead tr:first-child th:first-child { max-width: 42vw; white-space: normal; }
+  /* nome comprido quebra a linha para caber entre a primeira coluna e a borda */
+  #tab-cruzada .nome-colunas { max-width: calc(100vw - var(--primeira-coluna, 0px) - 110px); white-space: normal; }
 }

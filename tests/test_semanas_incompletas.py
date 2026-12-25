@@ -205,6 +205,39 @@ def test_faixa_de_ano_escondido_so_com_os_anos_anteriores(referencia, abrir):  #
     assert "As últimas semanas costumam" in pg.inner_text("#aviso-incompletas")
 
 
+VIRADA = {"semana": [{"ano_epi": 2006, "sem_epi": s, "casos": 5} for s in range(1, 53)]
+          + [{"ano_epi": 2007, "sem_epi": s, "casos": 5} for s in (1, 2)],
+          "semanas_incompletas": {"ano": 2007, "semanas": [1, 2]}}
+FIM_DE_2006 = "O fim da linha de 2006 também pode estar incompleto."
+
+
+def test_virada_do_ano_avisa_do_fim_da_linha_do_ano_anterior(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, VIRADA)
+    texto = pg.inner_text("#aviso-incompletas")
+    assert "1 a 2 de 2007" in texto and texto.endswith(FIM_DE_2006)
+
+
+@pytest.mark.parametrize("mudar, extra", [
+    ({"semanas_incompletas": {"ano": 2007, "semanas": [1, 2, 3, 4]}}, ""),  # as 4 semanas já são do ano novo
+    ({}, "&semini=1&semfim=20"),  # o fim de 2006 está fora do filtro
+    ({"semana": VIRADA["semana"][-2:]}, ""),  # sem a linha de 2006
+], ids=["quatro semanas", "filtro de semanas", "sem o ano anterior"])
+def test_sem_virada_nao_fala_do_ano_anterior(referencia, abrir, mudar, extra):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {**VIRADA, **mudar}, extra)
+    texto = pg.inner_text("#aviso-incompletas")
+    assert "de 2007" in texto and "2006" not in texto
+
+
+def test_virada_contra_o_historico_so_com_os_anos_anteriores(referencia, abrir):  # noqa: F811
+    pg = abrir("visao-geral", NOTEBOOK)
+    _abrir_visao(pg, {**VIRADA, "canal": CANAL_2007})
+    assert "2006" not in pg.inner_text("#aviso-incompletas")
+    pg.check("#anos-ant")
+    assert FIM_DE_2006 in pg.inner_text("#aviso-incompletas")
+
+
 def test_ano_sem_casos_so_tem_faixa_contra_o_historico(referencia, abrir):  # noqa: F811
     faixa = {"ano": 2007, "semanas": [1, 2, 3, 4]}
     pg = abrir("visao-geral", NOTEBOOK)

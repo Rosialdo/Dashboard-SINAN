@@ -113,7 +113,7 @@ function imigrantesHtml(m) {
 function paisHtml(p) {
   if (!p) return `<p>${SEM_CAMPO}</p>`;
   return `<p>${p.base ? `<b>${parte(p.exterior, p.base, p.pct)}</b> ${dosCasos()} com país informado têm provável infecção fora do Brasil.` : `Não há ${termo()} com o país da provável infecção informado nestes filtros.`}</p>
-    <p class="card-sub">País não informado: ${fmt(p.nao_informado)} de ${fmt(p.casos)} ${termo()}. Essas fichas ficam fora da conta e não são contadas como infecção no Brasil. É o país onde a pessoa provavelmente se infectou, não o país de onde ela veio.</p>
+    <p class="card-sub">País não informado: ${fmt(p.nao_informado)} de ${fmt(p.casos)} ${termo()}. Essas fichas ficam fora da conta e não são contadas como infecção no Brasil. É o país onde a pessoa provavelmente se infectou, não o país de onde ela veio. Os nomes dos países são os da tabela do TabNet, por isso alguns aparecem em maiúsculas.</p>
     ${anosFora(p.anos_sem_campo)}
     ${tabela("País provável da infecção", ["País", cap(termo())],
       [...p.paises.map((x) => [esc(x.pais), fmt(x.casos)]), ["Brasil", fmt(p.brasil)], ["Não informado", fmt(p.nao_informado)]])}`;

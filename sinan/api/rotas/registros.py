@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 
 import pandas as pd
 from fastapi import APIRouter, Query, Request
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from ... import consultas as cq
 from ... import rotulos
@@ -89,8 +90,14 @@ def api_exportar(request: Request, ctx: Filtros,
         sem_unidade = t.iloc[:, 0].isna()
         t.iloc[:, 0] = t.iloc[:, 0].fillna(rotulos.NAO_INFORMADO)
         t["Nome da unidade"] = t["Nome da unidade"].fillna("Nome não disponível").mask(sem_unidade, rotulos.NAO_INFORMADO)
+        textos = list(t.columns[:3])
+        t[textos] = t[textos].replace(ILLEGAL_CHARACTERS_RE, "", regex=True)  # caractere de controle derruba a gravação
         buf = io.BytesIO()  # Excel, e não CSV: ao abrir um CSV, o Excel tiraria os zeros à esquerda do código
-        t.to_excel(buf, index=False, sheet_name="por_unidade")
+        with pd.ExcelWriter(buf, engine="openpyxl") as w:
+            t.to_excel(w, index=False, sheet_name="por_unidade")
+            for linha in w.sheets["por_unidade"].iter_rows(min_row=2, max_col=len(textos)):
+                for celula in linha:
+                    celula.data_type = "s"  # sem isso, um código como "=1+1" viraria fórmula
         return anexo(buf.getvalue(), f"{nome}_unidades.xlsx", XLSX)
 
     completo = formato == "csv_completo"

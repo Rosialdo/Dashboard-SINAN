@@ -7,6 +7,7 @@ import io
 from dataclasses import replace
 from datetime import date
 
+import openpyxl
 import pandas as pd
 import pytest
 from starlette.testclient import TestClient
@@ -85,6 +86,13 @@ def test_unidade_em_branco_numa_linha_so(dados_unidade):
     # espaços e vazio, em municípios diferentes: uma linha, sem dizer um município
     sem = [u for u in _linhas() if u["unidade"] is None]
     assert len(sem) == 1 and sem[0]["notificacoes"] == 2 and sem[0]["mun_not"] is None
+
+
+@pytest.mark.parametrize("notificada, aberta", [("2024-11-01", 0), ("2024-10-31", 1)], ids=["60 dias", "61 dias"])
+def test_em_aberto_so_depois_de_60_dias(dados_srag, notificada, aberta):
+    _gravar([("0000001", "140010", "140010", "Feminino", "Em aberto/Ign.", notificada, notificada, None)])
+    assert cq.em_aberto_60(F, REF) == aberta
+    assert [u["em_aberto_60"] for u in _linhas()] == [aberta]
 
 
 def test_prazo_sem_ficha_avaliavel_nao_e_zero(dados_unidade):
@@ -219,6 +227,18 @@ def test_local_exporta_planilha_por_unidade(local):
     assert list(t.iloc[0, :8]) == ["0000003", "Nome não disponível", "Boa Vista (RR)", 2, 2, 1, 2, 50]
     assert t.iloc[-1, 0] == "Não informado" and len(t) == 5
     assert t["Investigação no prazo (%)"].isna().all()  # prazo indisponível fica vazio, não zero
+
+
+def test_planilha_com_codigo_malformado(local):
+    codigos = ["=1+1", "#N/A", "00\x0012\x1f3", "0000003"]
+    _gravar([(c, "=9\x01", *FICHAS[0][2:]) for c in codigos])
+    r = local.get("/api/exportar?agravo=DENG&formato=unidades")
+    assert r.status_code == 200
+    linhas = list(openpyxl.load_workbook(io.BytesIO(r.content)).active.iter_rows(min_row=2, max_col=5))
+    assert {x[0].value for x in linhas} == {"=1+1", "#N/A", "00123", "0000003"}
+    assert {x[2].value for x in linhas} == {"=9"}  # município desconhecido também sai como veio
+    assert {c.data_type for x in linhas for c in x[:3]} == {"s"}  # texto, nunca fórmula nem erro
+    assert {c.data_type for x in linhas for c in x[3:]} == {"n"}
 
 
 def test_exportar_sem_codigo_de_unidade_explica(local):

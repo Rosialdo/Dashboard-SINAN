@@ -26,7 +26,7 @@ function tabelaHtml(d) {
   return `<div class="tabela-wrap" tabindex="0" role="region" aria-label="${esc(titulo)}">
     <table><caption class="so-leitor">${esc(titulo)}</caption>
       <colgroup span="1"></colgroup><colgroup span="${d.colunas.length}"></colgroup><colgroup span="1"></colgroup>
-      <thead><tr><th scope="col" rowspan="2">${esc(d.linha)}</th><th scope="colgroup" colspan="${d.colunas.length}">${esc(d.coluna)}</th>
+      <thead><tr><th scope="col" rowspan="2">${esc(d.linha)}</th><th scope="colgroup" colspan="${d.colunas.length}"><span class="nome-colunas">${esc(d.coluna)}</span></th>
         <th scope="col" rowspan="2" class="num total">Total</th></tr>
         <tr>${d.colunas.map((c) => `<th scope="col" class="num">${esc(c)}</th>`).join("")}</tr></thead>
       <tbody>${d.linhas.map((l) => `<tr><th scope="row">${esc(l.rotulo)}</th>${celulas(l.casos, l.total)}</tr>`).join("")}
@@ -82,6 +82,9 @@ export async function montar(raiz, pedido) {
     $("#tab-resumo").textContent = `${fmt(d.total)} ${termo()}, o mesmo total do painel: ficha sem resposta entra em “Não informado”. `
       + `Só aparecem linhas e colunas com pelo menos um caso.${semana}`;
     $("#tab-cruzada").innerHTML = tabelaHtml(d);
+    // o nome das colunas para ao lado da primeira coluna, que muda de largura com os rótulos e a tela
+    const primeira = $("#tab-cruzada thead th");
+    new ResizeObserver(() => $("#tab-cruzada")?.style.setProperty("--primeira-coluna", `${primeira.offsetWidth}px`)).observe(primeira);
     exportar.hidden = false;
   };
 
