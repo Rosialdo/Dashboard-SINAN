@@ -28,7 +28,7 @@ const PRIVACIDADE = `
     <p>As duas regras valem também para a pergunta “Imigrante” da ficha da tuberculose, em “Outras variáveis”.</p>
   <p><b>HIV, aids e sífilis</b> têm uma regra mais forte, porque o próprio diagnóstico é uma informação delicada. O total de casos
   de cada município aparece como “menos de 5” quando vai de 1 a 4, e o de outros municípios vira “não mostrado” quando daria para
-  descobrir o primeiro pela conta de menos. Com um ou mais municípios, uma regional de saúde ou o Distrito Federal escolhidos, só
+  descobrir o primeiro pela conta de menos. Se só um município do estado tem casos, nenhum aparece. Com um ou mais municípios, uma regional de saúde ou o Distrito Federal escolhidos, só
   esse total aparece, com a incidência: curvas, perfil, qualidade dos dados e outras variáveis não são mostrados. A soma por
   regional, a incidência suavizada e o alerta da semana por município também não. No estado, os totais, o sexo, a idade, a raça/cor,
   a escolaridade, a zona de residência e a classificação final continuam exatos; nas outras perguntas da ficha, o quadro inteiro

@@ -325,3 +325,43 @@ def test_outro_agravo_continua_exato_no_site(publico, dados_srag):
     m = mapa(publico, "DENG", f"{Q}&contagem=todas")
     assert m[PACARAIMA]["casos"] == 3 and "oculto" not in m[PACARAIMA]
     assert publico.get(f"/api/mapa?agravo=DENG&{Q}").json()["regionais"]
+
+
+# ---------------------------------------------------------------- um só município com casos: os números do estado são os dele
+QUEBRAS = [ficha(BV, 2, 2023) + ficha(BV, 6), ficha(BV, 2, CS_SEXO="M") + ficha(BV, 6),
+           ficha(BV, 3) + ficha(BV, 5, CLASSI_FIN="2"), ficha(BV, 2, CS_RACA="1") + ficha(BV, 6)]
+
+
+@pytest.mark.parametrize("fichas", QUEBRAS)
+def test_adversarial_um_so_municipio_com_casos_nao_e_identificado(publico, dados_srag, fichas):
+    """Se os zeros dos outros aparecessem, o ano, o sexo ou a confirmação do estado seriam os do município.
+    Com as mesmas fichas em outro município, nenhuma resposta do estado muda."""
+    respostas = []
+    for mun in (BV, BONFIM):
+        gravar(dados_srag, [{**f, "ID_MN_RESI": mun, "ID_MUNICIP": mun} for f in fichas], ["SIFA"])
+        respostas.append({(r, q): publico.get(f"/api/{r}agravo=SIFA&{q}").text for r in _rotas(publico, "SIFA")
+                          for q in ("ini=2023&fim=2024", "ini=2023&fim=2024&contagem=todas", f"{Q}&contagem=todas")})
+    assert respostas[0] == respostas[1]
+
+
+@pytest.mark.parametrize("fichas", QUEBRAS)
+def test_df_com_outra_uf_sem_casos_segue_a_regra_do_df(publico, dados_srag, fichas):
+    df = {"ID_MN_RESI": "530010", "ID_MUNICIP": "530010", "SG_UF": "53", "SG_UF_NOT": "53"}
+    gravar(dados_srag, [{**f, **df} for f in fichas], ["SIFA"], ufs=("DF", "RR"))
+    q = "agravo=SIFA&ini=2023&fim=2024&contagem=todas&ufs=DF,RR"
+    d = publico.get(f"/api/visao?{q}").json()
+    assert d["indicadores"]["casos"] == 8 and d["indicadores"]["confirmados"] is None
+    assert d["ano"] is None and d["semana"] is None and d["mes"] is None
+    assert publico.get(f"/api/perfil?{q}").json()["piramide"] is None
+    assert publico.get(f"/api/qualidade?{q}").json()["notificacoes"] is None
+
+
+@pytest.mark.parametrize("no_df, fora", [(3, True), (9, False)])
+def test_atencao_segue_a_regra_do_df_por_agravo(publico, dados_srag, no_df, fora):
+    # o agravo e o período da URL são outros: vale o agravo de cada linha, no ano da semana mostrada
+    gravar(dados_srag, estado() + ficha("530010", no_df), ["DENG", "HIVC"], ufs=("DF", "RR"))
+    d = publico.get("/api/atencao?agravo=DENG&ini=2016&fim=2016&ufs=DF,RR").json()
+    assert sorted(i["agravo"] for i in d["itens"]) == (["DENG"] if fora else ["DENG", "HIVC"])
+    assert d["nao_mostrados"] == (["HIV em crianças"] if fora else [])
+    gravar(dados_srag, ficha("530010", no_df), ["DENG", "HIVC"], ufs=("DF", "RR"))
+    assert publico.get("/api/atencao?agravo=DENG&ufs=DF,RR").json()["nao_mostrados"] == ["HIV em crianças"]

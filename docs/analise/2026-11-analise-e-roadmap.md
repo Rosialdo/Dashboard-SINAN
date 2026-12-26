@@ -1111,9 +1111,9 @@ neles o próprio diagnóstico é sensível, então o total por município també
 
 - **Total por município:** de 1 a 4 vira "menos de 5", e os menores municípios restantes viram "não mostrado" até a conta de menos com o total do
   estado não resolver. O cálculo é feito por UF inteira, e escolher um município ou uma regional só repete o que o mapa do estado mostra. Se nem assim
-  protege, nenhum município da UF aparece.
+  protege, ou se só um município da UF tem casos (os números do estado seriam os dele), nenhum município da UF aparece.
 - **Com município, regional ou DF:** só esse total e a incidência dele. Não saem curvas, ano, perfil, qualidade, outras variáveis nem o agravo em
-  "Exige atenção". O mesmo vale para o DF junto com outra UF quando o DF tem de 1 a 4 casos.
+  "Exige atenção". O mesmo vale para o DF junto com outra UF quando o DF tem de 1 a 4 casos ou é o único com casos.
 - **Não saem em nenhum recorte:** soma por regional, incidência suavizada e alerta da semana por município.
 - **No estado:** todas as variáveis da ficha são sensíveis, menos sexo, idade, raça/cor, escolaridade, zona e classificação final. Se alguma resposta tem de
   1 a 4 casos, o quadro inteiro some: o corte da #53 supõe que a resposta escondida como complemento não sai exata em outro quadro, e às vezes sai.

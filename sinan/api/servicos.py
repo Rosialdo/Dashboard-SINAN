@@ -64,7 +64,7 @@ AVISO_RARO = ("Não mostrado: nesta pergunta, alguma resposta tem de 1 a 4 casos
               "site publicado esconde o quadro inteiro, para proteger a privacidade das pessoas.")
 AVISO_TOTAL = ("Em HIV, aids e sífilis, o site publicado só mostra o total de casos por município, e os de 1 a 4 aparecem como "
                "“menos de 5”. As outras informações não aparecem no recorte por município, regional de saúde ou Distrito Federal, nem "
-               "numa área com outro estado em que o Distrito Federal tenha de 1 a 4 casos.")
+               "quando ele está junto com outro estado e tem de 1 a 4 casos ou é o único com casos.")
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 
@@ -105,20 +105,25 @@ def _totais_da_uf(f: cq.Filtro, uf: str) -> dict[str, dict]:
         poucos = 0 < linhas[0]["casos"] < privacidade.MINIMO
         linhas = [{**linhas[0], "casos": None, "oculto": privacidade.MENOS_DE_5}] if poucos else linhas
     else:
-        cortadas = privacidade.cortar(linhas)
+        # com um só município com casos, os zeros dos outros diriam que o ano, o sexo e tudo o mais do estado são dele
+        cortadas = None if sum(r["casos"] > 0 for r in linhas) == 1 else privacidade.cortar(linhas)
         linhas = [{**r, "casos": None, "oculto": privacidade.NAO_MOSTRADO} for r in linhas] if cortadas is None else cortadas
     return {r["valor"]: r for r in linhas}
 
 
 def restrito(ctx) -> bool:
-    """``ctx.restrito`` ou, nos agravos com o total protegido, uma área que inclui um DF com 1 a 4 casos: o total dela
-    menos os municípios da outra UF o entregaria."""
+    """``ctx.restrito`` ou, nos agravos com o total protegido, uma área que inclui o DF com 1 a 4 casos (o total dela menos
+    os municípios da outra UF o entregaria) ou só com casos no DF (os números da área seriam os dele)."""
     if ctx.restrito or not ctx.protegido:
         return ctx.restrito
     unicos = [m[0] for uf in set(ctx.area) if len(m := cq.municipios_da_uf([uf])["cod6"].tolist()) == 1]
     # nas três contagens: os indicadores do topo mostram todas ao mesmo tempo
-    return bool(unicos) and any(totais_protegidos(replace(ctx, filtro=replace(ctx.filtro, contagem=c)))[m]["casos"] is None
-                                for c in ("todas", "confirmados", "provaveis") for m in unicos)
+    for c in ("todas", "confirmados", "provaveis") if unicos else ():
+        totais = totais_protegidos(replace(ctx, filtro=replace(ctx.filtro, contagem=c)))
+        com_casos = {m for m, r in totais.items() if r["casos"] != 0}
+        if any(totais[m]["casos"] is None or com_casos == {m} for m in unicos):
+            return True
+    return False
 
 
 def _indicadores_protegidos(ctx, ind: dict) -> dict:
@@ -676,6 +681,15 @@ def _sem_contagens(i: dict, restrito: bool) -> dict:
     return i
 
 
+def _item_restrito(ctx, i: dict) -> bool:
+    """``restrito`` para o agravo do item, no ano da semana mostrada e no período das fichas em aberto."""
+    if not i["semana"]:
+        return ctx.restrito
+    fim = i["semana"]["ano"]
+    return any(restrito(replace(ctx, filtro=replace(ctx.filtro, agravo=i["agravo"], ano_ini=ini, ano_fim=fim, sem_ini=None,
+                                                    sem_fim=None))) for ini in (fim, janela_pendencias(i["semana"])[0]))
+
+
 def atencao(ctx) -> dict:
     """Agravos baixados com o nível da semana, os municípios acima do esperado e as pendências."""
     agravos = [a for a in cq.agravos_disponiveis() if not (ctx.publico and a in cat.SO_LOCAL)]
@@ -696,7 +710,7 @@ def atencao(ctx) -> dict:
     fora = []
     if ctx.publico:
         # em HIV, aids e sífilis, o nível da semana de um município pequeno já diria que há caso nele
-        fora = [i["nome"] for i in itens if ctx.restrito and i["agravo"] in cat.TOTAL_PROTEGIDO]
+        fora = [i["nome"] for i in itens if i["agravo"] in cat.TOTAL_PROTEGIDO and _item_restrito(ctx, i)]
         itens = [_sem_contagens({**i, "municipios_acima": []} if i["agravo"] in cat.TOTAL_PROTEGIDO else i, ctx.restrito)
                  for i in itens if i["nome"] not in fora]
     # o cabeçalho segue os níveis mostrados; sem nenhum, a semana mais recente que houver

@@ -10,6 +10,8 @@ import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 export const PRIVADO = "Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), para proteger a privacidade das pessoas.";
 /** Site publicado, sem município: o servidor corta contagens de 1 a 4 (sinan/api/privacidade.py). */
 export const CORTADO = "Para proteger a privacidade das pessoas, números de 1 a 4 aparecem como “menos de 5”. “Não mostrado” pode ser qualquer número: fica escondido para não dar para calcular outro pela diferença.";
+/** HIV, aids e sífilis: uma resposta rara esconde o quadro inteiro (servicos.quadro_sensivel). */
+export const RARO = "Não mostrado: neste quadro, alguma resposta tem de 1 a 4 casos com estes filtros. O quadro inteiro fica escondido, para proteger a privacidade das pessoas.";
 export const POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas.";
 
 /**

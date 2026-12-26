@@ -50,6 +50,9 @@ todos os municípios da UF e passa por `privacidade.cortar`, com o total da UF c
 os menores restantes viram "não mostrado" até a conta de menos não resolver. Se nem assim protege, nenhum município da UF aparece
 ("não mostrado", inclusive os zeros). UF de um só município (DF): de 1 a 4 é "menos de 5".
 
+**Um só município com casos.** Os zeros dos outros diriam que o ano, o sexo e a confirmação do estado são todos dele. Nesse caso, nenhum município da UF
+aparece, nem os zeros.
+
 **Todo recorte por município só repete esse padrão.** Escolher um município mostra o que o mapa do estado mostra dele. Com vários municípios
 ou uma regional, o total só aparece se todos estiverem à mostra no mapa (seria a soma deles). Assim, com os mesmos outros filtros, escolher
 município não acrescenta nada ao mapa.
@@ -81,7 +84,7 @@ cálculo de cada município usa os casos de todos) e alerta da semana por munic�
 | `/api/registros`, `/api/tabulacao`, `/api/dados`, outras exportações | já recusados | já recusados |
 | `/api/meta`, `/api/geo`, `/api/variaveis` | não têm contagem por município | – |
 
-**DF com outra UF.** Se o DF tiver de 1 a 4 casos, o total da área menos as linhas da outra UF o entregaria. Nesse caso o recorte inteiro
+**DF com outra UF.** Se o DF tiver de 1 a 4 casos, o total da área menos as linhas da outra UF o entregaria. O mesmo acontece se só o DF tem casos na área. Nesses casos o recorte inteiro
 segue a coluna da direita.
 
 ## Variáveis sensíveis próprias
