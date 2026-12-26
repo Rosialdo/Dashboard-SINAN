@@ -645,7 +645,7 @@ def test_campos_sensiveis_com_outro_nome():
 def test_campos_sensiveis_so_em_alguns_agravos():
     from sinan import agravos as cat
     from sinan.api import servicos
-    so_neles = {(a, v.campo) for a in cat.AGRAVOS for v in servicos.variaveis_da_ficha(a)
+    so_neles = {(a, v.campo) for a in cat.AGRAVOS.keys() - cat.TOTAL_PROTEGIDO for v in servicos.variaveis_da_ficha(a)
                 if servicos.sensivel(a, v.campo) and v.campo not in servicos.CAMPOS_SENSIVEIS}
     assert so_neles == {("DIFT", "CRITERIO"), ("PFAN", "CRITERIO"), ("RAIV", "CRITERIO"), ("TETA", "TP_ORIGEM"),
                         ("TETN", "CS_ORIGEM"), ("TUBE", "TRATAMENTO"), ("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),

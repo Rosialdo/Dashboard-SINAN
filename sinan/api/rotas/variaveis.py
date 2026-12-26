@@ -33,6 +33,10 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
     nome = rotulos.nome_amigavel(v.rotulo, v.campo, v.cnv)
     cabecalho = {"rotulo": nome, "rotulo_tabnet": v.rotulo, "campo": v.campo}
     sensivel = servicos.sensivel(f.agravo, v.campo)
+    if ctx.protegido and servicos.restrito(ctx):
+        return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_TOTAL})
+    if servicos.quadro_repetido(ctx, v):
+        return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_REPETE})
     if ctx.restrito and sensivel:
         return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_PRIVACIDADE})
 
@@ -51,7 +55,7 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
             return {**cabecalho, "valores": valores}
         cortados = servicos.quadro_sensivel(ctx, valores)
         if cortados is None:
-            return {**cabecalho, "valores": [], "aviso": servicos.AVISO_POUCOS}
+            return {**cabecalho, "valores": [], "aviso": servicos.AVISO_RARO if ctx.protegido else servicos.AVISO_POUCOS}
         # de volta à ordem da ficha, que não depende dos números; o total continua exato
         return {**cabecalho, "valores": sorted(cortados, key=lambda r: r["ordem"]), "total": int(d["casos"].sum())}
     return json_resp(cache.memo(("var", ctx, id), calcular))

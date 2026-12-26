@@ -41,6 +41,11 @@ class Contexto:
         """Site publicado com recorte municipal: variáveis sensíveis não aparecem (privacidade)."""
         return self.publico and (bool(self.filtro.municipios) or self.um_municipio)
 
+    @property
+    def protegido(self) -> bool:
+        """Site publicado, agravo em que o próprio total por município é sensível (HIV, aids e sífilis)."""
+        return self.publico and self.filtro.agravo in cat.TOTAL_PROTEGIDO
+
 
 # o canal endêmico não depende do ano inicial: o servidor guarda mais anos sem a tela crescer
 ANOS_PADRAO = 6
