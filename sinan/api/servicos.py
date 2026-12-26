@@ -63,8 +63,8 @@ AVISO_REPETE = "Não mostrado no site publicado: comparado com outro quadro dest
 AVISO_RARO = ("Não mostrado: nesta pergunta, alguma resposta tem de 1 a 4 casos com estes filtros. Em HIV, aids e sífilis, o "
               "site publicado esconde o quadro inteiro, para proteger a privacidade das pessoas.")
 AVISO_TOTAL = ("Em HIV, aids e sífilis, o site publicado só mostra o total de casos por município, e os de 1 a 4 aparecem como "
-               "“menos de 5”. As outras informações não aparecem no recorte por município, regional de saúde ou Distrito Federal, nem "
-               "quando ele está junto com outro estado e tem de 1 a 4 casos ou é o único com casos.")
+               "“menos de 5”. As outras informações não aparecem no recorte por município, regional de saúde ou Distrito Federal. "
+               "Às vezes isso também vale para o Distrito Federal junto com outro estado.")
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 

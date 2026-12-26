@@ -392,6 +392,9 @@ function tabelaMunicipios(d) {
   el.insertAdjacentHTML("afterend", `<p class="so-leitor" id="ordem-mun" aria-live="polite"></p>`);
   if (d.contagens_ocultas && sem) el.insertAdjacentHTML("afterend", `<p class="card-sub">No site publicado, o número de casos da semana por município não é mostrado, para proteger a privacidade.</p>`);
   if (d.municipios.some((m) => m.oculto)) el.insertAdjacentHTML("afterend", `<p class="card-sub" id="nota-protegido">${CORTADO}</p>`);
+  const semNenhum = recorteMunicipal() ? [] : d.area.filter((uf) => d.municipios.every((m) => m.uf !== uf || m.oculto === "não mostrado"));
+  if (semNenhum.length) el.insertAdjacentHTML("afterend", `<p class="card-sub" id="nota-estado">O número de nenhum município aparece em: ${
+    esc(semNenhum.map((uf) => estado.meta.ufs_nome[uf] || uf).join(", "))}. Com estes filtros, os casos são poucos ou estão em um só município, e mostrar os números, mesmo os zeros, poderia identificar pessoas.</p>`);
   $("#busca-mun").oninput = (e) => { busca = e.target.value; desenhar(); };
   desenhar();
   return desenhar;
