@@ -26,6 +26,10 @@ const PRIVACIDADE = `
       botulismo e na hantavirose, que indica internação; e, na violência, para o agressor patrão ou chefe e o trabalho
       infantil. Nas outras doenças, o critério de confirmação continua exato.</p>
     <p>As duas regras valem também para a pergunta “Imigrante” da ficha da tuberculose, em “Outras variáveis”.</p>
+    <p>Na mesma tela, valem ainda para as perguntas sobre pessoa presa ou em instituição, situação de rua, benefício do
+      governo e profissional de saúde; HIV, aids e seus medicamentos; orientação sexual, identidade de gênero e motivo da
+      violência; deficiência; transtorno mental; e uso de álcool, drogas e remédios psiquiátricos. A ocupação também segue as duas
+      regras, porque uma das respostas é “Presidiário”.</p>
     <p>O site não usa cookies e não coleta dados de quem o visita: o servidor não guarda registro de acesso nem o
       endereço IP. O tema, os filtros escolhidos e os seus filtros favoritos ficam guardados só no seu navegador.</p>
   </section>`;
