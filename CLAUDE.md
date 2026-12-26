@@ -65,6 +65,10 @@ Decisões e roadmap: `docs/analise/2026-11-analise-e-roadmap.md`, seção 7.
   - **Sem município nem regional**, os números de 1 a 4 viram "menos de 5", e outros viram "não mostrado"
     quando dariam para descobrir o número escondido pela conta de menos (`sinan/api/privacidade.py`). Os
     indicadores do topo (óbitos, letalidade, hospitalizados) seguem os quadros.
+  - **HIV, aids e sífilis** (`agravos.TOTAL_PROTEGIDO`) têm regra mais forte: o total de 1 a 4 casos por município também vira "menos de 5"
+    (`servicos.totais_protegidos`), com município, regional ou DF só o total aparece, e no estado o quadro sensível com resposta de 1 a 4 some inteiro.
+    Toda tela ou rota nova com número por município pergunta a `servicos.restrito(ctx)` e `ctx.protegido`, e entra no teste adversarial de
+    `tests/test_publicacao_hiv_sifilis.py`.
   - Os outros números continuam exatos, e o modo local não muda. A regra não libera recorte por unidade de
     saúde nem contagem semanal por município no site publicado.
   - Toda tela ou rota nova que mostre essas informações usa `servicos.quadro_sensivel` nos quadros e
