@@ -162,6 +162,31 @@ def test_publicado_nao_manda_baixar_dados(publicado, mapa, motivos):  # noqa: F8
     _conferir_motivos(mapa(), ")", ")")
 
 
+@pytest.mark.parametrize("tamanho", [NOTEBOOK, CELULAR], ids=["notebook", "celular"])
+@pytest.mark.parametrize("modo", ["local", "publicado"])
+def test_exige_atencao_usa_o_mesmo_texto_do_mapa(navegador, endereco, request, modo, tamanho):  # noqa: F811
+    if modo == "publicado":
+        request.getfixturevalue("publicado")
+
+    def atencao(rota):
+        r = rota.fetch()
+        d = r.json()
+        d["itens"] = [{**d["itens"][0], "agravo": cod, "estado": "sem_historico", "motivo_historico": motivo}
+                      for cod, motivo in (("DENG", "sem_cobertura"), ("ZIKA", "poucos_anos_validos"))]
+        rota.fulfill(response=r, body=json.dumps(d))
+
+    ctx = navegador.new_context(viewport=tamanho)
+    pg = ctx.new_page()
+    pg.route("**/api/atencao*", atencao)
+    pg.goto(f"{endereco}/#/atencao")
+    pg.wait_for_selector(".atencao-linha", timeout=20000)
+    fins = (": baixe mais anos para poder comparar)", ": baixar mais anos pode não resolver)") if modo == "local" else (")", ")")
+    for cod, texto in (("DENG", FALTAM + fins[0]), ("ZIKA", POUCOS + fins[1])):
+        assert texto in pg.inner_text(f'.atencao-linha[data-agravo="{cod}"]')
+    assert sem_rolagem_lateral(pg)
+    ctx.close()
+
+
 @pytest.mark.parametrize(("bonfim", "outros", "trechos"), [
     ("sem_cobertura", "poucos_anos_validos", ("em alguns municípios", "baixe mais anos para poder comparar", "nos outros")),
     ("sem_cobertura", "sem_cobertura", ("pelo menos 5 anos anteriores", "Baixe mais anos para poder comparar")),

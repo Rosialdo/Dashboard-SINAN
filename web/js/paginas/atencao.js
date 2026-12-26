@@ -4,15 +4,14 @@ import { erroHtml, esqueleto } from "../componentes/blocos.js";
 import { api } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { normalizarFiltros, query } from "../nucleo/filtros.js";
+import { MOTIVOS } from "../nucleo/historico.js";
 import { irPara } from "../nucleo/navegacao.js";
 import { $, dataBR, esc, fmt } from "../nucleo/util.js";
 
 const fx = (x) => fmt(x, Number.isInteger(x) ? 0 : 1);
 
 const SEM_INFO = {
-  sem_historico: (i) => i.motivo_historico === "poucos_anos_validos"
-    ? "Sem histórico suficiente (sobraram poucos anos sem surto)"
-    : "Sem histórico suficiente (são precisos 5 anos anteriores completos baixados)",
+  sem_historico: (i) => MOTIVOS[i.motivo_historico]?.() || "Sem histórico suficiente",
   sem_dados_periodo: () => "Sem dados do período (a semana não foi baixada ou o arquivo está vazio)",
   erro: () => "Não foi possível calcular este agravo",
 };
