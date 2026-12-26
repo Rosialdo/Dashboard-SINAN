@@ -384,7 +384,7 @@ def test_motivo_poucos_anos_depois_de_tirar_os_com_muito_mais_casos(monkeypatch)
 
 
 def test_motivo_com_5_anos_baixados_e_um_com_muito_mais_casos(monkeypatch):
-    # 5 anos anteriores (2021 a 2025) bastam na cobertura; o que falta é ano sem surto
+    # 5 anos anteriores (2021 a 2025) bastam na cobertura; o que falta é ano sem casos demais
     casos = _hist("A", range(2021, 2026), 44, [2, 2, 2, 2, 20])
     _Mundo(monkeypatch, date(2026, 11, 12), {"A": "RR"}, casos, {"RR": list(range(2021, 2027))})
     s, r = alerta_municipios(cq.Filtro("DENG", 2026, 2026), ("RR",))

@@ -8,6 +8,7 @@ import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
 import { areaNome, filtrarPeloGrafico, municipioUnico, query, recorteMunicipal, termo, textoGrupo } from "../nucleo/filtros.js";
+import { MOTIVOS, seInstalado } from "../nucleo/historico.js";
 import { ico } from "../nucleo/icones.js";
 import { unidadeIncidencia } from "../nucleo/incidencia.js";
 import { irPara } from "../nucleo/navegacao.js";
@@ -16,13 +17,6 @@ import { $, $$, cap, css, dataBR, esc, fmt, norm } from "../nucleo/util.js";
 const NIVEIS = { abaixo: "Abaixo da faixa histórica", dentro: "Dentro da faixa histórica", acima: "Acima da faixa histórica" };
 const COR = { abaixo: "var(--alerta-abaixo)", dentro: "var(--alerta-dentro)", acima: "var(--alerta-acima)" };
 const PESO = { acima: 3, dentro: 2, abaixo: 1 }; // sem histórico (null) pesa 0
-// no site publicado o visitante não baixa dados: a parte sobre baixar só aparece no painel instalado
-const seInstalado = (texto) => estado.meta.publico ? "" : texto;
-const MOTIVOS = {
-  sem_cobertura: () => `Sem histórico suficiente (são precisos 5 anos anteriores completos${seInstalado(": baixe mais anos para poder comparar")})`,
-  poucos_anos_validos: () => `Sem histórico suficiente (sobraram menos de 5 anos depois de tirar os que tiveram muito mais casos${seInstalado(": baixar mais anos pode não resolver")})`,
-  semana_nao_baixada: () => "Semana ainda não baixada para esta UF",
-};
 const MOTIVOS_GERAIS = {
   sem_data: "não há data de atualização dos dados deste agravo.",
   fora_do_periodo: (d) => `a última semana considerada é de ${d.alerta_ano_referencia}, fora do período escolhido. Inclua o ano de ${d.alerta_ano_referencia}.`,

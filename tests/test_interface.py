@@ -267,7 +267,8 @@ def test_aviso_de_faixa_zero_so_vale_para_acima():
 def test_esperado_ate_com_uma_casa_e_motivos_do_alerta():
     t = (WEB / "js/paginas/mapa.js").read_text(encoding="utf-8")
     assert "fmt(r.esperado_ate, 1)" in t and "fmt(r.esperado_ate)" not in t
-    assert "Semana ainda não baixada para esta UF" in t and "Alerta da semana indisponível" in t
+    assert "Alerta da semana indisponível" in t
+    assert "Semana ainda não baixada para esta UF" in (WEB / "js/nucleo/historico.js").read_text(encoding="utf-8")
     assert "alerta_ano_referencia" in t and "Inclua o ano mais recente" not in t
 
 
@@ -293,7 +294,7 @@ def test_atencao_tem_montador():
 
 def test_atencao_separa_falta_de_informacao():
     t = (WEB / "js/paginas/atencao.js").read_text(encoding="utf-8")
-    for txt in ("Sem histórico suficiente", "Sem dados do período", "Não foi possível calcular",
+    for txt in ("MOTIVOS[i.motivo_historico]", "Sem dados do período", "Não foi possível calcular",
                 "Nenhum caso na semana", "não se aplica", "Última semana epidemiológica considerada",
                 "proteger a privacidade", "não a declaração de uma epidemia"):
         assert txt in t
