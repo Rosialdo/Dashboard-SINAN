@@ -40,7 +40,7 @@ arquivos de 2022, conferidos em 26/12/2026.
   Sinan e vêm sem evolução. Nas do Sinan o ano do arquivo é o da notificação; nas outras, o do diagnóstico. A tela avisa.
 - **Sífilis congênita:** `EVOLUCAO` 4 é aborto e 5 é natimorto (dicionário), mas o `.def` usa uma tabela que os junta em "Ign/Branco". O
   pacote do DATASUS traz a tabela própria desta ficha (`EVO_SC.CNV`), e o `.def` passa a apontar para ela. Não contam como óbito pelo agravo: são perdas fetais, com categoria própria na ficha.
-- **Não confirmado:** os critérios 101, 601 e 902 de aids não estão no dicionário nem no `.cnv`. Aparecem como "Código N". Nos dados, 601
+- **Não confirmado:** os critérios 101, 601 e 902 de aids não estão no dicionário nem no `.cnv`. Aparecem como "Sem descrição no DATASUS (código N)". Nos dados, 601
   só ocorre em fichas do SIM e 902 nas do Siscel/Siclom, mas isso não é definição oficial.
 
 ## A regra dos totais por município
@@ -126,12 +126,32 @@ no estado, mudando uma resposta rara de 1 a 4 com os outros quadros iguais.
 
 ## Comparação com o TabNet
 
-Ano fechado 2022, por residência, Brasil e Roraima. Sífilis: `CLASSI_FIN` e totais, no TabNet do DATASUS. Aids: tabulação do Ministério, que conta por ano de
-**diagnóstico** e junta adultos e crianças; por isso a diferença é medida, não igualada. HIV não tem tabulação pública encontrada. O resultado vai para a PR.
+Ano fechado 2022, por residência, conferido em 26/12/2026.
+
+| Agravo | Arquivo, Brasil | TabNet, Brasil | Arquivo, RR | TabNet, RR |
+|---|---|---|---|---|
+| Sífilis adquirida, notificações | 219.034 | 219.034 | 829 | 829 |
+| Sífilis adquirida, confirmados | 182.317 | 176.225 | 814 | 814 |
+| Sífilis congênita | 26.515 | 26.515 | 144 | 144 |
+| Sífilis em gestantes | 83.663 | 83.663 | 411 | 411 |
+| Aids, adultos e crianças | 40.489 | 36.550 | 240 | 237 |
+
+- **Sífilis adquirida, confirmados. Fato:** 6.092 fichas confirmadas têm a data de encerramento preenchida com asteriscos (`DT_ENCERRA` = `********`). Sem
+  elas, os confirmados batem com o TabNet nas 27 UFs; 6.069 são do Espírito Santo. Sem as 130 descartadas com a mesma marca, os descartados do Brasil também
+  batem (1.821). **Inferência:** o TabNet trataria essas fichas como sem classificação ("Ign/Branco"); não há documento que diga por quê. A contagem do
+  painel não muda: vale a classificação final da ficha.
+- **Aids:** o Ministério conta por ano de **diagnóstico** e junta adultos e crianças; no arquivo, as fichas do Sinan seguem o ano da notificação. A diferença
+  foi medida, não igualada.
+- **HIV (adultos, crianças e gestantes) e crianças expostas: critério 2 pendente.** Não foi encontrada tabulação pública para comparar. Aceitar essa exceção ou
+  indicar outra fonte oficial é decisão do responsável, ainda não tomada.
 
 ## Riscos que sobram
 
-- Comparar pedidos com filtros diferentes (períodos, sexos, faixas, contagens, UFs) ainda pode levar a um número pequeno; risco já aceito na §7.5.
+- **Comparar dois filtros recupera parte dos números escondidos. Decisão pendente do responsável.** Cada resposta filtrada está protegida, mas o padrão é refeito
+  a cada filtro. Exemplo inventado: um município aparece com 7 casos, e com 5 no filtro "Masculino"; logo, 2 em mulheres. O mesmo vale para faixa etária e
+  período. Medido na revisão da PR, na sífilis adquirida de 2022: 468 de 4.000 células escondidas por sexo (12%) e 6.566 de 22.606 por faixa etária (29%),
+  contando zeros e números escondidos só como complemento. A §7.5 aceitou esse risco para os outros agravos; falta decidir se vale também aqui, onde o
+  próprio diagnóstico é sensível. A alternativa seria não mostrar números por município nestes agravos com filtro de sexo ou faixa etária. Não foi implementada.
 - "Menos de 5" já diz que há de 1 a 4 casos no município; é o que a decisão prevê.
 - Perde-se o perfil e a série por ano dos municípios grandes. Dá para ver o total ano a ano escolhendo um ano de cada vez.
 - No arquivo de aids, ano de notificação e de diagnóstico se misturam; a tela avisa.

@@ -1119,6 +1119,9 @@ neles o próprio diagnóstico é sensível, então o total por município també
   1 a 4 casos, o quadro inteiro some: o corte da #53 supõe que a resposta escondida como complemento não sai exata em outro quadro, e às vezes sai.
   Quadros que repetem outro com agrupamento diferente também não aparecem.
 
+**Decisão pendente:** o risco de comparar filtros diferentes (sexo, faixa etária, período), aceito abaixo para os outros agravos, ainda precisa ser confirmado
+para estes; as proporções medidas estão no plano.
+
 O modo local e os outros agravos não mudam. Detalhes, fontes e inventário das telas em `docs/plans/issue-125.md`.
 
 **Risco que sobra.** Quem comparar pedidos com filtros diferentes (períodos, sexos, faixas etárias, contagens ou UFs)
