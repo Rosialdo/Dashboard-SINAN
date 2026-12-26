@@ -180,6 +180,8 @@ _VAZIO = re.compile(
 _VALORES = {
     "Em aberto/Ign.": "Em aberto (sem classificação)",
     "UDI": "Uso de drogas injetáveis",
+    # critérios da aids que não estão no dicionário nem nas tabelas do DATASUS
+    **{f"Código {c}": f"Sem descrição no DATASUS (código {c})" for c in (101, 601, 902)},
 }
 
 

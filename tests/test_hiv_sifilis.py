@@ -5,7 +5,10 @@ import pytest
 
 from sinan import agravos as cat
 from sinan import processar
-from sinan.tabnet import ler_def
+from sinan.config import PASTA_TABNET
+from sinan.rotulos import valor_simples
+from sinan.tabnet import conversor_do_campo, ler_def
+from tests.test_unidades_cnes import gerar
 
 NOMES = {"AIDA": "Aids em adultos", "AIDC": "Aids em crianças", "HIVA": "HIV em adultos", "HIVC": "HIV em crianças",
          "HIVE": "Crianças expostas ao HIV", "HIVG": "HIV em gestantes", "SIFA": "Sífilis adquirida",
@@ -41,6 +44,20 @@ def test_sifilis_congenita_separa_aborto_e_natimorto_dos_obitos():
     assert d["evolucao_caso"].tolist() == ["Vivo", "Óbito por sífilis congênita", "Óbito por outras causas", "Aborto",
                                            "Natimorto", "Ign/Branco"]
     assert d["obito"].tolist() == [False, True, False, False, False, False]
+
+
+def test_atualizar_as_referencias_nao_desfaz_a_tabela_da_sifilis_congenita():
+    texto = (PASTA_TABNET / "sifilisnet.def").read_bytes().decode("utf-8")
+    nota = next(x for x in texto.splitlines(keepends=True) if x.startswith("; Vivoobit.cnv"))
+    oficial = texto.replace(nota, "").replace("EVOLUCAO,  1,  EVO_SC.CNV", "EVOLUCAO,  1,  Vivoobit.cnv")
+    assert oficial != texto and gerar.corrigir_def("SifilisNET.def", oficial) == texto
+    assert gerar.corrigir_def("outro.def", oficial) == oficial
+
+
+def test_criterio_de_aids_sem_descricao_oficial_e_dito_na_tela():
+    conv = conversor_do_campo("aidsnet.def", "CRITERIO")
+    assert [valor_simples(v) for v in conv.mapear(pd.Series(["101", "601", "902"]))] == [
+        f"Sem descrição no DATASUS (código {c})" for c in (101, 601, 902)]
 
 
 @pytest.mark.parametrize("agravo", ["AIDA", "AIDC", "HIVA", "HIVC"])
