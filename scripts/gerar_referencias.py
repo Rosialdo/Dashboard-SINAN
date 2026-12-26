@@ -15,6 +15,7 @@ import csv
 import gzip
 import io
 import json
+import re
 import sys
 import tempfile
 import urllib.request
@@ -57,6 +58,14 @@ def paises_cnv(dbf: Path) -> str:
     return f"; paisnet.dbf do TabNet: nomes de ID_PAIS e COPAISINF\n{len(linhas)}  4\n{''.join(linhas)}"
 
 
+def corrigir_def(nome: str, texto: str) -> str:
+    """Na sífilis congênita, usa a tabela de evolução própria da ficha no lugar da genérica do .def oficial (ISSUE #125)."""
+    if nome.lower() != "sifilisnet.def":
+        return texto
+    nota = "; Vivoobit.cnv não tem aborto (4) nem natimorto (5), que são respostas desta ficha: EVO_SC.CNV é a tabela oficial dela\r\n"
+    return re.sub(r"(XEvolução,\s+EVOLUCAO,\s+1,\s+)Vivoobit\.cnv", lambda m: f"{nota}{m[1]}EVO_SC.CNV", texto)
+
+
 def gerar_tabnet() -> None:
     """Copia os arquivos .def e .cnv (rótulos oficiais) do tabulador do SINAN."""
     TABNET.mkdir(parents=True, exist_ok=True)
@@ -79,7 +88,7 @@ def gerar_tabnet() -> None:
                     continue
                 if info.file_size > 300_000:  # tabelas enormes (unidades, CBO...) não são usadas
                     continue
-                texto = z.read(info).decode("latin-1")
+                texto = corrigir_def(nome, z.read(info).decode("latin-1"))
                 (TABNET / nome.lower()).write_text(texto, encoding="utf-8")
                 total += 1
     ftp.quit()

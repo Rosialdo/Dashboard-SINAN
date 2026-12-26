@@ -44,10 +44,27 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
 SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
                        ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),  # ventilação mecânica: só com a pessoa internada
                        ("VIOL", "REL_PATRAO"), ("VIOL", "VIOL_INFAN")}  # agressor patrão ou chefe e trabalho infantil
+# HIV, aids e sífilis (ISSUE #125): quase toda a ficha é sensível, então a lista é a do que continua exato no estado
+CAMPOS_EXATOS_HIV_SIFILIS = {"NU_IDADE_N", "CS_SEXO", "CS_RACA", "CS_ESCOL_N", "CS_ZONA", "CLASSI_FIN"}
+# quadros dessas fichas que repetem outro com as respostas agrupadas de outro jeito: a diferença entre os dois daria o
+# número escondido. Fica um de cada grupo: a forma de infecção resumida, a idade da mãe em faixas e a evolução
+CNV_REPETE = {"clascatn.cnv", "iddetmaenet.cnv", "grupo1a.cnv"}
+CAMPOS_REPETEM = {"ANTRELSE_N", "ANT_REL_N", "ANT_DROGA", "ANT_HEMOLF", "ANT_T_HEMO", "ANTTRANS_M", "ANT_TRANS_", "ANT_ACIDEN",
+                  "ANT_TRASMI", "ANT_PERINA", "ANT_INVEST",  # respostas de que sai a forma de infecção
+                  "DEF_DIAGNO", "EVO_DIAG",  # o critério de óbito, que já está no critério de confirmação
+                  "EVO_DIAG_N", "CRI_ABORTO",  # aborto e natimorto da sífilis congênita, que já estão na evolução
+                  "CRI_PARCEI", "CRI_MAE",  # tratamento do parceiro e da mãe, que têm pergunta própria
+                  "TPESQPAR", "TPMOTPARC"}  # "não realizado" e o motivo: já estão em "Parceiro tratado"
 # em alguns agravos, outros campos têm resposta que cita morte ("Declaração de Óbito", "Pós óbito")
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = ("Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), "
                      "para proteger a privacidade das pessoas.")
+AVISO_REPETE = "Não mostrado no site publicado: comparado com outro quadro desta ficha, poderia revelar números pequenos."
+AVISO_RARO = ("Não mostrado: nesta pergunta, alguma resposta tem de 1 a 4 casos com estes filtros. Em HIV, aids e sífilis, o "
+              "site publicado esconde o quadro inteiro, para proteger a privacidade das pessoas.")
+AVISO_TOTAL = ("Em HIV, aids e sífilis, o site publicado só mostra o total de casos por município, e os de 1 a 4 aparecem como "
+               "“menos de 5”. As outras informações não aparecem no recorte por município, regional de saúde ou Distrito Federal. "
+               "Às vezes isso também vale para o Distrito Federal junto com outro estado.")
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 
@@ -60,13 +77,89 @@ def sem_sensiveis(ind: dict) -> dict:
 
 def sensivel(agravo: str, campo: str) -> bool:
     """O campo está nas listas ou, na ficha deste agravo, tem resposta que cita morte (decisão de 23/12/2026)."""
+    if agravo in cat.TOTAL_PROTEGIDO:
+        return campo not in CAMPOS_EXATOS_HIV_SIFILIS
     return campo in CAMPOS_SENSIVEIS or (agravo, campo) in SENSIVEIS_NO_AGRAVO or any(
         _CITA_MORTE.search(r) for v in variaveis_da_ficha(agravo) if v.campo == campo for r in ler_cnv(v.cnv).rotulos)
+
+
+def quadro_repetido(ctx, v: VariavelDef) -> bool:
+    """No site publicado, o quadro entregaria o número escondido em outro da mesma ficha."""
+    return ctx.protegido and (v.campo in CAMPOS_REPETEM or v.cnv.lower() in CNV_REPETE)
+
+
+def totais_protegidos(ctx) -> dict[str, dict]:
+    """{município: {"casos", "oculto"?}} de todos os municípios da área, como o site publicado pode mostrar.
+
+    A conta é feita por UF inteira, sem olhar os municípios escolhidos: escolher um município só repete o que o mapa do
+    estado mostra, e o total da UF não entrega um número escondido."""
+    return cache.memo(("totais_protegidos", replace(ctx.filtro, municipios=(), ufs=()), ctx.area),
+                      lambda: {k: v for uf in sorted(set(ctx.area)) for k, v in _totais_da_uf(ctx.filtro, uf).items()})
+
+
+def _totais_da_uf(f: cq.Filtro, uf: str) -> dict[str, dict]:
+    d = cq.por_municipio(replace(f, municipios=(), ufs=(uf,)))
+    casos = dict(zip(d["cod6"], d["casos"].astype(int), strict=True))
+    linhas = [{"valor": c, "casos": casos.get(c, 0)} for c in cq.municipios_da_uf([uf])["cod6"]]
+    if len(linhas) == 1:  # o DF: sem outro município para esconder junto, o total da UF também não aparece
+        poucos = 0 < linhas[0]["casos"] < privacidade.MINIMO
+        linhas = [{**linhas[0], "casos": None, "oculto": privacidade.MENOS_DE_5}] if poucos else linhas
+    else:
+        # com um só município com casos, os zeros dos outros diriam que o ano, o sexo e tudo o mais do estado são dele
+        cortadas = None if sum(r["casos"] > 0 for r in linhas) == 1 else privacidade.cortar(linhas)
+        linhas = [{**r, "casos": None, "oculto": privacidade.NAO_MOSTRADO} for r in linhas] if cortadas is None else cortadas
+    return {r["valor"]: r for r in linhas}
+
+
+def restrito(ctx) -> bool:
+    """``ctx.restrito`` ou, nos agravos com o total protegido, uma área que inclui o DF com 1 a 4 casos (o total dela menos
+    os municípios da outra UF o entregaria) ou só com casos no DF (os números da área seriam os dele)."""
+    if ctx.restrito or not ctx.protegido:
+        return ctx.restrito
+    unicos = [m[0] for uf in set(ctx.area) if len(m := cq.municipios_da_uf([uf])["cod6"].tolist()) == 1]
+    # nas três contagens: os indicadores do topo mostram todas ao mesmo tempo
+    for c in ("todas", "confirmados", "provaveis") if unicos else ():
+        totais = totais_protegidos(replace(ctx, filtro=replace(ctx.filtro, contagem=c)))
+        com_casos = {m for m, r in totais.items() if r["casos"] != 0}
+        if any(totais[m]["casos"] is None or com_casos == {m} for m in unicos):
+            return True
+    return False
+
+
+def _indicadores_protegidos(ctx, ind: dict) -> dict:
+    """Só o total de casos do recorte, se todos os municípios dele estiverem à mostra no mapa, e a incidência."""
+    totais = totais_protegidos(ctx)
+    casos = [totais.get(m, {"casos": None}) for m in set(ctx.filtro.municipios) or totais]
+    soma = None if any(r["casos"] is None for r in casos) else sum(r["casos"] for r in casos)
+    texto = casos[0].get("oculto", privacidade.NAO_MOSTRADO) if len(casos) == 1 else privacidade.NAO_MOSTRADO
+    novo = {**sem_sensiveis(dict.fromkeys(ind)), "n_anos": ind["n_anos"]}
+    contagens = {"notificacoes": "todas", "confirmados": "confirmados", "provaveis": "provaveis"}
+    ocultos = {}
+    # sem confirmação na ficha, notificações e casos são o mesmo número
+    iguais = cat.obter(ctx.filtro.agravo).todos_casos
+    for chave in ("casos", *contagens):
+        if chave != "casos" and not iguais and contagens[chave] != ctx.filtro.contagem:
+            ocultos[chave] = privacidade.NAO_MOSTRADO
+        elif soma is None:
+            ocultos[chave] = texto
+        else:
+            novo[chave] = soma
+    if soma is not None:
+        pop = cq.populacao(ctx.filtro, list(ctx.area)) if incidencia_disponivel(ctx.filtro) else 0.0
+        novo["incidencia"] = soma * 1e5 / pop if pop else None
+    else:
+        ocultos["incidencia"] = privacidade.NAO_MOSTRADO
+    ocultos["ultima_notificacao"] = privacidade.NAO_MOSTRADO
+    return {**novo, "ocultos": ocultos}
 
 
 def quadro_sensivel(ctx, linhas: list[dict]) -> list[dict] | None:
     """Linhas de um quadro de variável sensível como podem ser mostradas; None quando o quadro não aparece."""
     if ctx.restrito:
+        return None
+    # o corte deixaria uma conta de menos se o complemento saísse exato em outro quadro ("Não se aplica" da gestante e o
+    # total de homens): aqui o quadro inteiro some, e não sobra número de onde subtrair
+    if ctx.protegido and any(0 < r["casos"] < privacidade.MINIMO for r in linhas):
         return None
     return privacidade.cortar(linhas) if ctx.publico else linhas
 
@@ -90,6 +183,8 @@ def proteger_indicadores(ctx, ind: dict) -> dict:
     evolução ou hospitalização viram None, com o texto em ``ocultos``."""
     if not ctx.publico:
         return ind
+    if ctx.protegido and restrito(ctx):
+        return _indicadores_protegidos(ctx, ind)
     if ctx.restrito:
         return sem_sensiveis(ind)
     ind, ocultos = dict(ind), {}
@@ -224,6 +319,18 @@ def texto_grupo(f: cq.Filtro) -> str:
 def suavizada_disponivel(f: cq.Filtro) -> bool:
     """A suavização também precisa da população de toda a área: não vale com município escolhido."""
     return incidencia_disponivel(f) and not f.municipios
+
+
+def proteger_municipios(ctx, t: pd.DataFrame) -> pd.DataFrame:
+    """Tabela por município como o site publicado pode mostrar em HIV, aids e sífilis: números escondidos com o texto em
+    ``oculto``, no fim e por nome (a posição não revela o tamanho), e sem a suavizada, que usa os casos de todos."""
+    if not ctx.protegido:
+        return t
+    totais = totais_protegidos(ctx)
+    t = t.assign(casos=t["cod6"].map(lambda c: totais[c]["casos"]).astype("Int64"),
+                 oculto=t["cod6"].map(lambda c: totais[c].get("oculto")), incidencia_suavizada=None)
+    t["incidencia"] = t["casos"].astype("Float64") * 1e5 / t["pa"].where(t["pa"] > 0) if incidencia_disponivel(ctx.filtro) else None
+    return t.sort_values(["casos", "municipio", "cod6"], ascending=[False, True, True], na_position="last")
 
 
 def tabela_municipios(f: cq.Filtro, area: tuple[str, ...]) -> pd.DataFrame:
@@ -574,6 +681,15 @@ def _sem_contagens(i: dict, restrito: bool) -> dict:
     return i
 
 
+def _item_restrito(ctx, i: dict) -> bool:
+    """``restrito`` para o agravo do item, no ano da semana mostrada e no período das fichas em aberto."""
+    if not i["semana"]:
+        return ctx.restrito
+    fim = i["semana"]["ano"]
+    return any(restrito(replace(ctx, filtro=replace(ctx.filtro, agravo=i["agravo"], ano_ini=ini, ano_fim=fim, sem_ini=None,
+                                                    sem_fim=None))) for ini in (fim, janela_pendencias(i["semana"])[0]))
+
+
 def atencao(ctx) -> dict:
     """Agravos baixados com o nível da semana, os municípios acima do esperado e as pendências."""
     agravos = [a for a in cq.agravos_disponiveis() if not (ctx.publico and a in cat.SO_LOCAL)]
@@ -591,14 +707,18 @@ def atencao(ctx) -> dict:
         excesso = i["casos"] - i["esperado_ate"] if i["estado"] == "acima" and not ctx.publico else 0
         return _ORDEM_ESTADO[i["estado"]], -excesso, i["agravo"]
     itens.sort(key=ordem)
+    fora = []
     if ctx.publico:
-        itens = [_sem_contagens(i, ctx.restrito) for i in itens]
+        # em HIV, aids e sífilis, o nível da semana de um município pequeno já diria que há caso nele
+        fora = [i["nome"] for i in itens if i["agravo"] in cat.TOTAL_PROTEGIDO and _item_restrito(ctx, i)]
+        itens = [_sem_contagens({**i, "municipios_acima": []} if i["agravo"] in cat.TOTAL_PROTEGIDO else i, ctx.restrito)
+                 for i in itens if i["nome"] not in fora]
     # o cabeçalho segue os níveis mostrados; sem nenhum, a semana mais recente que houver
     com_nivel = [i["semana"] for i in itens if i["semana"] and _ORDEM_ESTADO[i["estado"]] < 2]
     semanas = com_nivel or [i["semana"] for i in itens if i["semana"]]
     return {"semana": max(semanas, key=lambda s: (s["ano"], s["semana"]), default=None),
             "contagens_ocultas": ctx.publico, "contagem": "nao_descartadas",
-            "contagem_texto": "notificações não descartadas", "itens": itens}
+            "contagem_texto": "notificações não descartadas", "itens": itens, "nao_mostrados": fora}
 
 
 def nomes_municipios() -> dict[str, str]:

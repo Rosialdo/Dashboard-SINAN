@@ -55,16 +55,24 @@ def api_exportar(request: Request, ctx: Filtros,
 
     if formato == "municipios":
         colunas = ["municipio", "uf", "regional", "casos", "incidencia", "incidencia_suavizada", "obitos", "populacao"]
-        t = servicos.tabela_municipios(f, area)[colunas]
+        t = servicos.proteger_municipios(ctx, servicos.municipios_com_pa(f, area))
+        if ctx.protegido:
+            t["casos"] = t["casos"].astype(object).where(t["oculto"].isna(), t["oculto"])
+        t = t[colunas]
         unid = _unidade_incidencia(f)
         do_grupo = servicos.texto_grupo(f) if servicos.incidencia_disponivel(f) else ""
         t.columns = ["Município", "UF", "Regional de saúde", "Casos", f"Incidência {unid}",
                      f"Incidência suavizada {unid}", "Óbitos", f"População média{do_grupo}"]
         if ctx.publico:  # privacidade: óbitos por município não saem do site publicado
             t = t.drop(columns="Óbitos")
+        if ctx.protegido:
+            t = t.drop(columns=f"Incidência suavizada {unid}")
         return anexo(_csv(t), f"{nome}_municipios.csv", CSV)
 
     if formato == "regionais":
+        if ctx.protegido:
+            raise ErroUsuario("Em HIV, aids e sífilis, a soma por regional de saúde não é mostrada no site publicado, para "
+                              "proteger a privacidade das pessoas.")
         if f.municipios:  # como no /api/mapa: o nome da regional com os números de parte dela enganaria
             raise ErroUsuario("A soma por regional de saúde só existe sem município escolhido no filtro.")
         unid = _unidade_incidencia(f)

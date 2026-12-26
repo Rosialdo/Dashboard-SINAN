@@ -41,9 +41,12 @@ export async function montar(raiz, pedido) {
     if (d.contagens_ocultas) {
       $("#leg-semana").innerHTML = "";
       $("#g-semana").style.height = "auto";
-      $("#g-semana").innerHTML = `<p class="card-sub">No site publicado, a curva por semana de um município, de uma regional ou do Distrito Federal (que tem um só município) não é mostrada, para proteger a privacidade. Veja a curva de um estado ou use o painel instalado no computador.</p>`;
+      $("#g-semana").innerHTML = `<p class="card-sub">${d.aviso ? esc(d.aviso) : "No site publicado, a curva por semana de um município, de uma regional ou do Distrito Federal (que tem um só município) não é mostrada, para proteger a privacidade. Veja a curva de um estado ou use o painel instalado no computador."}</p>`;
     } else curvaSemanal(d.semana, t, d.canal, d.canal_motivo, d.semanas_encerradas, d.semanas_incompletas);
-    plot($("#g-ano"), [{
+    if (!d.ano) {
+      $("#g-ano").style.height = "auto";
+      $("#g-ano").innerHTML = `<p class="card-sub">Não mostrado, pelo mesmo motivo do quadro acima. Para ver o total de cada ano, escolha um ano de cada vez.</p>`;
+    } else plot($("#g-ano"), [{
       x: d.ano.map((r) => String(r.ano)), y: d.ano.map((r) => r.casos), type: "bar", name: t,
       marker: { color: css("--serie-1"), cornerradius: 4 }, text: d.ano.map((r) => fmt(r.casos)), textposition: "outside",
       textfont: { color: css("--text") }, cliponaxis: false, hovertemplate: `%{x}: %{y:,.0f}${dicaAno}<extra></extra>`,
@@ -57,7 +60,7 @@ export async function montar(raiz, pedido) {
     { categoria: "Mês", rotulo: (c) => `${c.slice(5, 7)}/${c.slice(0, 4)}` });
     else {
       $("#g-mes").style.height = "auto";
-      $("#g-mes").innerHTML = `<p class="card-sub">No site publicado, os casos por mês de um município, de uma regional ou do Distrito Federal (que tem um só município) não são mostrados, para proteger a privacidade. Use o painel instalado no computador para vê-los.</p>`;
+      $("#g-mes").innerHTML = `<p class="card-sub">${d.aviso ? "Não mostrado, pelo mesmo motivo do quadro acima." : "No site publicado, os casos por mês de um município, de uma regional ou do Distrito Federal (que tem um só município) não são mostrados, para proteger a privacidade. Use o painel instalado no computador para vê-los."}</p>`;
     }
   };
   desenhar();

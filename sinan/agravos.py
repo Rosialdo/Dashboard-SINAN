@@ -38,6 +38,12 @@ _AVISO_MALARIA = (
     "Aqui aparecem só os casos registrados no SINAN (em geral poucos)."
 )
 
+_AVISO_AIDS = (
+    "O arquivo do DATASUS junta casos notificados no SINAN com casos achados nos registros de óbitos e de exames e "
+    "remédios para o HIV. Nos notificados, o ano é o da notificação; nos outros, o do diagnóstico, e eles vêm sem a "
+    "evolução do caso."
+)
+
 _ROTULOS_SRAG = MappingProxyType({
     "CLASSI_FIN": MappingProxyType({
         "1": "SRAG por influenza", "2": "SRAG por outro vírus respiratório",
@@ -58,6 +64,8 @@ AGRAVOS: dict[str, Agravo] = {a.codigo: a for a in [
     Agravo("ZIKA", "Zika vírus", "notindivinet.def", confirmados=frozenset({"1"})),
     Agravo("ACBI", "Acidente de trabalho com material biológico", "acidbionet.def", todos_casos=True),
     Agravo("ACGR", "Acidente de trabalho grave", "acidgravenet.def", todos_casos=True),
+    Agravo("AIDA", "Aids em adultos", "aidsnet.def", todos_casos=True, aviso=_AVISO_AIDS),
+    Agravo("AIDC", "Aids em crianças", "aidscrinet.def", todos_casos=True, aviso=_AVISO_AIDS),
     Agravo("ANIM", "Acidente por animais peçonhentos", "animaispnet.def", todos_casos=True),
     Agravo("ANTR", "Atendimento antirrábico", "antirabnet.def", todos_casos=True),
     Agravo("BOTU", "Botulismo", "botunet.def"),
@@ -74,6 +82,13 @@ AGRAVOS: dict[str, Agravo] = {a.codigo: a for a in [
     Agravo("FTIF", "Febre tifoide", "ftifoidenet.def"),
     Agravo("HANS", "Hanseníase", "hansnet.def", todos_casos=True, campo_evolucao="TPALTA_N"),
     Agravo("HANT", "Hantavirose", "hantanet.def"),
+    # HIVA e HIVC têm a mesma ficha da aids, e HIVE e SIFA a genérica: o DATASUS não tem .def próprio para eles
+    Agravo("HIVA", "HIV em adultos", "aidsnet.def", todos_casos=True),
+    Agravo("HIVC", "HIV em crianças", "aidscrinet.def", todos_casos=True),
+    Agravo("HIVE", "Crianças expostas ao HIV", "notindivinet.def", todos_casos=True,
+           aviso="São crianças que tiveram contato com o HIV, por exemplo na gestação ou no parto. "
+                 "Não quer dizer que elas têm o vírus."),
+    Agravo("HIVG", "HIV em gestantes", "hivgestnet.def", todos_casos=True),
     Agravo("IEXO", "Intoxicação exógena", "intoxnet.def", confirmados=frozenset({"1"})),
     Agravo("LEIV", "Leishmaniose visceral", "leishvisnet.def"),
     Agravo("LEPT", "Leptospirose", "leptonet.def"),
@@ -96,6 +111,11 @@ AGRAVOS: dict[str, Agravo] = {a.codigo: a for a in [
            rotulos=_ROTULOS_SRAG, sem_classificacao="Em investigação", fonte="SIVEP-Gripe / OpenDataSUS",
            aviso="Estes dados vêm do SIVEP-Gripe (OpenDataSUS), não do SINAN. Incluem só casos "
                  "internados ou óbitos, e os dois anos mais recentes mudam toda semana."),
+    Agravo("SIFA", "Sífilis adquirida", "notindivinet.def", confirmados=frozenset({"1"})),
+    Agravo("SIFC", "Sífilis congênita", "sifilisnet.def", todos_casos=True,
+           aviso="Toda notificação conta como caso, inclusive abortos e natimortos por sífilis, que aparecem na evolução "
+                 "e não entram nos óbitos."),
+    Agravo("SIFG", "Sífilis em gestantes", "gestsifnet.def", todos_casos=True),
     Agravo("TETA", "Tétano acidental", "tetacidnet.def"),
     Agravo("TETN", "Tétano neonatal", "tetneonet.def"),
     Agravo("TOXC", "Toxoplasmose congênita", "notindivinet.def"),
@@ -107,6 +127,9 @@ AGRAVOS: dict[str, Agravo] = {a.codigo: a for a in [
 
 # bases que só aparecem no painel instalado no computador, nunca no modo publicado
 SO_LOCAL: frozenset[str] = frozenset({"SRAG"})
+
+# no site publicado, o próprio total por município é protegido: aqui o diagnóstico já é a informação sensível (ISSUE #125)
+TOTAL_PROTEGIDO: frozenset[str] = frozenset({"AIDA", "AIDC", "HIVA", "HIVC", "HIVE", "HIVG", "SIFA", "SIFC", "SIFG"})
 
 
 def obter(codigo: str) -> Agravo:

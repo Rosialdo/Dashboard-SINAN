@@ -10,6 +10,8 @@ import { dicaVariacao, textoVariacao } from "../nucleo/variacao.js";
 export const PRIVADO = "Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), para proteger a privacidade das pessoas.";
 /** Site publicado, sem município: o servidor corta contagens de 1 a 4 (sinan/api/privacidade.py). */
 export const CORTADO = "Para proteger a privacidade das pessoas, números de 1 a 4 aparecem como “menos de 5”. “Não mostrado” pode ser qualquer número: fica escondido para não dar para calcular outro pela diferença.";
+/** HIV, aids e sífilis: uma resposta rara esconde o quadro inteiro (servicos.quadro_sensivel). */
+export const RARO = "Não mostrado: neste quadro, alguma resposta tem de 1 a 4 casos com estes filtros. O quadro inteiro fica escondido, para proteger a privacidade das pessoas.";
 export const POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas.";
 
 /**
@@ -60,11 +62,12 @@ export function htmlKpis(ind) {
       + `${tv.seta ? `<span aria-hidden="true">${tv.seta}</span> ` : ""}${esc(tv.texto)}</div>`;
   };
   const conf = ag.todos_casos
-    ? kpi("Casos", fmt(ind.confirmados), "Para este agravo toda notificação é um caso.", "", "", htmlVar("confirmados"))
-    : kpi("Confirmados", fmt(ind.confirmados), "Notificações com classificação final confirmada.", "",
+    ? kpi("Casos", valor("confirmados"), `Para este agravo toda notificação é um caso.${motivo("confirmados")}`, "", "", htmlVar("confirmados"))
+    : kpi("Confirmados", valor("confirmados"), `Notificações com classificação final confirmada.${motivo("confirmados")}`, "",
           pct !== null ? `${fmt(pct, 1)}% das notificações` : "", htmlVar("confirmados"));
   const grupo = textoGrupo();
-  const inc = ind.incidencia === null
+  const inc = ocultos.incidencia ? kpi("Incidência", texto("incidencia"), `Com a incidência e a população daria para calcular o número de casos.${motivo("incidencia")}`)
+    : ind.incidencia === null
     ? kpi("Incidência", "–", `Não é calculada na contagem pelo município de notificação, com sexo “Não informado”, nem com filtro de sexo ou faixa etária fora dos anos de ${anosPopulacaoGrupo()}, porque não há população que corresponda aos casos.`)
     : kpi("Incidência", fmt(ind.incidencia, 1), (estado.f.semini
       ? `${cap(t)} ${unidadeIncidencia(estado.f)}: acumulada nessas semanas, sobre a população${grupo} do ano. `
@@ -76,10 +79,10 @@ export function htmlKpis(ind) {
   const hosp = ind.hosp_informado || ind.hosp_informado === null // null: a base foi cortada, e com ela o percentual
     ? kpi("Hospitalizados", valor("hospitalizados"), `Casos confirmados com hospitalização registrada.${motivo("hospitalizados")}`, "",
           ind.hosp_informado && !ocultos.hospitalizados ? `${fmt(100 * ind.hospitalizados / ind.hosp_informado, 1)}% dos informados` : "")
-    : kpi("Última notificação", ind.ultima_notificacao ? dataBR(ind.ultima_notificacao) : "–",
-          "Data da notificação mais recente nos dados filtrados.");
+    : kpi("Última notificação", ocultos.ultima_notificacao ? texto("ultima_notificacao") : ind.ultima_notificacao ? dataBR(ind.ultima_notificacao) : "–",
+          ocultos.ultima_notificacao ? PRIVADO : "Data da notificação mais recente nos dados filtrados.");
   return `<section class="kpis" aria-label="Indicadores">
-    ${kpi("Notificações", fmt(ind.notificacoes), "Total de fichas notificadas no período e área, qualquer que seja a classificação.", "", "", htmlVar("notificacoes"))}
+    ${kpi("Notificações", valor("notificacoes"), `Total de fichas notificadas no período e área, qualquer que seja a classificação.${motivo("notificacoes")}`, "", "", htmlVar("notificacoes"))}
     ${conf}${inc}
     ${kpi("Óbitos", valor("obitos"), privado ? PRIVADO : "Óbitos pelo agravo notificado entre os casos confirmados (não inclui óbito por outras causas)."
           + (investigacao ? " Em investigação: óbitos com a causa ainda em apuração, entre as notificações não descartadas; ficam fora do total até a investigação terminar." : "") + motivo("obitos", "obitos_investigacao"),

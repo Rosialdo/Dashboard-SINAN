@@ -61,6 +61,7 @@ export async function montar(raiz, pedido) {
     <p class="card-sub">Conta as ${esc(d.contagem_texto)}. Mostra todos os agravos baixados.</p>
     <p class="card-sub">É um sinal para investigar, não a declaração de uma epidemia. A última semana ainda recebe notificações atrasadas: "sem alerta" não quer dizer que os casos caíram.</p>
     ${d.contagens_ocultas ? `<p class="card-sub">No site publicado, os números de casos da semana por município não são mostrados, para proteger a privacidade; use o painel instalado no computador para vê-los.</p>` : ""}
+    ${d.nao_mostrados.length ? `<p class="card-sub" id="nao-mostrados">Não aparecem aqui com um município, uma regional de saúde ou o Distrito Federal (sozinho ou, às vezes, junto com outro estado), para proteger a privacidade das pessoas: ${esc(d.nao_mostrados.join(", "))}.</p>` : ""}
     ${bloco("Acima da faixa histórica", "atencao-acima", it("acima").map((i) => acima(i, d)), "Nenhum agravo acima da faixa histórica.")}
     ${bloco("Sem alerta", "atencao-sem-alerta", it("dentro", "abaixo").map((i) =>
       linha(i, d, i.casos === 0 ? "sem alerta. Nenhum caso na semana" : "sem alerta")), "Nenhum agravo neste grupo.")}

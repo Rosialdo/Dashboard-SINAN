@@ -33,6 +33,7 @@ def api_meta(request: Request):
         datas = {int(v["ano"]): d.isoformat() for v in inv.values() if v["agravo"] == cod and (d := data_do_arquivo(v))}
         agravos.append({"codigo": cod, "nome": ag.nome, "todos_casos": ag.todos_casos,
                         "provaveis": cod in ARBOVIROSES, "aviso": ag.aviso, "fonte": ag.fonte,
+                        "total_protegido": publico and cod in cat.TOTAL_PROTEGIDO,
                         "aviso_so_amazonia": cod == "MALA", "anos": anos_ag, "preliminares": prelim, "datas": datas})
     if "BR" in cfg["ufs"]:
         ufs_disp = sorted({u for a in agravos for u in ufs_presentes(a["codigo"])})

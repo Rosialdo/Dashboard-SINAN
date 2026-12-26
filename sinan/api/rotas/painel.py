@@ -14,6 +14,8 @@ router = APIRouter(tags=["Painel"])
 
 @router.get("/qualidade", summary="Prazos de notificação, digitação, investigação e encerramento")
 def api_qualidade(ctx: Filtros):
+    if ctx.protegido and servicos.restrito(ctx):
+        return json_resp({"notificacoes": None, "referencia": None, "prazos": [], "aviso": servicos.AVISO_TOTAL})
     q = servicos.qualidade(ctx)
     if ctx.publico:  # por unidade são contagens pequenas, que podem identificar pessoas: nem são calculadas
         return json_resp(q)
@@ -28,21 +30,23 @@ def api_visao(ctx: Filtros):
 
     def calcular():
         ind, ano = servicos.proteger_indicadores(ctx, servicos.indicadores(f, ctx.area)), cq.por_ano(f)
-        canal, motivo = (None, None) if ctx.restrito else servicos.canal_endemico(f, ctx.area)
+        restrito = servicos.restrito(ctx)
+        canal, motivo = (None, None) if restrito else servicos.canal_endemico(f, ctx.area)
         if ctx.publico:  # nenhuma tela usa os óbitos por ano, e eles entregariam contagens pequenas
             ano = ano.drop(columns="obitos")
         return {
             "indicadores": ind,
             # com município escolhido, a contagem semanal é pequena demais para o site publicado
-            "semana": None if ctx.restrito else registros(servicos.curva_semanal(f, ctx.area)),
+            "semana": None if restrito else registros(servicos.curva_semanal(f, ctx.area)),
             "canal": canal,
             # até que semana cada ano está completo: na tabela "Ver em tabela", zero antes e "sem dado" depois
-            "semanas_encerradas": None if ctx.restrito else servicos.semanas_encerradas(f, ctx.area),
-            "semanas_incompletas": None if ctx.restrito else servicos.semanas_incompletas(f, ctx.area),
+            "semanas_encerradas": None if restrito else servicos.semanas_encerradas(f, ctx.area),
+            "semanas_incompletas": None if restrito else servicos.semanas_incompletas(f, ctx.area),
             "canal_motivo": motivo,
-            "contagens_ocultas": ctx.restrito,
-            "ano": registros(ano),
-            "mes": None if ctx.restrito else registros(cq.por_mes(f)),  # idem: contagem mensal pequena demais
+            "contagens_ocultas": restrito,
+            **({"aviso": servicos.AVISO_TOTAL} if ctx.protegido and restrito else {}),
+            "ano": None if ctx.protegido and restrito else registros(ano),
+            "mes": None if restrito else registros(cq.por_mes(f)),  # idem: contagem mensal pequena demais
         }
     return json_resp(cache.memo(("visao", ctx), calcular))
 
@@ -51,14 +55,19 @@ def api_visao(ctx: Filtros):
 def api_mapa(ctx: Filtros):
     def calcular():
         ind = servicos.proteger_indicadores(ctx, servicos.indicadores(ctx.filtro, ctx.area))
-        base = servicos.municipios_com_pa(ctx.filtro, ctx.area)
+        base = servicos.proteger_municipios(ctx, servicos.municipios_com_pa(ctx.filtro, ctx.area))
         tabela = base.drop(columns="pa")
         # por regional só sem município escolhido (com um recorte, a soma seria a do próprio recorte)
-        regionais = None if ctx.filtro.municipios else servicos.somar_por_regional(
+        # nem em HIV, aids e sífilis publicados: a soma da regional menos os municípios à mostra daria os escondidos
+        regionais = None if ctx.filtro.municipios or ctx.protegido else servicos.somar_por_regional(
             base, servicos.incidencia_disponivel(ctx.filtro))
         if ctx.publico:  # óbitos por município, mesmo sem filtro, também é detalhe municipal
             tabela = tabela.drop(columns="obitos")
             regionais = None if regionais is None else regionais.drop(columns="obitos")
+        if ctx.protegido:  # o nível da semana de um município pequeno já diria que há caso nele
+            return {"indicadores": ind, "municipios": registros(tabela), "area": list(ctx.area), "regionais": None,
+                    "semana_alerta": None, "contagem_alerta": "nao_descartadas", "contagens_ocultas": True,
+                    "alerta_motivo_geral": "protegido", "alerta_ano_referencia": None, "alerta_semana_referencia": None}
         semana, alerta = servicos.alerta_municipios(ctx.filtro, ctx.area)
         alerta = alerta.drop(columns="q1").astype({"casos_semana": "Int64"})
         motivo_geral = ano_ref = sem_ref = None
@@ -90,6 +99,9 @@ def api_perfil(ctx: Filtros):
 
     def calcular():
         ind = servicos.indicadores(f, ctx.area)
+        if ctx.protegido and servicos.restrito(ctx):
+            return {"indicadores": servicos.proteger_indicadores(ctx, ind), "aviso": servicos.AVISO_TOTAL,
+                    **dict.fromkeys(("piramide", "raca", "situacao", "classificacao", "evolucao", "criterio", "hospitalizado"))}
         criterio = servicos.contagem(f, "criterio_confirmacao")
         if servicos.sensivel(f.agravo, "CRITERIO"):  # ex.: difteria, com "Morte Pós Clínica Compatível"
             criterio = servicos.quadro_sensivel(ctx, criterio)

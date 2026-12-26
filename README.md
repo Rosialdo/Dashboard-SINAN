@@ -132,7 +132,7 @@ sinan/
     rotas/           um arquivo por tela: meta, painel, variaveis, tabulacao, registros, dados
     filtros.py       filtros da URL (dependência ctx: Filtros)
     servicos.py      cálculos usados por mais de uma rota
-    privacidade.py   corte das contagens de 1 a 4 de variáveis sensíveis no site publicado
+    privacidade.py   corte das contagens de 1 a 4 no site publicado (variáveis sensíveis e, em HIV, aids e sífilis, total por município)
     tarefa.py        download em segundo plano · cache.py · seguranca.py · respostas.py
   consultas.py       consultas DuckDB direto nos Parquet
   download.py        FTP do DATASUS (com retomada de download)
