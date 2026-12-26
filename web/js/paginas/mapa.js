@@ -3,7 +3,7 @@
 import { erroHtml, esqueleto } from "../componentes/blocos.js";
 import { esconderDica, mostrarDica } from "../componentes/dica.js";
 import { definirRedesenho } from "../componentes/graficos.js";
-import { esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
+import { CORTADO, esqueletoKpis, mostrarKpis } from "../componentes/kpis.js";
 import { api, baixar } from "../nucleo/api.js";
 import { estado } from "../nucleo/estado.js";
 import { classe, faixas, tom } from "../nucleo/faixas.js";
@@ -24,6 +24,7 @@ const MOTIVOS = {
   semana_nao_baixada: () => "Semana ainda não baixada para esta UF",
 };
 const MOTIVOS_GERAIS = {
+  protegido: "em HIV, aids e sífilis, o site publicado não mostra o nível da semana de cada município, para proteger a privacidade das pessoas.",
   sem_data: "não há data de atualização dos dados deste agravo.",
   fora_do_periodo: (d) => `a última semana considerada é de ${d.alerta_ano_referencia}, fora do período escolhido. Inclua o ano de ${d.alerta_ano_referencia}.`,
   fora_das_semanas: (d) => `a última semana considerada é a semana ${d.alerta_semana_referencia} de ${d.alerta_ano_referencia}, fora das semanas escolhidas. Inclua a semana ${d.alerta_semana_referencia}.`,
@@ -37,6 +38,10 @@ function textoNivel(m) {
   const n = NIVEIS[m.alerta] || MOTIVOS[m.alerta_motivo]?.() || "Sem histórico suficiente";
   return m.alerta === "acima" && m.faixa_zero ? `${n} (faixa histórica zero: poucos casos, confira)` : n;
 }
+
+/** Número do município ou, no site publicado, o texto que o servidor mandou no lugar dele (HIV, aids e sífilis). */
+const casosDe = (m) => m.oculto ? esc(m.oculto) : fmt(m.casos);
+const incidenciaDe = (m) => m.oculto ? "não mostrado" : fmt(m.incidencia, 1);
 
 const dataCurta = (v) => dataBR(v).slice(0, 5);
 const estreito = matchMedia("(max-width: 520px)"); // celular: a tabela mostra só o município e a medida
@@ -236,7 +241,7 @@ function desenharMapa(d, geo) {
     <div class="zoom"><button data-z="1.4" aria-label="Aproximar">${ico("mais")}</button><button data-z="0.7" aria-label="Afastar">${ico("menos")}</button><button data-z="tela" aria-label="Tela cheia">${ico("tela")}</button></div>
     ${legendaAlerta || `<div class="escala"><div class="escala-tit">${inc ? `${medida === "incidencia" ? "Incidência" : "Incidência suavizada"}<br>(${unidadeIncidencia(estado.f)})` : cap(termo())}</div>
       ${linhasFaixa}
-      ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>Sem dado</div>` : ""}</div>`}
+      ${semDado ? `<div class="escala-sem"><svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="url(#sem-dado)"></rect></svg>${d.municipios.some((m) => m.oculto) ? "Menos de 5 ou não mostrado" : "Sem dado"}</div>` : ""}</div>`}
     <div class="mapa-nota">${municipioUnico() ? "Recorte municipal selecionado" : `${regs ? `${d.regionais.length} regionais de saúde, ${feats.length} municípios` : `${feats.length} municípios`} · clique no mapa ou escolha na lista para ver detalhes`}</div>`;
   ligarInteracao(area, vb0, porCod, d);
 }
@@ -285,7 +290,7 @@ function ligarInteracao(area, vb0, porCod, d) {
                   e.clientX + 14, e.clientY + 14);
       return;
     }
-    mostrarDica(`<b>${esc(m.municipio || alvo.dataset.cod)}</b><br>${cap(termo())}: ${fmt(m.casos)}${d.incidencia ? `<br>Incidência: ${fmt(m.incidencia, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.suavizada ? `<br>Suavizada: ${fmt(m.incidencia_suavizada, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.semana_alerta ? `<br>Alerta da semana: ${textoNivel(m)}` : ""}`,
+    mostrarDica(`<b>${esc(m.municipio || alvo.dataset.cod)}</b><br>${cap(termo())}: ${casosDe(m)}${d.incidencia ? `<br>Incidência: ${incidenciaDe(m)}${m.oculto ? "" : ` ${unidadeIncidencia(estado.f)}`}` : ""}${d.suavizada ? `<br>Suavizada: ${fmt(m.incidencia_suavizada, 1)} ${unidadeIncidencia(estado.f)}` : ""}${d.semana_alerta ? `<br>Alerta da semana: ${textoNivel(m)}` : ""}`,
                 e.clientX + 14, e.clientY + 14);
   });
   svg.addEventListener("pointerleave", esconderDica);
@@ -302,10 +307,10 @@ function desenharLateral(d) {
   if (!el) return;
   const m = estado.meta, f = estado.f;
   const unico = municipioUnico(), cod = unico || estado.mapaSel;
-  let nome, uf, inc, suav, casos, obitos, botao, nivel = "";
+  let nome, uf, inc, suav, casos, obitos, botao, oculto, nivel = "";
   if (cod) {
     const r = d.municipios.find((x) => x.cod6 === cod) || {};
-    nome = r.municipio; uf = m.ufs_nome[r.uf] || r.uf; inc = r.incidencia; suav = r.incidencia_suavizada; casos = r.casos; obitos = r.obitos;
+    nome = r.municipio; uf = m.ufs_nome[r.uf] || r.uf; inc = r.incidencia; suav = r.incidencia_suavizada; casos = r.casos; obitos = r.obitos; oculto = r.oculto;
     botao = unico ? "Ver perfil dos casos" : "Filtrar este município";
     if (d.semana_alerta) {
       const n = d.contagens_ocultas || r.casos_semana == null ? "" : `${fmt(r.casos_semana)} ${r.casos_semana === 1 ? "notificação" : "notificações"} na semana ${d.semana_alerta.semana}` + (r.esperado_ate == null ? "" : `; esperado até ${fmt(r.esperado_ate, 1)}`);
@@ -316,16 +321,16 @@ function desenharLateral(d) {
     // vários municípios: o título já diz quantos, aqui vão os nomes; regional: quantos municípios ela tem
     uf = f.mun.length > 1 ? d.municipios.map((x) => x.municipio).sort((a, b) => a.localeCompare(b, "pt-BR")).join(", ")
       : recorteMunicipal() ? `${d.municipios.length} municípios` : d.area.length === 1 ? "Todos os municípios" : d.area.join(", ");
-    inc = d.indicadores.incidencia; casos = d.indicadores.casos; obitos = d.indicadores.ocultos?.obitos ?? d.indicadores.obitos;
+    inc = d.indicadores.incidencia; casos = d.indicadores.casos; oculto = d.indicadores.ocultos?.casos; obitos = d.indicadores.ocultos?.obitos ?? d.indicadores.obitos;
     botao = "Ver perfil dos casos";
   }
   el.innerHTML = `
     <h2>${esc(nome)}</h2><div class="uf">${esc(uf)}</div>
     <h3>Indicadores do período selecionado</h3>
     <div class="mini-kpis">
-      ${(cod ? d.incidencia : inc != null) ? `<div><div class="r">Incidência</div><div class="v">${fmt(inc, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
+      ${(cod ? d.incidencia && !oculto : inc != null) ? `<div><div class="r">Incidência</div><div class="v">${fmt(inc, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
       ${cod && !unico && d.suavizada && suav != null ? `<div><div class="r">Incidência suavizada</div><div class="v">${fmt(suav, 1)}</div><div class="s">${unidadeIncidencia(estado.f)}</div></div>` : ""}
-      <div><div class="r">${cap(termo())}</div><div class="v">${fmt(casos)}</div></div>
+      <div><div class="r">${cap(termo())}</div>${oculto ? `<div class="s">${esc(oculto)}</div>` : `<div class="v">${fmt(casos)}</div>`}</div>
       ${obitos === null || obitos === undefined ? "" : `<div><div class="r">Óbitos</div>${typeof obitos === "string" ? `<div class="s">${esc(obitos)}</div>` : `<div class="v">${fmt(obitos)}</div>`}</div>`}
     </div>
     ${nivel}
@@ -373,7 +378,7 @@ function tabelaMunicipios(d) {
     el.innerHTML = `<div class="tabela-wrap"><table><caption class="so-leitor">${reg ? "Regionais de saúde" : "Municípios"}. Os títulos das colunas ordenam a tabela.</caption><thead><tr>${cols.map(([c, r, x]) =>
       `<th class="ord ${cl(c, x)}" data-col="${c}"${ordem.col === c ? ` aria-sort="${ordem.desc ? "descending" : "ascending"}"` : ""}><button type="button" class="botao-ord">${r.replace(/ \(.*\)|$/, (unidade) => `${ordem.col === c ? `<span aria-hidden="true">${ordem.desc ? " ↓" : " ↑"}</span>` : ""}${unidade && `<span class="unidade">${unidade}</span>`}`)}</button></th>`).join("")}</tr></thead>
       <tbody>${linhas.map((r) => `<tr>${cols.map(([c, , x]) => `<td class="${cl(c, x)}">${
-          c === "municipio" || c === "uf" || c === "regional" ? esc(r[c] ?? "") : c === "alerta" ? celulaAlerta(r, d) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
+          c === "municipio" || c === "uf" || c === "regional" ? esc(r[c] ?? "") : c === "alerta" ? celulaAlerta(r, d) : c === "casos" ? casosDe(r) : c === "incidencia" ? incidenciaDe(r) : fmt(r[c], c.startsWith("incidencia") ? 1 : 0)}</td>`).join("")}</tr>`).join("")
         || `<tr><td colspan="${cols.length}">${reg ? "Nenhuma regional encontrada." : "Nenhum município encontrado."}</td></tr>`}</tbody></table></div>`;
     $$("th.ord button", el).forEach((b) => b.onclick = () => {
       const col = b.parentElement.dataset.col;
@@ -386,6 +391,7 @@ function tabelaMunicipios(d) {
   };
   el.insertAdjacentHTML("afterend", `<p class="so-leitor" id="ordem-mun" aria-live="polite"></p>`);
   if (d.contagens_ocultas && sem) el.insertAdjacentHTML("afterend", `<p class="card-sub">No site publicado, o número de casos da semana por município não é mostrado, para proteger a privacidade.</p>`);
+  if (d.municipios.some((m) => m.oculto)) el.insertAdjacentHTML("afterend", `<p class="card-sub" id="nota-protegido">${CORTADO}</p>`);
   $("#busca-mun").oninput = (e) => { busca = e.target.value; desenhar(); };
   desenhar();
   return desenhar;

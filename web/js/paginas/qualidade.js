@@ -1,7 +1,7 @@
 /* Tela "Qualidade dos dados": notificação, digitação, investigação e encerramento no prazo; no painel instalado,
    também por unidade notificadora. */
 
-import { erroHtml, esqueleto } from "../componentes/blocos.js";
+import { erroHtml, esqueleto, vazioHtml } from "../componentes/blocos.js";
 import { ligarExportar } from "../componentes/cabecalho.js";
 import { kpi } from "../componentes/kpis.js";
 import { api } from "../nucleo/api.js";
@@ -102,6 +102,7 @@ export async function montar(raiz, pedido) {
   let d;
   try { d = await api(`/api/qualidade?${query()}`); } catch (e) { $("#kpis").innerHTML = erroHtml(e); return; }
   if (pedido !== estado.pedido) return;
+  if (d.aviso) { $("#kpis").innerHTML = `<section class="card card-corpo">${vazioHtml(d.aviso)}</section>`; return; }
   $("#kpis").innerHTML = `
     <p class="card-sub">${fmt(d.notificacoes)} notificações no total no período e área.</p>
     <section class="kpis quatro">${d.prazos.map(quadro).join("")}</section>
