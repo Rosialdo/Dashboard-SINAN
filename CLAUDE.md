@@ -57,7 +57,8 @@ Decisões e roadmap: `docs/analise/2026-11-analise-e-roadmap.md`, seção 7.
   `/api/registros`, exportação de fichas, rotas de `/api/dados/*` nem `/api/docs`. Quem precisa
   analisar ficha por ficha usa o modo local.
 - No modo publicado, as **variáveis sensíveis** têm regra própria: gestação, evolução do caso (óbito),
-  hospitalização, doença relacionada ao trabalho, a pergunta "Imigrante" da ficha da tuberculose
+  hospitalização, doença relacionada ao trabalho, a pergunta "Imigrante" da ficha da tuberculose, população
+  vulnerável, HIV e aids, orientação sexual e identidade de gênero, deficiência, transtorno mental, álcool e drogas,
   e os campos de cada ficha que tratam desses assuntos
   (`servicos.CAMPOS_SENSIVEIS` e `SENSIVEIS_NO_AGRAVO`; pergunte sempre a `servicos.sensivel(agravo, campo)`).
   - **Com um município ou uma regional escolhida, ou com o DF, que tem um só município** (`Contexto.restrito`), elas

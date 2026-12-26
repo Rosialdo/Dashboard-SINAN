@@ -1096,6 +1096,14 @@ e o tipo de entrada da tuberculose ("Pós óbito"). Nos outros agravos esses cam
 variável sensível: num município pequeno, ela pode identificar a pessoa. Em "Outras variáveis" do site publicado, some com
 município ou regional e segue o corte "menos de 5" no recorte estadual. O quadro do perfil continua só no modo local.
 
+**População vulnerável, HIV e assuntos parecidos (26/12/2026, ISSUE #123, a confirmar pelo responsável).** A mesma regra
+passa a valer, em todas as fichas que têm essas perguntas, para: pessoa presa ou em instituição, situação de rua, benefício
+do governo e profissional de saúde; HIV, aids e antirretrovirais; orientação sexual, identidade de gênero e motivação da
+violência; deficiência; transtorno mental; álcool, drogas e psicofármacos. A ocupação entra porque "Presidiário" é uma das
+respostas (zika, toxoplasmose, rubéola congênita e esporotricose); o quadro que resume o preenchimento da ocupação não
+aparece no site publicado, porque a diferença entre os dois daria o número escondido. Lista dos campos e o que ficou de fora, como o agente
+tóxico da intoxicação, em `docs/plans/issue-123.md`.
+
 **Ventilação mecânica, patrão e trabalho infantil (23/12/2026).** A mesma regra vale para a ventilação mecânica no
 botulismo e na hantavirose (indica internação) e, na violência, para o agressor "Patrão/Chefe" e o trabalho infantil
 (relação com o trabalho).

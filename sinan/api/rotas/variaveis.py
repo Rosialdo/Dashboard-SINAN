@@ -35,6 +35,8 @@ def api_variavel(ctx: Filtros, id: Annotated[int, Query(ge=0)] = 0):
     sensivel = servicos.sensivel(f.agravo, v.campo)
     if ctx.restrito and sensivel:
         return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_PRIVACIDADE})
+    if ctx.publico and v.cnv.lower() == servicos.CNV_RESUMO:
+        return json_resp({**cabecalho, "valores": [], "aviso": servicos.AVISO_RESUMO})
 
     def calcular():
         conv = ler_cnv(v.cnv)

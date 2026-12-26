@@ -39,7 +39,16 @@ CAMPOS_SENSIVEIS = {"CS_GESTANT", "DOENCA_TRA", "EVOLUCAO", "TPALTA_N", "SITUA_E
                     "SITUA_9_M", "SITUA_12_M", "CON_AUTOPS",  # ...evolução (tuberculose e hantavirose)
                     "LAB_CELEBR", "LAB_MEDULA", "LAB_INTEST",  # ...e a amostra colhida depois da morte (paralisia flácida)
                     "REL_TRAB", "REL_CAT",  # ...e relação com o trabalho (violência)
-                    "POP_IMIG"}  # pessoa imigrante, na tuberculose (decisão de 25/12/2026, ISSUE #116)
+                    "POP_IMIG",  # pessoa imigrante, na tuberculose (decisão de 25/12/2026, ISSUE #116)
+                    # população vulnerável, HIV e assuntos parecidos (ISSUE #123, docs/plans/issue-123.md): pessoa presa ou
+                    # em instituição ("Presidiário" é resposta da ocupação), situação de rua, benefício, profissional de saúde...
+                    "POP_LIBER", "INSTITUCIO", "ID_OCUPA_N", "POP_RUA", "BENEF_GOV", "POP_SAUDE",
+                    "HIV", "AGRAVAIDS", "ANT_RETRO", "CLI_CO_HIV", "ANT_AIDS", "ANTI_HIV", "FO_ANT_HIV", "PROC_HIV",  # ...HIV e aids
+                    "AZT3TC", "AZT3TC_IND", "AZT3TC_NFV", "OUTRO_ARV",  # ...antirretrovirais
+                    "ORIENT_SEX", "IDENT_GEN", "REL_SEXUAL", "VIOL_MOTIV",  # ...orientação sexual e identidade de gênero
+                    "DEF_TRANS", "DEF_FISICA", "DEF_VISUAL", "DEF_AUDITI", "DEF_MENTAL", "DEF_OUT",  # ...deficiência
+                    "MENTAL", "AGRAVDOENC", "TRAN_MENT", "TRAN_COMP", "CONS_MENT", "CONS_COMP", "CONS_ESTRE",  # ...transtorno mental
+                    "AGRAVALCOO", "AGRAVDROGA", "AUTOR_ALCO", "ALCOOL", "DROGAS", "PSICO_FARM"}  # ...álcool e drogas
 # na intoxicação, comunicação de acidente de trabalho e exposição no trabalho; nas outras fichas com CAT todo caso é do trabalho
 SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
                        ("BOTU", "STVENTILA"), ("HANT", "TRA_MECANI"),  # ventilação mecânica: só com a pessoa internada
@@ -48,6 +57,9 @@ SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = ("Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), "
                      "para proteger a privacidade das pessoas.")
+# resume o mesmo campo de outro quadro (ID_OCUPA_N): a diferença entre os dois entregaria o número escondido
+CNV_RESUMO = "grupo1a.cnv"
+AVISO_RESUMO = "Não mostrado no site publicado: comparado com o outro quadro de ocupação, poderia revelar números pequenos."
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 
