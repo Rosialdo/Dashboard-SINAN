@@ -261,6 +261,64 @@ Os quatro têm quase o mesmo desenho; a diferença é o gráfico semanal do orop
 do DATASUS não traz os casos descartados. Por isso, no nosso painel, "todas as notificações" de dengue é igual a
 "prováveis" e não se compara com os 2.845 notificados da SES.
 
+**Zika 2026: por que temos mais descartados (26/12/2026, ISSUE #124).** O subpainel de zika da SES **não mostra nenhuma
+notificação depois da semana 12** (fim de março). O nosso arquivo e outra página da própria SES vão até a semana 47. O erro
+não é nosso, e nenhuma conta do painel mudou.
+
+| Zika em Roraima, 2026 | Notificados | Confirmados | Descartados | Última semana de notificação |
+|---|---|---|---|---|
+| Nosso arquivo de 10/11/2026 | 62 | 4 | 58 | 41 |
+| Nosso arquivo de 22/12/2026, baixado de novo | 68 | 4 | 64 | 47 |
+| TabNet do DATASUS, lido em 26/12/2026 | 68 | 4 | 64 | 47 |
+| SES, [página geral do SINAN](https://vigilancia.saude.rr.gov.br/pagina-monitora-sinan/), atualizada em 14/12/2026 | 71 | 5 | 66 | 47 |
+| SES, [subpainel de zika](https://vigilancia.saude.rr.gov.br/pagina-monitora-arboviroses/), atualizado em 25/12/2026 | 34 | 4 | 29 | 12 |
+
+*Fatos:*
+
+- No subpainel de zika, 2026 só tem notificações em janeiro (12), fevereiro (14) e março (8). De abril em diante, nada.
+- Na página geral da SES, com zika e 2026 escolhidos, as semanas 13 a 47 têm 37 notificações, **iguais às nossas semana a
+  semana**. São as que faltam no subpainel. No nosso arquivo, são 36 descartadas e 1 confirmada.
+- O corte não aparece nos outros recortes conferidos. No mesmo dia, o subpainel de chikungunya ia até a semana 50 (163
+  notificações; nós, 159 de residentes), e o de zika batia de perto com o nosso arquivo em 2025 (106 e 108) e em 2024 (523 e
+  522). Em 22/12, o de dengue ia até a semana 51. Oropouche não foi conferido.
+- A data de "notificação mais recente" do subpainel de zika (23/12/2026) é igual à do de chikungunya e não muda com o
+  filtro de mês. Ela não é a data da última notificação de zika.
+- O nosso processamento não perde nem repete ficha: uma leitura separada do arquivo e o TabNet dão os mesmos 68, 4 e 64. As
+  68 são de residentes em Roraima, notificadas em Roraima, com sintomas em 2026.
+- As 62 fichas do arquivo de 10/11 continuam no novo, com a mesma classificação. As 6 a mais são de novembro.
+
+*Deduções:*
+
+- **A conta fecha.** Das nossas 68, tirando as 37 depois da semana 12, sobram 31 (3 confirmadas e 28 descartadas). O
+  subpainel tem 3 a mais nas semanas 53, 2 e 5: 2 descartadas e 1 confirmada. Uma da semana 11, descartada no nosso arquivo,
+  está lá sem classificação. Dá 34, 4 e 29. Com as mesmas 3 a mais, a página geral dá 71, 5 e 66. Nela,
+  as barras somam 70 e o total é 71: a que falta deve ser a da semana 53, que o gráfico não mostra.
+- **Os 4 confirmados iguais são coincidência.** Um dos nossos é posterior à semana 12, e um dos do subpainel não está no
+  arquivo do DATASUS.
+- O subpainel conta pela data da **notificação**, embora o filtro diga "início de sintomas": as semanas de zika e de
+  chikungunya batem com a nossa semana de notificação e não com a dos sintomas. Não conferimos a dengue.
+
+*Hipótese, não confirmada:* a parte de zika do subpainel parou de ser atualizada no fim de março. A ficha da semana 11 aponta
+para isso: está sem classificação ali, e a página geral da SES já não tem nenhuma ficha de zika sem classificação. Só a SES
+pode dizer se foi isso ou um filtro.
+
+*Descartado como causa:*
+
+- Município de notificação, ano, arquivo antigo e regra de descarte: pelos fatos acima.
+- Fichas repetidas. Dos 8 grupos de mesmo município, idade e sexo (9 no arquivo novo), 4 têm notificações a menos de 15 dias
+  uma da outra. Em 2 desses 4, o ano de nascimento é diferente. Pode haver repetição, mas tirar todas as possíveis baixaria
+  os 58 descartados só para 48, e a página geral da SES tem mais fichas que nós, não menos.
+- Por município, as fichas a mais estão quase todas nos dois com mais notificações, sem um que explique a diferença. Os
+  números por município não estão aqui porque são pequenos.
+
+*O que falta saber:* por que o subpainel parou e por que 3 fichas da SES não estão no arquivo do DATASUS. Texto pronto para o
+responsável enviar, se quiser avisar a SES-RR:
+
+> No painel de arboviroses, a página de zika mostra 34 notificações em 2026, todas até a semana 12. A página geral do SINAN,
+> no mesmo site, mostra 71, até a semana 47. A página de zika deixou de ser atualizada no fim de março ou existe algum
+> filtro? Além disso, três notificações de zika do começo de 2026 (semanas 53, 2 e 5) aparecem no painel e não no arquivo
+> público do DATASUS. Elas foram enviadas ao Ministério da Saúde?
+
 **Diagrama de controle (só dengue, só o estado inteiro).** Mostra a incidência semanal de 2026, a "mediana – últimos
 05 anos" e uma área até o "limite superior". A tela não explica o método nem tem filtro.
 
@@ -329,7 +387,7 @@ painéis de 2026. Há duas páginas, adultos e crianças, com anos de 2013 a 202
 
 | Item da SES | No nosso painel | Recomendação | Por quê |
 |---|---|---|---|
-| Notificados, prováveis, confirmados e descartados: chikungunya e zika | Igual | Manter | A regra é a mesma |
+| Notificados, prováveis, confirmados e descartados: chikungunya e zika | Igual | Manter | A regra é a mesma. Em zika 2026, o subpainel da SES só vai até março (7.2) |
 | Notificados, prováveis, confirmados e descartados: dengue | Só prováveis e confirmados. **Lacuna:** faltam os descartados e, por isso, o total de notificados | Manter o aviso que o painel já mostra | O arquivo do DATASUS não inclui os descartados; o painel da SES, feito com a base estadual, inclui |
 | Diagrama de controle estadual | Temos, com o método explicado e, no modo local, também por município | **Descartar** a versão da SES | A nossa é mais completa. Usar só para conferência |
 | Semana com zero e últimas semanas | Já marcamos as semanas incompletas | Manter | Evita os erros vistos em 7.2 |
@@ -347,5 +405,6 @@ painéis de 2026. Há duas páginas, adultos e crianças, com anos de 2013 a 202
   arquivos e a cópia que está no projeto foram conferidos.
 - Oropouche nas internações e nos óbitos de Roraima de 2024 e 2026.
 - Uma página "Municípios – Roraima" ligada aos subpainéis de arboviroses: o botão existe, mas não respondeu ao clique.
-- Os botões que trocam a contagem do gráfico semanal foram vistos, mas não testados.
+- Os botões que trocam a contagem do gráfico semanal: testados em zika (os quatro) e em chikungunya ("Notificados") em
+  26/12/2026; na dengue, não.
 - Se os painéis permitem exportar.
