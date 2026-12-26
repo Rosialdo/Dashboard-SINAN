@@ -34,6 +34,7 @@ POR_CNV = {
     "fx14a69.cnv": "Faixa etária (14 a 69 anos)",
     "grupo1a.cnv": "Ocupação informada?",
     "semocupa.cnv": "Ocupação fora da lista oficial (CBO)",
+    "cathiern.cnv": "Provável forma de infecção", "clascatn.cnv": "Provável forma de infecção (detalhada)",
 }
 
 POR_CAMPO = {
@@ -63,6 +64,15 @@ POR_CAMPO = {
     "CLASSI_FIN": "Classificação final", "CRITERIO": "Critério de confirmação", "EVOLUCAO": "Evolução do caso",
     "CLINC_CHIK": "Forma clínica", "CON_FHD": "Grau da febre hemorrágica (FHD)", "COMPLICA": "Complicações",
     "HOSPITALIZ": "Hospitalização", "TPAUTOCTO": "Infectado no município onde mora",
+    # HIV, aids e sífilis
+    "ANTRELSE_N": "Relações sexuais", "ANT_REL_N": "Relações sexuais", "ANT_DROGA": "Uso de drogas injetáveis",
+    "ANT_ACIDEN": "Acidente com material biológico", "ANT_HEMOLF": "Tratamento de hemofilia",
+    "ANT_T_HEMO": "Tratamento de hemofilia", "ANTTRANS_M": "Transfusão de sangue", "ANT_TRANS_": "Transfusão de sangue",
+    "ANT_INVEST": "Infecção causada pela transfusão, após investigação", "ANT_TRASMI": "Transmissão da mãe para o filho",
+    "ANT_PERINA": "Transmissão da mãe para o filho", "DEF_DIAGNO": "Caso identificado pela declaração de óbito",
+    "EVO_DIAG": "Caso identificado pela declaração de óbito", "ANT_EVLABO": "Quando o HIV foi identificado",
+    "PRE_ANTRET": "Uso de remédios contra o HIV na gestação", "PAR_ANTIDU": "Remédio contra o HIV durante o parto",
+    "PAR_INICPR": "Início do remédio contra o HIV na criança", "PAR_EVOLUC": "Evolução da gravidez",
     "DOENCA_TRA": "Relacionada ao trabalho", "TP_SISTEMA": "Sistema de registro",
 }
 
@@ -169,6 +179,7 @@ _VAZIO = re.compile(
 
 _VALORES = {
     "Em aberto/Ign.": "Em aberto (sem classificação)",
+    "UDI": "Uso de drogas injetáveis",
 }
 
 

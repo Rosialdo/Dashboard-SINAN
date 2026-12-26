@@ -486,7 +486,8 @@ xTrep. pallidum em <13 anos,            CRI_EVIMEN, 1, SIM_NAO.CNV
 xAborto/natimorto,                      CRI_ABORTO, 1, SIM_NAO.CNV
 xTrep. pallidum em tecido de placenta,  CRI_EVIPLA, 1, SIM_NAO.CNV
 
-XEvolução,               EVOLUCAO,  1,  Vivoobit.cnv
+; Vivoobit.cnv não tem aborto (4) nem natimorto (5), que são respostas desta ficha: EVO_SC.CNV é a tabela oficial dela
+XEvolução,               EVOLUCAO,  1,  EVO_SC.CNV
 
 ; Definições para diagnóstico final ( campo interno preenchido automaticamente pelo sistema)
 XDiagnóstico Final, EVO_DIAG_N, 1 , diagsifC.cnv
