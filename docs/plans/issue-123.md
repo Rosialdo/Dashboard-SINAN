@@ -31,9 +31,12 @@ conferidos nos `.def` e `.cnv` de `referencia/tabnet`.
 
 - **Lista geral, não por agravo:** todos entram em `CAMPOS_SENSIVEIS`, porque em nenhuma ficha o mesmo nome trata de outra coisa.
 - **Efeito em dado que já pode estar no ar:** `ID_OCUPA_N` existe na zika, que o servidor baixa. A ocupação deixa de aparecer
-  por município nessa ficha.
+  com município, regional ou DF nessa ficha, e no recorte estadual os números de 1 a 4 viram "menos de 5".
+- **Dois quadros de ocupação:** "completitude Ocupação" soma as mesmas respostas de "Ocupação fora CBO", e a diferença entre
+  eles daria o número de presos escondido. No site publicado, o primeiro não aparece em nenhum recorte. Nenhum outro
+  campo sensível tem dois quadros na mesma ficha.
 - **Outros caminhos:** no site publicado, esses campos só saem por `/api/variavel`. Perfil, indicadores, mapa e
-  exportação por município ou regional não os usam; a tabulação cruzada e as fichas não existem nesse modo.
+  exportação por município ou regional não os usam, nem "Qualidade" e "Exige atenção"; a tabulação cruzada e as fichas não existem nesse modo.
 
 ## Tarefas (teste primeiro, `uv run pytest` + `uv run ruff check .`, commit)
 
@@ -54,5 +57,8 @@ conferidos nos `.def` e `.cnv` de `referencia/tabnet`.
   também agrotóxicos e medicamentos do recorte por município.
 - Assuntos próximos, mas que a issue não cita: violência sexual, tentativa de suicídio (`CONS_SUIC`), doença sexualmente transmissível
   (`CONS_DST`, `PROC_DST`), hepatites, outras doenças que baixam a imunidade (`ANT_IMUNO`), tabagismo e grau de
-  incapacidade na hanseníase.
+  incapacidade na hanseníase. Também a lesão autoprovocada (`LES_AUTOP`), a quimioprofilaxia recusada ou não indicada
+  (`RECUSA_QUI`, `SEM_QUIMIO`, material biológico) e o encaminhamento `CAPES` (transtorno mental do trabalho).
+- Falsos achados da varredura: na paralisia flácida, `ANT_30_DIA` (viagem antes da deficiência motora) e `CON_DESCAR`
+  (diagnóstico de quem não tinha a doença).
 - Agravos de HIV, aids e sífilis e os totais por município (ISSUE #125).

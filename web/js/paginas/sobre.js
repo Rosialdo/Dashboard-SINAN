@@ -29,7 +29,7 @@ const PRIVACIDADE = `
     <p>Na mesma tela, valem ainda para as perguntas sobre pessoa presa ou em instituição, situação de rua, benefício do
       governo e profissional de saúde; HIV, aids e seus medicamentos; orientação sexual, identidade de gênero e motivo da
       violência; deficiência; transtorno mental; e uso de álcool, drogas e remédios psiquiátricos. A ocupação também segue as duas
-      regras, porque uma das respostas é “Presidiário”.</p>
+      regras, porque uma das respostas é “Presidiário”; o quadro que só resume se a ocupação foi preenchida não aparece no site.</p>
     <p>O site não usa cookies e não coleta dados de quem o visita: o servidor não guarda registro de acesso nem o
       endereço IP. O tema, os filtros escolhidos e os seus filtros favoritos ficam guardados só no seu navegador.</p>
   </section>`;

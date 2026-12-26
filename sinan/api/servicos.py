@@ -57,6 +57,9 @@ SENSIVEIS_NO_AGRAVO = {("IEXO", "CAT"), ("IEXO", "LOC_EXPO"),
 _CITA_MORTE = re.compile(r"[óo]bito|morte|necr[óo]psia", re.I)
 AVISO_PRIVACIDADE = ("Não mostrado no recorte por município, regional de saúde ou Distrito Federal (que tem um só município), "
                      "para proteger a privacidade das pessoas.")
+# resume o mesmo campo de outro quadro (ID_OCUPA_N): a diferença entre os dois entregaria o número escondido
+CNV_RESUMO = "grupo1a.cnv"
+AVISO_RESUMO = "Não mostrado no site publicado: comparado com o outro quadro de ocupação, poderia revelar números pequenos."
 AVISO_POUCOS = "Não mostrado: há poucos casos com estes filtros, e os números poderiam identificar pessoas."
 
 

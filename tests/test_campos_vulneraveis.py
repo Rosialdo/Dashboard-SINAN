@@ -36,10 +36,10 @@ def test_campo_segue_a_regra_no_site_publicado_e_continua_exato_no_local(publico
         for vid in ids:  # a ocupação tem duas variáveis na mesma ficha
             url = f"/api/variavel?agravo={agravo}&ini=2024&fim=2024&contagem=todas&id={vid}"
             v = publico_dengue.get(url).json()
-            assert not [n for n in _quadro(v["valores"]).values() if isinstance(n, int) and 0 < n < 5]
             exatos = sorted(r["casos"] for r in local.get(url).json()["valores"])
-            assert sum(exatos) == 54
-            if len(exatos) == 3:
+            if v["rotulo_tabnet"] == "completitude Ocupação":  # junta os três códigos numa resposta só
+                assert exatos == [54] and v["valores"] == [] and "total" not in v
+            else:
                 assert exatos == [2, 12, 40]
                 assert sorted(str(n) for n in _quadro(v["valores"]).values()) == ["40", "menos de 5", "não mostrado"]
             for mun in ("140010", "140010,140045"):  # um município e uma regional, que chega como lista
@@ -47,6 +47,18 @@ def test_campo_segue_a_regra_no_site_publicado_e_continua_exato_no_local(publico
                 assert com_mun["valores"] == [] and "privacidade" in com_mun["aviso"] and "total" not in com_mun
             assert sorted(r["casos"] for r in local.get(f"{url}&mun=140010").json()["valores"]) == exatos
         assert len(ids) == 1 or campo == "ID_OCUPA_N"
+
+
+def test_os_dois_quadros_de_ocupacao_nao_entregam_o_numero_escondido(publico_dengue, dados_dengue):  # noqa: F811
+    # o resumo mostraria 252 sem ocupação na lista oficial; menos 100, 60, 50 e 40 do outro quadro, sobrariam os 2 presos
+    _gravar(dados_dengue, "ZIKA", "ID_OCUPA_N", {"999991": 100, "999992": 60, "999993": 50, "999994": 40, "999995": 2,
+                                                 "225125": 12})
+    url = "/api/variavel?agravo=ZIKA&ini=2024&fim=2024&contagem=todas&id="
+    quadros = {v["rotulo"]: publico_dengue.get(f"{url}{v['id']}").json()
+               for v in publico_dengue.get("/api/variaveis?agravo=ZIKA").json() if v["campo"] == "ID_OCUPA_N"}
+    assert _quadro(quadros["Ocupação fora CBO"]["valores"])["Presidiário"] == "menos de 5"
+    resumo = quadros["completitude Ocupação"]
+    assert resumo["valores"] == [] and "total" not in resumo and "outro quadro" in resumo["aviso"]
 
 
 def test_nenhum_campo_do_mesmo_assunto_ficou_de_fora():
